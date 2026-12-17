@@ -15,6 +15,8 @@
 #include "dsp/synth.h"
 #include "dsp/fx.h"
 
+#include "smc_ble_profile.h"
+
 #define APP_NAME "LOOM-8"
 #define APP_BLOCK 256u                  /* frames a render (5.8 ms): fm1-base's USB audio input takes 256-frame halves
                                          * at most (felucca-bsp usb.c); LOOM-8's own platform had 512-frame halves,

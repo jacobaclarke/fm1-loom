@@ -234,6 +234,8 @@ static void cc_page_knob(int k, int v)
     ui.enc_t[EN_K1 + k] = plat_ms() - 1000u;   /* (a turn long after the last: accel leaves it as it is) */
     knob_do(k, d);
 }
+#include "smc_grid.c"
+
 static void cc_in(uint32_t pkt)
 {
     int st = (int)(pkt >> 8 & 0xFFu), ch = st & 15, ty = st & 0xF0, d1 = (int)(pkt >> 16 & 0x7Fu),
@@ -280,8 +282,12 @@ static void cc_in(uint32_t pkt)
 static void cc_in_drain(void)                 /* the main loop: what MIDI in brought since the last frame */
 {
     uint32_t pkt;
-    while (engine_cc_take(&pkt))
-        cc_in(pkt);
+    while (engine_cc_take(&pkt)) {
+        if ((pkt & 255u) == SMC_UI)
+            smc_key(pkt);
+        else
+            cc_in(pkt);
+    }
 }
 
 /* ---- out: a mapped value changed by hand (a knob, a SEL list row), with CC OUT on ---- */

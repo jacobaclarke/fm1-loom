@@ -1,5 +1,8 @@
 # LOOM-8 for the M-VAVE FM-1
 
+**Private SMC-PAD preview:** [bank map, first beat, setup and testing](docs/SMC-PAD.md).
+
+
 LOOM-8 turns the M-VAVE FM-1 into a pocket groovebox: eight instrument tracks, each in its own colour, on
 fourteen engines (nine synths: knit, rayon, jacquard, bellows, cane, voile, lace, tartan and acid, a TB-303; a sample player, a break slicer, a grain cloud, a drum kit, and MIDI out to drive another synth), 176 factory presets and 64 of your own; a sequencer of up to 256 steps with step tricks and parameter locks; players (arp,
 strum, hold); weave, which crosses two patterns (bar by bar, step by step, or one's rhythm with the other's

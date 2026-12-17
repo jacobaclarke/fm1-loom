@@ -193,6 +193,8 @@ static void undo_sound(int trk);
 static void undo_sounds(int first, int n);
 static void undo_master(void);
 static void undo_arr(void);
+static void smc_link_poll(void);
+static void smc_paint(void);
 static void cc_in_drain(void);                    /* midicc.c: MIDI in's CCs, Program Changes, scene notes */
 static void cc_out_param(int trk, int p);         /* midicc.c: a parameter changed (sent when by hand, CC OUT on) */
 static void cc_out_master(int m);
@@ -1129,9 +1131,9 @@ static void step_fresh_if_empty(step_t *st)      /* a step with no notes left fo
 }
 static void drum_len_put(int n);
 static void eu_put(int trk, int f, int v);
-static void step_toggle(int i)
+static void step_toggle_at(int s)
 {
-    int trk = sel_trk(), s = step_shown(i);
+    int trk = sel_trk();
     step_t *st = pstw(tpat(trk), s);
     if (!is_seqt(trk))
         return;
@@ -1170,6 +1172,7 @@ static void step_toggle(int i)
         drum_len_put(s + 1);
     mark_dirty();
 }
+static void step_toggle(int i) { step_toggle_at(step_shown(i)); }
 static void step_length_to(int j)
 {
     int trk = sel_trk(), s = step_shown(ui.held_first), e = step_shown(j);
@@ -7525,6 +7528,7 @@ void ui_frame(void)
     sl_tick();
     tk_predict();
     bt_poll();
+    smc_link_poll();
     if (ui.chordmode && (ui.page != P_STEPS || !is_seqt(sel_trk()) || is_drum(sel_trk()) ||
                          (pl_type(sel_trk()) == PL_RAND) != ui.chord_pool)) {
         ui.chordmode = 0;                        /* (chord mode lives on a melodic track's Steps page only: any way off
@@ -7578,6 +7582,7 @@ void ui_frame(void)
         seq.rec_replace = (uint8_t)(rm == 2);
         seq.rec_extend = (uint8_t)(rm == 3);
     }
+    smc_paint();
     ink_follow();
     if (ui.wv_latched && !proj.trk[AUX_WEAVE].par[TP_E1]) {   /* latch off: the latched weaves end */
         ui.wv_latched = 0;

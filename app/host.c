@@ -2522,6 +2522,12 @@ static int song_cmd(const char *cmd)
 
 int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d)
 {
+    /* A named peripheral on the simulator's central link (its scan normally finds "BLE MIDI"). */
+    if (!strcmp(cmd, "smcpeer")) {
+        snprintf(bd.name, sizeof bd.name, "%s", a);
+        bdev_state = !strcmp(a, "off") ? BLE_DEV_OFF : BLE_DEV_READY;
+        return 1;
+    }
     if (song_cmd(cmd))
         return 1;
     if (!strcmp(cmd, "expect"))

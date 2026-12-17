@@ -1153,6 +1153,13 @@ int engine_ch_tracks(int ch)                        /* the tracks a channel play
         return m;
     return eng_midi_trk < NTRK ? 1 << eng_midi_trk : 0;
 }
+/* The SMC's three control banks never become synth notes or live-record events. Only
+ * the named controller's central link is claimed, never the computer, USB or TRS. */
+#define SMC_TRACK0 52
+#define SMC_SOUND0 68
+#define SMC_STEP0 84
+#define SMC_UI 0xF0u     /* private low-byte tag in ccq, NOT a MIDI status */
+static volatile uint8_t smc_link;
 static void midi_in(uint32_t pkt, uint32_t src)   /* src: the port it came from (plat_midi_in_from) */
 {
     uint8_t st = (uint8_t)(pkt >> 8), d1 = (uint8_t)(pkt >> 16) & 0x7F, d2 = (uint8_t)(pkt >> 24) & 0x7F;
@@ -1178,6 +1185,11 @@ static void midi_in(uint32_t pkt, uint32_t src)   /* src: the port it came from 
     case 0xFB: seq_continue(&seq); return;
     case 0xFC: seq_stop(&seq); return;
     default: break;
+    }
+    if (smc_link && src == TO_BLE_DEV && ch == 0 && (ty == 0x90 || ty == 0x80) &&
+        d1 >= SMC_TRACK0 && d1 < SMC_STEP0 + 16) {
+        ccq_put((pkt & ~255u) | SMC_UI);
+        return;
     }
     if (ty == 0x90 && d2 == 0)
         ty = 0x80;
