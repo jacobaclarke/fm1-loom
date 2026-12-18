@@ -31,7 +31,8 @@ on the FM-1; the pad reads from that same pattern. Ordinary LOOM undo applies.
 
 While stopped, Follow shows the FM-1's selected bar. During playback it shows
 the selected track's playhead (the selected drum's own cycle when applicable):
-1–16, 17–32, etc., then back around. Set the length on the FM-1 first: a pad past
+1–16, 17–32, etc., then back around. Set the length on the FM-1 first. On Steps with no keys held, turn KNOB 2 to get close,
+then hold HOME and turn KNOB 2 for one step per click (1–256). A pad past
 the last step is inactive and cannot extend a short pattern. The pad page lock
 is independent of the FM-1 display. Returning to Cyan may take up to about a
 second to repaint. Modal dialogs, held-step and chord editors don't accept grid edits.
@@ -71,7 +72,7 @@ app/build/host/loom_host tests/scenarios/smcgrid.xy app/build/scenarios/smcgrid
 # Optional: test the actual FM-1 packet encoder against the existing pad decoder (Linux)
 tests/host/smc_wire_test.sh /path/to/smc-pad-core
 # Device package, standard edition:
-./build.sh --release 0.37-smc1
+./build.sh --release 0.37-smc2
 ```
 
 Hardware acceptance (not yet performed): on a scratch pattern, check that a
