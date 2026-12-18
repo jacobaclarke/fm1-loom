@@ -4,6 +4,7 @@
 # track 1. Scene 4: 16 steps of the conductor, a beat each (4 bars), a bar on track 1
 wait 300
 bpm 120
+wait 20
 hits 1 1 1 x...x...x...x...
 pat 1 1 16
 pat 6 1 64 2

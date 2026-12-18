@@ -3,6 +3,7 @@
 # the step's start, the old player's notes let go) and the next unlocked step through the knob's again.
 # T2, player off: a C major chord on steps 1 and 9; step 9 locked to arp
 wait 300
+bpm 120
 master 0
 listen
 turn ALGO 1

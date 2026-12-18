@@ -137,7 +137,7 @@ void pattern_init(tpat_t *p)
     tp_len_set(p, 16);
     p->scale = TS_1;
     p->groove = 0;                    /* no groove amount */
-    p->quant = 100;
+    p->quant = 0;                     /* live record: keep the played timing */
     p->nlen = 50;                     /* half a step */
     p->shape = 0;
 }

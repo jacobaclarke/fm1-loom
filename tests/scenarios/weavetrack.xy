@@ -1,6 +1,7 @@
 # the WEAVE track: T2 set up to weave with T1 (ARP's Weave); on WEAVE, REC held and T2's key held while it plays
 # writes a weave onto WEAVE's step 5 (8 sixteenths); its Steps: a step held, black key 5 adds T5, white key 12 its end
 wait 300
+bpm 120
 hits 1 1 1 x...x...x...x...
 notes 2 1 1 1 100 C4
 notes 2 1 3 1 100 E4

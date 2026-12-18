@@ -2,6 +2,7 @@
 # slots and the user presets, as saved. A project saved at one tempo, backed up, saved again at another; the backup
 # put back: the first tempo, also after a restart. Refused while playing (STOP FIRST) and when the file is damaged.
 wait 300
+bpm 120
 tap HOME
 expect page Arrange
 spin K1 20

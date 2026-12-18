@@ -75,6 +75,7 @@ static void reset(void)
 {
     int t;
     patterns_init(&P);
+    P.pat[0][0].quant = 100;   /* on-grid recording fixture; tests of free timing set 0 explicitly */
     memset(par, 0, sizeof par);
     for (t = 0; t < NTRK; t++)
         par[t][TP_ENGINE] = EG_KNIT;

@@ -1,5 +1,6 @@
 # save and reboot: the beat, the tempo and the selected track survive
 wait 200
+bpm 120
 tapkey w0
 tapkey w4
 tap HOME

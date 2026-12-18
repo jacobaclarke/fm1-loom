@@ -2,6 +2,7 @@
 # nothing; Arrange names one that is not 4/4; undone and redone, kept over a save and a restart; song slots count its bars
 wait 300
 projnew
+bpm 120
 wait 100
 tap SEQ
 wait 100

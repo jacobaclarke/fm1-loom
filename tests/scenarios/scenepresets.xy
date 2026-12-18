@@ -1,6 +1,7 @@
 # HOME held + PRESETS cues the next scene as the white keys do: with SWITCH SCENES AT on "T1 end", at the end of
 # T1's pattern, not the next bar (#54); 120 BPM, T1 two bars
 wait 300
+bpm 120
 pat 1 1 32
 tap HOME
 expect page Arrange

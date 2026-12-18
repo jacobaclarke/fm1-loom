@@ -453,6 +453,7 @@ expect ccouts 0
 
 # scenes: Program Change and notes 36-67 on channel 11, as Arrange's white keys; SCENES OUT starts off
 projnew
+bpm 120
 # scene 1 (a new project)
 
 # a hand pick sends nothing with SCENES OUT off (the default): proves cc_out_scene checks the switch itself, not

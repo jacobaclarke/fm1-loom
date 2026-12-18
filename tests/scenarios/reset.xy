@@ -3,6 +3,7 @@
 # reader; Arrange's KNOB 1 still the tempo's tenths. The centre catch: the three master filters and a pan turned
 # through the middle stop there and hold for two detents (a pause lets go; MIDI lands where it says)
 wait 300
+bpm 120
 listen
 # the master filter: the melodic group's to a low-pass, then HOME + KNOB 2: off
 tap GLO

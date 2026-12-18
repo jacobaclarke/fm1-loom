@@ -493,7 +493,7 @@ void project_defaults(void)
     proj.name[1] = 'E';
     proj.name[2] = 'W';
     proj.name[3] = 0;
-    proj.tempo_x10 = 1200;
+    proj.tempo_x10 = 900;                                 /* new projects start at 90 BPM */
     proj.swing = 0;                                       /* unused (a reserved byte) */
     proj.groove = GR_SWING;                               /* the project's groove type; each track's amount is 0 */
     proj.metronome = 1;                                   /* while recording */

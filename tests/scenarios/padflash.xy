@@ -3,6 +3,7 @@
 # 0 dark). A soft hit fades out too, not a pad lit a few frames, then dark; a retrigger (hats at 16ths) brightens what
 # is left: no dark frame between two hits
 wait 300
+bpm 120
 expect trk 1
 tap EDIT
 expect page Engine

@@ -194,7 +194,7 @@ param 3 1 40
 wait 1500
 listen
 where
-said slice none, start none, fine none, zoom none. stopped, tempo 120, scene 1. load a sample on the samples page
+said slice none, start none, fine none, zoom none. stopped, tempo 90, scene 1. load a sample on the samples page
 expect sel 0
 shot missing.png
 spin K2 1
