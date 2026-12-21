@@ -15,6 +15,7 @@ L#	left #
 R#	right #
 CO	conductor
 COND	conductor
+cond	conductor
 TH	throws
 THROW	throws
 F1	effects 1
@@ -146,6 +147,7 @@ lp12	low pass 12
 hp12	high pass 12
 bp12	band pass 12
 bounce+	bounce plus
+hi pedal	high pedal
 moire	mwah ray
 chenille	shuh neel
 voile	voyl

@@ -2366,8 +2366,20 @@ static void tulle_tests(void)
             most = n > most ? n : most;
         }
         printf("    tulle: one dense note, at most %d grains at once\n", most);
-        check("tulle: one dense note makes a cloud from its own range of the pool (more than four, at most eight), finite",
-              finite && most > 4 && most <= TL_VOICE_MAX);
+        check("tulle: one dense note makes a cloud from its core's half of the pool (more than eight, at most TL_VOICE_MAX), finite",
+              finite && most > 8 && most <= TL_VOICE_MAX);
+        synth_acid_lite(S, 1);                       /* (the load check: a block over 95 %) */
+        int lite = 0;
+        for (int b = 0; b < 120; b++) {
+            int n;
+            block(N, &finite);
+            n = synth_tulle_grains(S, 0, gp, gl, TL_POOL);
+            if (b >= 40)                             /* (its grains from before played out) */
+                lite = n > lite ? n : lite;
+        }
+        synth_acid_lite(S, 0);
+        printf("    tulle: the same note, the load check on: at most %d grains\n", lite);
+        check("tulle: with the load check on, a core's grains at most 8, still a cloud", finite && lite <= 8 && lite > 4);
     }
     {   /* the Grain page: reverse and shape change the sound; finite */
         static float l3[40 * N], r3[40 * N], l4[40 * N], r4[40 * N];
@@ -3323,7 +3335,7 @@ int main(void)
         tp_text_par(TP_LSPEED, DUCK_KICK, p, num, unit);
         check("pump source 11 is every kit's kick, the last", !strcmp(num, "kicks"));
         tp_text_par(TP_LSPEED, 8, p, num, unit);
-        check("pump source 8 is the conductor", !strcmp(num, "conductor"));
+        check("pump source 8 is the conductor (cond)", !strcmp(num, "cond"));
         p[TP_LTYPE] = LT_WOBBLE;
         check("wobble: vibrato / volume / envelope / shape", !strcmp(tp_info_par(TP_LAMT, p)->name, "vibrato")
                                                                && !strcmp(tp_info_par(TP_LDEST, p)->name, "volume")

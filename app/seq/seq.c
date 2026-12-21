@@ -97,7 +97,7 @@ static const int8_t SIN32[32] = {0, 25, 49, 71, 90, 106, 117, 125, 127, 125, 117
 static const uint8_t ARP_NUM[NARPSPD] = {6, 4, 3, 8, 2, 3, 4, 1, 2, 1, 1, 1},
                      ARP_DEN[NARPSPD] = {1, 1, 1, 3, 1, 2, 3, 1, 3, 2, 3, 4};
 
-const char *const PUNCH_NAME[NPUNCH] = {"mute", "stutter", "repeat", "echo", "build", "fm hold", "jumble",
+const char *const PUNCH_NAME[NPUNCH] = {"mute", "stutter", "repeat", "echo", "build", "floor", "jumble",
                                         "warble", "pan", "octave", "chop", "ring"};
 /* an octave's keys in chromatic order (F F# G G# A A# B C C# D D# E) to their effect */
 static const uint8_t KEY2PX[12] = {PX_MUTE, PX_WARBLE, PX_STUTTER, PX_PAN, PX_REPEAT, PX_OCTAVE, PX_ECHO,
@@ -350,11 +350,14 @@ static int bar_steps(const seq_t *s, const tpat_t *p)   /* a bar in a sixteenth'
 }
 
 float seq_tempo(const seq_t *s) { return s->ext ? s->ext_bpm : s->bpm; }
+#define TICKS(s) ((s)->ext && !(s)->pll)   /* a clock followed, its loop not yet holding: each tick steps the tracks */
 
-/* samples per sixteenth, Q8 */
+/* samples per sixteenth, Q8 (a clock's loop: six of its ticks) */
 static uint32_t six_q8(const seq_t *s)
 {
     float bpm = seq_tempo(s), q;
+    if (s->ext && s->pll)
+        return 6u * s->pll_p;
     if (bpm < 20.0f)
         bpm = 20.0f;
     if (bpm > 300.0f)
@@ -372,6 +375,116 @@ uint32_t seq_step_q8(const seq_t *s, int trk)
 }
 
 int seq_bar_step(const seq_t *s) { return s->bar16; }
+
+/* ------------------------------------------------------- the clock's loop --- */
+/* MIDI clock in through a loop of its own (docs/superpowers/2026-12-18-midi-clock-pll.md): a tick clock whose period
+ * is the mean of the last PLL_N intervals, nudged an eighth of the way to each tick that comes in (half a tick off or
+ * more: onto it). Once it holds, the steps run on their timers at its tempo, as on the FM-1's own clock, and each tick
+ * moves the whole sequencer onto it (slew): steady where ticks come unevenly (USB's frames, Bluetooth's connection
+ * events), a step's offset can be early, the engine can run a block ahead, and SYNC can put the steps before the
+ * clock. Until it holds (a clock's first ticks), each tick steps the tracks (TICKS) */
+#define PLL_N 24u
+#define PLL_READY 6u                  /* intervals before the loop holds */
+#define PLL_KP 3                      /* the nudge: 1/8 of the error */
+
+/* how far the steps are ahead of the loop's last tick (samples Q8; < 0 behind) */
+static int32_t pll_err(const seq_t *s)
+{
+    int32_t d = (int32_t)(6u * s->pll_six - s->pll_r);   /* (ticks: the sequencer's sixteenth past the tick's place) */
+    if (d > 1000)
+        d = 1000;
+    if (d < -1000)
+        d = -1000;
+    return d * (int32_t)s->pll_p - (int32_t)s->six_to_next - (int32_t)(s->pll_now - s->pll_phi) - s->sync_q8;
+}
+
+/* the transport starts (or a take's first key): its first step on the clock's next tick, the downbeat (one in
+ * already, since the start was asked: that one's) */
+static void pll_start(seq_t *s)
+{
+    int32_t w;
+    int t;
+    s->pll_six = 0;
+    s->pll_slew = 0;
+    s->pll_go = 1;
+    if (TICKS(s) || !s->ext) {
+        s->pll_tk = 0;
+        return;
+    }
+    if (s->pll_tk) {                  /* (Start and its first tick in the same frame: that tick was the downbeat) */
+        s->pll_go = 0;
+        s->pll_r = s->pll_tk - 1u;
+        w = (int32_t)(s->pll_phi - s->pll_r * s->pll_p - s->pll_now) - s->sync_q8;
+    } else
+        w = (int32_t)(s->pll_phi + s->pll_p - s->pll_now) - s->sync_q8;
+    s->pll_tk = 0;
+    if (w <= 0)                       /* (its time gone: now, and the next tick moves the rest onto it) */
+        return;
+    if (s->six_to_next != NEVER)
+        s->six_to_next += (uint32_t)w;
+    for (t = 0; t < NSEQT; t++)
+        if (s->t[t].to_next != NEVER)
+            s->t[t].to_next += (uint32_t)w;
+}
+
+/* a tick in, at the sound's time (in_lead before the sequencer's); returns the samples since the last */
+static uint32_t pll_tick(seq_t *s)
+{
+    const uint32_t a = s->pll_now - s->in_lead, d = (a - s->pll_last) >> 8;
+    s->pll_last = a;
+    if (!s->pll_on || d >= SEQ_FS / 2u) {   /* a new clock (or one back after a gap): from this tick */
+        s->pll_on = 1;
+        s->pll_n = s->pll_i = 0;
+        s->pll_sum = 0;
+        s->pll_phi = a;
+        s->pll = 0;
+        return SEQ_FS;
+    }
+    if (!s->pll_n) {
+        s->pll_phi = a;
+        s->pll_p = d << 8;
+    } else {
+        const uint32_t pred = s->pll_phi + s->pll_p;
+        const int32_t e = (int32_t)(a - pred);
+        s->pll_phi = (e > 0 ? e : -e) > (int32_t)(s->pll_p >> 1) ? a : pred + (uint32_t)(e >> PLL_KP);
+    }
+    if (s->pll_n == PLL_N)
+        s->pll_sum -= s->pll_d[s->pll_i];
+    else
+        s->pll_n++;
+    s->pll_d[s->pll_i] = (uint16_t)d;
+    s->pll_sum += d;
+    s->pll_i = (uint8_t)((s->pll_i + 1u) % PLL_N);
+    s->pll_p = (s->pll_sum << 8) / s->pll_n;
+    if (s->pll && s->playing && !s->rec_wait && s->six_to_next != NEVER) {   /* the steps onto it */
+        s->pll_r = s->pll_go ? 0u : s->pll_r + 1u;
+        s->pll_go = 0;
+        s->pll_slew = pll_err(s);
+    }
+    return d;
+}
+
+/* the loop holds: the tracks waiting for ticks go on timers (from the tick just in, at the steps' places) */
+static void pll_lock(seq_t *s)
+{
+    const uint32_t P = s->pll_p;
+    int t;
+    s->pll = 1;
+    s->pll_go = 0;
+    s->pll_slew = 0;
+    if (!s->playing || s->rec_wait)
+        return;
+    for (t = 0; t < NSEQT; t++) {
+        seq_trk_t *tr = &s->t[t];
+        if (tr->to_next == NEVER && !tr->none && !s->count_in) {
+            int32_t at = (int32_t)((uint32_t)(3 * ts_halves(tpat(s, t)) - tr->ext_ticks) * P) + tr->off_q8;
+            tr->to_next = at > 0 ? (uint32_t)at : 0u;
+        }
+    }
+    if (s->six_to_next == NEVER)
+        s->six_to_next = (6u - (s->ext_six < 6u ? s->ext_six : 5u)) * P;
+    s->pll_r = 6u * s->pll_six - (s->six_to_next + P / 2u) / P;
+}
 uint32_t seq_bar_six(const patterns_t *P) { return METER_SIX[meter_of(P->song.meter)]; }
 static uint32_t bar_now(const seq_t *s) { return seq_bar_six(s->P); }
 
@@ -1345,10 +1458,14 @@ static int skip_plays(seq_t *s, int t, int v)
  * applied here (SC_SKIP_COMP gates the other component), their own verdicts come back as flags */
 static void resolve_set(seq_t *s, int t, int c0, int v0, int c1, int v1, uint8_t *act, int *trig_ok, int *lock_ok)
 {
-    int k, c[2] = {c0, c1}, v[2] = {v0, v1}, other_ok[2] = {1, 1};
+    int k, c[2] = {(int)SC_OF(c0), (int)SC_OF(c1)}, v[2] = {v0, v1}, other_ok[2] = {1, 1};
+    const int tc[2] = {(int)TC_OF(c0), (int)TC_OF(c1)};
     *trig_ok = *lock_ok = 1;
     for (k = 0; k < NSC; k++)
         act[k] = 0;
+    for (k = 0; k < 2; k++)                      /* (a trick's own chance, #75: not this pass, as if it were none) */
+        if (tc[k] && c[k] && !cond_plays(s, t, s->P->tcond[tc[k] - 1]))
+            c[k] = SC_NONE;
     for (k = 0; k < 2; k++) {
         if (c[k] == SC_SKIP)
             *trig_ok &= skip_plays(s, t, v[k]);
@@ -1939,6 +2056,8 @@ static int song_plays(const seq_t *s) { return s->song_on && s->P->song.len > 0;
 static uint32_t to_change(const seq_t *s)
 {
     uint32_t in_bar = bar_now(s) - s->in_bar;
+    if (song_plays(s) && s->cue < NSCENE && s->cue != s->scene)   /* a scene cued over the song: its bar line */
+        return in_bar;
     if (song_plays(s)) {
         const song_t *sg = &s->P->song;
         int k = s->song_pos < sg->len ? s->song_pos : 0, n, sc = sg->slot[k].scene;
@@ -2051,7 +2170,12 @@ static uint32_t bar_end(seq_t *s, int start, const seq_sink_t *o, int *end)
     int t, scene_now = -1;
     for (t = 0; t < NSEQT; t++)
         next[t] = s->ppat[t];
-    if (song_plays(s)) {
+    if (!start && s->cue < NSCENE && s->cue != s->scene && song_plays(s)) {   /* a scene's key while the song plays:
+                                                  * the scene, as cued, and the song stops following its slots */
+        scene_now = s->cue;
+        s->cue = 0xFF;
+        s->song_on = 0;
+    } else if (song_plays(s)) {
         const song_t *sg = &s->P->song;
         int k = s->song_pos < sg->len ? s->song_pos : 0;   /* (a start: the slot song_pos names, the UI's pick) */
         if (start) {
@@ -2115,7 +2239,7 @@ static void ext_arm(seq_t *s, int t) { s->t[t].ext_ticks = (uint8_t)(ext_tps(s, 
 float seq_song_six(const seq_t *s, uint32_t round)
 {
     float p;
-    if (!s->playing || s->ext || s->count_in || s->six_to_next == NEVER)
+    if (!s->playing || TICKS(s) || s->count_in || s->six_to_next == NEVER)
         return -1.0f;
     p = (float)(s->step_tick % round) - (float)s->six_to_next / (float)six_q8(s);   /* (step_tick: the next one's) */
     return p < 0.0f ? p + (float)round : p;
@@ -2171,7 +2295,7 @@ static void resync(seq_t *s, int t)
     was_h = tr->grid_h;
     tr->grid_h = (uint8_t)h;
     tr->grid_len = (uint8_t)(len - 1u);
-    if (s->ext || tr->to_next == NEVER)
+    if (TICKS(s) || tr->to_next == NEVER)
         return;
     e = now_h8(s) - tr->origin_h8;
     g = e / d;
@@ -2241,7 +2365,7 @@ static void restart(seq_t *s, uint32_t tracks)   /* tracks whose pattern switche
             continue;
         track_reset(s, t);
         s->t[t].none = (uint8_t)trk_off(s, t);
-        s->t[t].to_next = s->ext || s->t[t].none ? NEVER : 0;
+        s->t[t].to_next = TICKS(s) || s->t[t].none ? NEVER : 0;
     }
     if (tracks & 1u) {
         bar_len_update(s);
@@ -2768,7 +2892,7 @@ next:
     if (rnd && st_rand(tr->st_seed_rh, tr->st_step, ST_TIME) % 100u < (uint32_t)st_pct(s_pp(s, t, TP_AP1)))
         noff += (int32_t)(L / 100u) * (int32_t)(st_rand(tr->st_seed_rh, tr->st_step, ST_TIME2) % 51u);
     tr->off_q8 = noff;
-    if (s->ext) {
+    if (TICKS(s)) {
         tr->to_next = NEVER;          /* the clock arms the next one */
         return;
     }
@@ -3062,7 +3186,7 @@ static uint32_t arp_line(const seq_t *s, int t, uint32_t least)
     const int sp = arp_speed(s, t);
     const uint32_t six = six_q8(s), P = arp_period(s, t), num = ARP_NUM[sp], den = ARP_DEN[sp];
     uint32_t T = s->step_tick % num * six, left = s->six_to_next, k;   /* now, in this round of num sixteenths */
-    if (s->ext && left == NEVER) {                /* (MIDI clock: the sixteenth's ticks, then the time since the last) */
+    if (TICKS(s) && left == NEVER) {                /* (MIDI clock: the sixteenth's ticks, then the time since the last) */
         const uint32_t tk = six / 6u, in = s->ext_since < tk >> 8 ? s->ext_since << 8 : tk;
         left = six - (s->ext_six < 6u ? s->ext_six : 5u) * tk - in;
     }
@@ -3082,13 +3206,16 @@ static uint32_t arp_align(const seq_t *s, int t)
 }
 
 /* the arp's base cycle: position k of the pattern's order over `total` notes (up, down, the two up-downs, as
- * played) */
+ * played, converge: lowest, highest, second lowest, ..; diverge: that backwards, from the middle out) */
 static int arp_base(int pat, int k, int total)
 {
     switch (pat) {
     case 1: return total - 1 - k;                                  /* down */
     case 2: return k < total ? k : 2 * total - 2 - k;              /* up-down 1: the ends once */
     case 3: return k < total ? k : 2 * total - 1 - k;              /* up-down 2: the ends repeated */
+    case 6: return k & 1 ? total - 1 - k / 2 : k / 2;              /* converge */
+    case 7: k = total - 1 - k;                                     /* diverge */
+            return k & 1 ? total - 1 - k / 2 : k / 2;
     default: return k;                                             /* up, as played */
     }
 }
@@ -3107,7 +3234,8 @@ static int arp_cycle(int pat, int total)
  *   B: 1 3 2 4 3 5 ..  (pairs a third apart, climbing)
  *   C: 1 1 2 2 3 3 ..  (each note twice)
  *   D: 1 3 5 .. 2 4 6  (every other, then the ones skipped)
- *   E: 2 1 4 3 6 5 ..  (pairs reversed) */
+ *   E: 2 1 4 3 6 5 ..  (pairs reversed)
+ *   F: 4 1 4 2 4 3 ..  (the last note between every other: a pedal on top with up) */
 static int arp_style_pos(int style, uint32_t j, int cyc)
 {
     int k = (int)(j % (uint32_t)cyc), h;
@@ -3121,6 +3249,7 @@ static int arp_style_pos(int style, uint32_t j, int cyc)
         h = (cyc + 1) / 2;
         return k < h ? 2 * k : 2 * (k - h) + 1;
     case 5: return (k ^ 1) < cyc ? k ^ 1 : k;
+    case 6: return (j & 1u) ? (int)((j >> 1) % (uint32_t)(cyc - 1)) : cyc - 1;
     default: return k;
     }
 }
@@ -3166,7 +3295,7 @@ static void arp_fire(seq_t *s, int t, int again, const seq_sink_t *o)
             list[j] = v;
         }
     total = n * range;
-    style = s_pp(s, t, TP_AP2) > 5 ? 0 : s_pp(s, t, TP_AP2);
+    style = s_pp(s, t, TP_AP2) > 6 ? 0 : s_pp(s, t, TP_AP2);
     if (pat == 5)                     /* random: the style has nothing to reorder */
         idx = (int)(rng_next(&s->rng) % (uint32_t)total);
     else {
@@ -3234,10 +3363,24 @@ static int chord_at(const seq_t *s, const uint8_t *ch, int n, int key, uint8_t *
     return n;
 }
 /* strum's CHORD shape (chords.h) on key: a scale shape a step of the conductor's scale at a time from the key (a key off
- * the scale: from its nearest step, moved back onto the key), a fixed one by semitones. Its notes into at */
+ * the scale: from its nearest step, moved back onto the key), a fixed one by semitones; conductor, the conductor's
+ * chord, each note at its first place at or above the key (the key picks the voicing, as tartan's conductor chord;
+ * no chord yet: the triad). Its notes into at */
 static int chord_shape(const seq_t *s, int shape, int key, uint8_t *at)
 {
-    if (shape >= CH_FIXED && shape < NCHORD) {
+    if (shape == CH_COND) {
+        const uint32_t w = s->brain_chord;        /* (one read: a chord never changes halfway through) */
+        int n = 0;
+        for (int i = 0; i < SN; i++) {
+            const int c = (int)(w >> (8 * i) & 0xFFu);
+            if (c)
+                at[n++] = (uint8_t)clamp_note(key + mod12(c - key));
+        }
+        if (n)
+            return n;
+        shape = CH_TRIAD;
+    }
+    if (shape >= CH_FIXED && shape < CH_COND) {
         const uint8_t *c = CH_SEMI[shape - CH_FIXED];
         for (int i = 0; i < c[0]; i++)
             at[i] = (uint8_t)clamp_note(key + c[1 + i]);
@@ -3377,7 +3520,10 @@ static void step_strum(seq_t *s, int t, const uint8_t *nt, int n, int vel, uint3
     player_t *pl = &s->player[t];
     int i, j, m = 0, pat = s_pp(s, t, TP_P2), roll = s_pp(s, t, TP_P1), down;
     uint8_t list[SN * 2];
-    if (n == 1 && pl->nchord)                     /* a step's one note: the chord on it (chord_at) */
+    const int shape = s_pp(s, t, TP_P3);
+    if (n == 1 && shape > CH_HELD && shape < NCHORD)   /* a step's one note: KNOB 4's shape on it, as a key plays it */
+        m = chord_shape(s, shape, nt[0], list);
+    else if (n == 1 && pl->nchord)                /* (held: the chord held, on it: chord_at) */
         m = chord_at(s, pl->chord, pl->nchord, nt[0], list);
     else
         for (i = 0; i < n && m < SN * 2; i++)
@@ -3621,7 +3767,7 @@ static void tracks_go(seq_t *s)
     int t;
     for (t = 0; t < NSEQT; t++) {
         s->t[t].none = (uint8_t)trk_off(s, t);
-        s->t[t].to_next = s->ext || s->t[t].none ? NEVER : 0;
+        s->t[t].to_next = TICKS(s) || s->t[t].none ? NEVER : 0;
     }
     for (t = 0; t < NTRK; t++)
         s->player[t].arp_sp = 0;       /* (an arp held: onto the beat that starts here) */
@@ -3678,13 +3824,14 @@ static void rec_go(seq_t *s, int t, int note, int vel, const seq_sink_t *o)
     tracks_go(s);
     for (i = 0; i < NSEQT; i++)
         ext_arm(s, i);
-    s->six_to_next = s->ext ? NEVER : 0;
+    s->six_to_next = TICKS(s) ? NEVER : 0;
     s->bar_six = 0;
     s->bar16 = 0;
     s->in_bar = 0;
     s->bar_fresh = 1;
     s->step_tick = 0;
     origins_zero(s);
+    pll_start(s);
     rec_step1(s, t, note, vel, 0);
     if (!s->ext && s->clock == SEQ_CLK_SEND)
         midi(o, 0xFA, 0, 0);
@@ -3697,7 +3844,7 @@ static void rec_count_in(seq_t *s, int t, int note, int vel)
     tpat_t *tp = tpat(s, t);
     uint32_t L = seq_step_q8(s, t), six = six_q8(s), left, q = tp->quant > 100 ? 100u : tp->quant;
     int32_t ticks;
-    if (s->count_in != 1 || s->countin_six > bar_now(s) || s->ext)
+    if (s->count_in != 1 || s->countin_six > bar_now(s) || TICKS(s))
         return;
     left = (s->six_to_next < SEQ_DUE ? 0u : s->six_to_next) + (bar_now(s) - s->countin_six) * six;
     if (left > L / 2u)
@@ -3979,9 +4126,10 @@ static uint32_t grid_index(const seq_t *s, int t, int next)
     uint32_t d = (uint32_t)ts_halves(tpat(s, t)) << 8, e = now_h8(s) - tr->origin_h8, six = six_q8(s) >> 9;
     if (!next)
         return (e + d / 2u) / d;
-    if (!s->ext && tr->to_next != NEVER && six)      /* (the next step's time, its offset in: the nearest grid step) */
+    if (!TICKS(s) && tr->to_next != NEVER && six)      /* (the next step's time, its offset in: the nearest grid step) */
         return (e + tr->to_next / six + d / 2u) / d;
-    return e / d + 1u;                               /* (an external clock steps on its ticks: the grid's next) */
+    e += (uint32_t)s->ext_six * 512u / 6u;           /* (an external clock steps on its ticks: from the sixteenth */
+    return (e < 512u ? 0u : (e - 512u) / d) + 1u;  /*  that played and its ticks since, the grid's next) */
 }
 /* a punch loop let go: the track goes on at the step it would be at had it never looped (its timer ran on), and
  * its passes count on from the grid's (the loop counted its own) */
@@ -3991,7 +4139,7 @@ static void loop_release(seq_t *s, int t)
         return;
     seq_trk_t *tr = &s->t[t];
     uint32_t len = (uint32_t)loop_len(tpat(s, t)), kn, pass, at;
-    if (!tr->started || tr->to_next == NEVER)
+    if (!tr->started || (!TICKS(s) && tr->to_next == NEVER))   /* (an external clock steps it on its ticks: no timer) */
         return;
     kn = grid_index(s, t, 1);
     at = (uint32_t)loop_from(tpat(s, t)) + kn % len;
@@ -4128,7 +4276,7 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
     for (t = 0; t < NSEQT; t++)
         ext_arm(s, t);
     s->mod_new = 1;                   /* (the MOD pattern from its step 1) */
-    s->six_to_next = s->ext ? NEVER : 0;
+    s->six_to_next = TICKS(s) ? NEVER : 0;
     s->ext_six = 5;
     s->bar_fresh = 1;
     s->clk_to_next = 0;
@@ -4148,6 +4296,8 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
         if (!s->ext && s->clock == SEQ_CLK_SEND && from_top != 2)   /* (a loop's jump: the clock runs on) */
             midi(o, from_top ? 0xFA : 0xFB, 0, 0);
     }
+    if (from_top != 2)
+        pll_start(s);
 }
 
 /* a take that extended (rec_extend) ends, with REC or the transport: the pattern cut back to its last bar with notes,
@@ -4206,6 +4356,11 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
     s->mod_pat = 0xFF;
     locks_release(s, o);
     s->six_to_next = NEVER;
+    if (s->scene < NSCENE) {          /* the chord back to the scene's, where PLAY starts it: stopped, a following
+                                       * track's keys play as written, not in the last chord heard (#103) */
+        s->brain_deg = s->P->scene[s->scene].brain_deg;
+        brain_chord_from_deg(s);
+    }
     if (!s->ext && s->clock == SEQ_CLK_SEND)
         midi(o, 0xFC, 0, 0);
 }
@@ -4265,7 +4420,6 @@ static void weave_tick(seq_t *s)
 
 static void six_tick(seq_t *s, const seq_sink_t *o)
 {
-    int click = s->metronome == 2 || (s->metronome == 1 && (s->rec || s->count_in));
     uint32_t carry = s->six_to_next < SEQ_DUE ? s->six_to_next : 0;
     int line, beat = meter_beat(meter_of(s->P->song.meter));
     if (s->count_in) {
@@ -4274,11 +4428,12 @@ static void six_tick(seq_t *s, const seq_sink_t *o)
             s->count_in--;
         }
         if (s->count_in) {
-            if (click && s->countin_six % beat == 0 && o->metro)
+            if (s->metronome && s->countin_six % beat == 0 && o->metro)
                 o->metro(o->ctx, s->countin_six == 0);
             s->countin_six++;
             s->bar16 = (uint8_t)(s->countin_six % bar_now(s));
-            s->six_to_next = s->ext ? NEVER : carry + six_q8(s);
+            s->six_to_next = TICKS(s) ? NEVER : carry + six_q8(s);
+            s->pll_six++;
             return;
         }
         tracks_go(s);                 /* the count-in is over: this sixteenth is the downbeat, recording begins */
@@ -4356,14 +4511,16 @@ static void six_tick(seq_t *s, const seq_sink_t *o)
     mod_tick(s, line, o);
     s->bar_fresh = 0;
     s->bar16 = s->in_bar;
-    if (click && s->bar16 % beat == 0 && o->metro)
+    if ((s->metronome == SEQ_METRO_ON || (s->metronome == SEQ_METRO_REC && s->rec)) &&
+        s->bar16 % beat == 0 && o->metro)
         o->metro(o->ctx, s->bar16 == 0);
     fire_fills(s, o);
     weave_tick(s);
     s->bar_six++;
     s->in_bar++;
     s->step_tick++;
-    s->six_to_next = s->ext ? NEVER : carry + six_q8(s);
+    s->pll_six++;
+    s->six_to_next = TICKS(s) ? NEVER : carry + six_q8(s);
 }
 
 /* the clock in's tempo, from one tick more (D samples after the last). A tick is seen at its block's start, so one
@@ -4437,6 +4594,8 @@ static void ext_ticks(seq_t *s)
             }
         }
     }
+    if (s->ext && s->pll_n >= PLL_READY)
+        pll_lock(s);
 }
 
 /* ------------------------------------------------------------- the API --- */
@@ -4540,6 +4699,12 @@ uint32_t seq_until_event(seq_t *s, uint32_t n)
     }
     if (mo != NEVER && mo + SEQ_NEAR < m)   /* an off on its own: on time; else it joins the event after it */
         m = mo;
+    if (s->pll_slew > 0 && s->pll && s->playing) {   /* (the clock's loop: the time it waits, or skips) */
+        m += (uint32_t)s->pll_slew >> 8;
+        m = m > n ? n : m;
+    }
+    else if (s->pll_slew < 0 && s->pll && s->playing)
+        m = m > ((uint32_t)-s->pll_slew >> 8) ? m - ((uint32_t)-s->pll_slew >> 8) : 1u;
     return m ? m : 1;
 }
 
@@ -4557,11 +4722,14 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
     adv_k = k;
     lane_in_call = 1;                         /* (each track's lanes made at their first use in this call: lane_mask) */
     s->ext_since += k;
+    s->pll_now += dq;
     if (s->ext_pending)
         s->ext = 1;
     else if (s->ext && (s->ext_since > SEQ_FS / 2u || s->clock != SEQ_CLK_RECEIVE)) {   /* the clock gone for 0.5 s
                                                                                           (or not followed): internal */
         s->ext = 0;
+        s->pll = s->pll_on = 0;
+        s->pll_slew = 0;
         if (s->playing && !s->rec_wait) {
             for (t = 0; t < NSEQT; t++)
                 if (s->t[t].to_next == NEVER && !s->count_in && !s->t[t].none)
@@ -4616,7 +4784,17 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
     if (s->playing)                   /* a scale or length changed: back in phase */
         for (t = 0; t < NSEQT; t++)
             resync(s, t);
-    /* move time */
+    /* move time (onto the clock's loop: a little less, or more) */
+    if (!s->pll || !s->playing)
+        s->pll_slew = 0;
+    else if (s->pll_slew > 0) {
+        const uint32_t w = (uint32_t)s->pll_slew < dq ? (uint32_t)s->pll_slew : dq;
+        dq -= w;
+        s->pll_slew -= (int32_t)w;
+    } else if (s->pll_slew < 0) {
+        dq += (uint32_t)-s->pll_slew;
+        s->pll_slew = 0;
+    }
     for (t = 0; t < NSEQT; t++) {
         seq_trk_t *tr = &s->t[t];
         dec(&tr->to_next, dq);
@@ -4810,18 +4988,42 @@ void seq_continue(seq_t *s)
 }
 int seq_ext_from(seq_t *s, int src, int tick)
 {
-    if (!s->ext && !s->ext_pending) {              /* (no clock followed, or gone for half a second) */
-        if (tick)
-            s->ext_src = (uint8_t)src;
+    if (!s->ext && !s->ext_pending) {              /* (no clock followed, or gone for half a second: this port's,
+                                                    * a Start's too, whose clock seq_ext_start waits for) */
+        (void)tick;
+        s->ext_src = (uint8_t)src;
         return 1;
     }
     return s->ext_src == (uint8_t)src;
 }
 
+/* a Start or Continue in with no clock running (the clock starts with the transport): the steps wait for its first
+ * tick, as with the clock running, not the FM-1's own timer (a tick early, 2026-12-18); the tempo counted afresh, its
+ * own until then. No tick in half a second: its own time (seq_advance) */
+void seq_ext_start(seq_t *s)
+{
+    if (s->clock != SEQ_CLK_RECEIVE || s->ext || s->ext_pending)
+        return;
+    s->ext = 1;
+    s->ext_since = 0;
+    s->ext_lock = 0;
+    s->ext_bpm = s->bpm;
+}
+
 void seq_ext_clock(seq_t *s)
 {
-    if (s->clock == SEQ_CLK_RECEIVE)
-        s->ext_pending++;
+    uint32_t d;
+    if (s->clock != SEQ_CLK_RECEIVE)
+        return;
+    if (s->req_start || s->req_cont)
+        s->pll_tk++;
+    d = pll_tick(s);
+    if (s->pll && s->ext) {           /* (the loop holds: the tick is its) */
+        ext_tempo(s, d);
+        s->ext_since = 0;
+        return;
+    }
+    s->ext_pending++;
 }
 
 void seq_cue_scene(seq_t *s, int scene, int at_end)
@@ -4829,7 +5031,7 @@ void seq_cue_scene(seq_t *s, int scene, int at_end)
     if (scene < 0 || scene >= NSCENE)
         return;
     if (s->playing) {
-        s->cue_end = (uint8_t)(at_end != 0);
+        s->cue_end = (uint8_t)(at_end != 0 && !song_plays(s));   /* (the song counts bars: a cue over it, the bar) */
         s->cue = scene == s->scene ? 0xFF : (uint8_t)scene;   /* the scene playing: no cue */
     } else
         s->req_scene = (uint8_t)scene;
@@ -4837,7 +5039,7 @@ void seq_cue_scene(seq_t *s, int scene, int at_end)
 
 int seq_cue_left(const seq_t *s)
 {
-    if (!s->playing || s->cue >= NSCENE || s->cue == s->scene || song_plays(s))
+    if (!s->playing || s->cue >= NSCENE || s->cue == s->scene)
         return -1;
     if (!s->cue_end)                                  /* the sixteenths fired before the next bar line's */
         return (int)((bar_now(s) - s->in_bar) % bar_now(s));

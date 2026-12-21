@@ -12,6 +12,9 @@ app/build/host/loom-card_host tests/card/card.xy build/card > build/card/log.txt
 if grep -q FAIL build/card/log.txt; then grep FAIL build/card/log.txt; exit 1; fi
 grep -c '  ok' build/card/log.txt | sed 's/^/card.xy: /; s/$/ checks ok/'
 "$PY" tests/card/check_audio.py build/card   # (card.xy's recordings, before the others run)
+app/build/host/loom-card_host tests/card/tullemono.xy build/card > build/card/tullemono.txt 2>&1 || { cat build/card/tullemono.txt; exit 1; }
+if grep -q FAIL build/card/tullemono.txt; then grep FAIL build/card/tullemono.txt; exit 1; fi
+"$PY" -c "import sys, wave; w = wave.open(sys.argv[1]); d = w.readframes(w.getnframes()); sys.exit(0 if any(d) else 'tullemono: silent')" build/card/card_tulle_mono.wav
 "$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card: no list on it yet)
 app/build/host/loom-card_host tests/card/list.xy build/card > build/card/list.txt 2>&1 || { cat build/card/list.txt; exit 1; }
 if grep -q FAIL build/card/list.txt; then grep FAIL build/card/list.txt; exit 1; fi
@@ -32,6 +35,11 @@ grep -c "  ok" build/card/projback.txt | sed "s/^/projback.xy: /; s/$/ checks ok
 app/build/host/loom-card_host tests/card/proj16.xy build/card > build/card/proj16.txt 2>&1 || { cat build/card/proj16.txt; exit 1; }
 if grep -q FAIL build/card/proj16.txt; then grep FAIL build/card/proj16.txt; exit 1; fi
 grep -c "  ok" build/card/proj16.txt | sed "s/^/proj16.xy: /; s/$/ checks ok/"
+# the sends' memory on a project opened after another (tests/card/sendmem.xy)
+"$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
+app/build/host/loom-card_host tests/card/sendmem.xy build/card > build/card/sendmem.txt 2>&1 || { cat build/card/sendmem.txt; exit 1; }
+if grep -q FAIL build/card/sendmem.txt; then grep FAIL build/card/sendmem.txt; exit 1; fi
+grep -c "  ok" build/card/sendmem.txt | sed "s/^/sendmem.xy: /; s/$/ checks ok/"
 "$PY" tests/card/make_image.py build/gen/card.img   # (a fresh card again)
 app/build/host/loom-card_host tests/card/factory.xy build/card > build/card/factory.txt 2>&1 || { cat build/card/factory.txt; exit 1; }
 if grep -q FAIL build/card/factory.txt; then grep FAIL build/card/factory.txt; exit 1; fi
