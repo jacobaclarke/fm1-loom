@@ -295,6 +295,7 @@ Press **SEL** for what you can do to the pattern.
 - DOUBLE PATTERN repeats the pattern, so you can change the second half.
 - ROTATE slides every step left or right, and SHIFT NOTES moves every note up or down. Turn **ALGORITHM** to choose how far, then press **SEL**.
 - CLEAR removes the notes, the locks, or both. On a drum track, the row below it clears only the sound you've chosen.
+- LOOP BAR plays only the bar you're looking at, over and over, while you edit it. The other tracks play on. **OCT−** and **OCT+** take the loop to another bar. Choose LOOP BAR again to hear the whole pattern: it comes back in step with the other tracks.
 - Further down, you can copy, paste, clear, duplicate or delete the bar you're looking at.
 
 To move the whole pattern an octave, hold **SEQ** and press **OCT−** or **OCT+**.
@@ -932,6 +933,8 @@ A player changes what a track does with the notes you hold or write. Press **ARP
 
 Players work on a synth track's steps as well as its keys. Give a step a chord and a long length, and the arp plays it.
 
+On Players the keyboard shows the notes the track is holding, after the conductor and the player. A step or a chord change lights those pitches even with your hands off the keys, on the screen and on the FM-1's keys. Held keys stay marked. A remembered Strum shape stays as dots; the bright keys are what is sounding now. The line above the keyboard names that sounding set, and a leftover count when not every pitch fits. **OCT−** and **OCT+** move the window; a note outside it shows as an arrow at the edge. A MIDI track shows the notes it sent. With lookahead on, that MIDI line can move a block before the USB note leaves.
+
 ### Arp
 
 This is what each pattern does with C, E and G:
@@ -970,7 +973,7 @@ Strum plays a chord from one key. In C major, the white keys give you the chords
 1 key    C4 E4 G4  | D4 F4 A4  | E4 G4 B4  | F3 A3 C4  | G3 B3 D4  | A3 C4 E4  | B3 D4 F4
 ```
 
-ROLL spreads the notes out, and PATTERN sets which way they go. To choose the chord, turn **KNOB 4**. The first shapes (triad, 7th, 9th, sus2 and sus4) stay in the key. The rest, such as maj, m7 and dim, are the same on every key. At "held", it uses the last chord you held on the keys, up to eight notes. At "cond", the last one, every key plays the conductor's chord of the moment, starting from the key you press. A step with one note plays the chord too.
+ROLL spreads the notes out, and PATTERN sets which way they go. To choose the chord, turn **KNOB 4**. The first shapes (triad, 7th, 9th, sus2 and sus4) stay in the key. The rest, such as maj, m7 and dim, are the same on every key. At "held", it uses the last chord you held on the keys, up to eight notes. The knob names that remembered shape when it can, the same name as the heading: Cdim7 reads "dim7", not a note count. The heading still lists the pitches that sounded. A single-voice sound may play fewer of them. At "cond", the last one, every key plays the conductor's chord of the moment, starting from the key you press. A step with one note plays the chord too.
 
 ### Hold
 
@@ -992,7 +995,7 @@ To choose its notes, go to Steps, hold a step and press **SEQ**. The keys then s
 
 The conductor holds the song's key and the chord of the moment, and the other tracks move to fit. You can write one bass line and one chord, and hear them follow a whole progression.
 
-Turn **ALGORITHM** past T8 to COND and press **EDIT**. Set the key with **KNOB 1** and the scale with **KNOB 2**. Play a chord on the keys, and every track that follows moves to it.
+Turn **ALGORITHM** past T8 to COND and press **EDIT**. Set the key with **KNOB 1** and the scale with **KNOB 2**. Play a chord on the keys, and every track that follows moves to it. The headline names that chord, with the key beside it, unless it is the key's own triad: C minor in C major reads "Cm" and "in C major". The key's own triad shows as the key and scale alone.
 
 ### Write a progression
 
@@ -1520,6 +1523,8 @@ You have three projects. To see them, press **GLO**, press **SEL** and choose PR
 
 By default LOOM-8 starts a fresh project in the first free slot. Booting alone does not save it. If all slots are full, use SAVE TO to choose a destination. To resume the last project saved or loaded instead, turn **GLO → SEL → SETTINGS → PLAYING → NEW ON BOOT** off. Change this while stopped with a slot open to save the setting immediately.
 
+To delete a project, choose it in PROJECTS, press **REC**, then press **SEL** to confirm or **HOME** to keep it. You can't undo this. If you delete the project you have open, LOOM-8 opens the one you used last, or starts a new one if there are no others.
+
 To save a copy in another place, choose SAVE TO. You can also hold **SAVE** on Steps, Arrange or Mix and press white key 1, 2 or 3.
 
 By default, NEW PROJECT and empty slots start with the Bellows jazz organ on T1, Jacquard’s digital ep wavetable on T2 and the Loom kit on T3. T4 to T8 get a random pad, lead, keys, effect and pluck, bell or voice. RANDOMIZE T2 TO T8 keeps your patterns and mix but replaces the sounds on T2 and T3 too. A project saves every knob as you left it, not the preset it came from.
@@ -1549,6 +1554,8 @@ You can load packs and share your own on [the presets page](https://charlesvesta
 Save first, then connect the FM-1 by USB and open [the backup page](https://charlesvestal.github.io/fm1-loom/backup/) in Chrome or Edge. A backup has your three projects, presets, kits and samples.
 
 Restoring replaces all of them. LOOM-8 asks on its screen before it starts. Press **SEL** for yes or **HOME** for no.
+
+You can also save one project by itself: choose it next to Save. To restore only one, open its file or a whole backup, then pick the project and the slot it goes to. Everything else on the FM-1 stays as it is. A project's file doesn't hold its samples, but the page names the ones it plays. On LOOM-8 SD, this works for projects 1 to 3.
 
 From a terminal, use `python3 base/tools/fm1_backup.py backup FILE --magic LM8B` for projects and presets, and `python3 tools/loom_samples.py backup FILE` for samples. Put `restore` in place of `backup` to send them back.
 
@@ -1646,7 +1653,8 @@ LOOM-8 SD is a second version that plays samples from a memory card, so they can
 | Your samples | 32 short ones, in mono | As many as the card holds, any length, in stereo |
 | Samples in one project | 32 | 32 files from the card |
 | Multisampled instruments | | Yes, with the multi engine |
-| USB keyboards and drives | | Yes |
+| USB keyboards and controllers | Yes | Yes |
+| USB drives | | Yes |
 | Your own wavetables | 16 | |
 
 ### Install it
@@ -1684,7 +1692,7 @@ You're back in LOOM-8 with the new sample loaded. To leave without a sample, pre
 
 ### Play a multisampled instrument
 
-The multi engine plays instruments sampled note by note, such as a grand piano. On the card samples page, press Add an SFZ folder or Add an SF2 file and choose the instruments you want.
+The multi engine plays instruments sampled note by note, such as a grand piano. On the card samples page, press Add an SFZ folder or Add an SF2 file and choose the instruments you want. If the samples are in a different folder from the SFZ files, choose the folder that holds both.
 
 Then set a track's engine to multi, press **SEL**, and choose the inst row. VEL at 0 plays at the velocity of your keys. TUNE moves it up to 50 cents, and MOD works as a mod wheel if the instrument uses one. A project can have eight instruments.
 
@@ -1706,7 +1714,7 @@ While USB PORT is on host, a computer can't see the FM-1. Set it back to standar
 
 ### Use a USB keyboard or controller
 
-Set USB PORT to host and CARD to m-card, and plug the keyboard in through a powered OTG cable or hub. It plays LOOM-8, and LOOM-8's notes go to it. The port runs one device at a time, and audio devices don't work.
+This works in both versions. Set USB PORT to host (in LOOM-8 SD, also set CARD to m-card), and plug the keyboard in through a powered OTG cable or hub. It plays LOOM-8, and LOOM-8's notes go to it. The port runs one device at a time, and audio devices don't work.
 
 ### Back up the card
 
@@ -1755,6 +1763,7 @@ The backup page saves projects 1 to 3, your presets and your kits. Projects 4 to
 | save | Press **SAVE**. <!-- hint: press SAVE --> |
 | keep a sound | On a sound page, hold **SAVE** and press a white key. <!-- hint: hold SAVE; white 1 --> |
 | load a project | Press **GLO**, press **SEL** and choose PROJECTS. <!-- hint: press GLO, SEL --> |
+| delete a project | Press **GLO**, press **SEL**, choose PROJECTS, then a project, and press **REC**. <!-- hint: press GLO, SEL --> |
 | connect headphones | Plug wired headphones into the FM-1’s headphone jack. Bluetooth is for MIDI only on standard firmware. |
 
 ### Every page
@@ -1835,7 +1844,7 @@ Press **GLO**, press **SEL** and choose SETTINGS. These belong to the FM-1, so t
 
 | Setting | Values | What it does |
 | --- | --- | --- |
-| USB PORT | **standard**, host | Host lets you plug in a USB keyboard or drive. LOOM-8 SD only |
+| USB PORT | **standard**, host | Host lets you plug in a USB keyboard. In LOOM-8 SD, a USB drive too |
 | CARD | **m-card**, USB drive | Where your samples are. LOOM-8 SD only |
 | BT MIDI | **on**, off | Bluetooth MIDI |
 | MIDI DEVICE | | Connect a Bluetooth MIDI keyboard or controller |

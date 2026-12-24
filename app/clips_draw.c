@@ -118,7 +118,7 @@ static void draw_clips(void)
         loom_type(0);
         if (!LARGE) {
             text_fit(ST_X + 2, 0, &FONT_XS, label, 162, clips_recording() ? K_REC : K_DIM);
-            step_bars(page, len, ph);
+            step_bars(page, len, ph, -1);
         }
         for (int i = 0; i < 16; i++) {
             int step = 16 * page + i, on = grid.starts >> i & 1u;

@@ -57,7 +57,7 @@ def x(n): return [int(12000 * math.sin(i * 0.11) * (1 + (i >> 14 & 3)) / 4) for 
 open('build/gen/cuts_sizes.bin', 'wb').write(s.user_bank([('n100', x(100), 53, None, 1, 22050), ('n200', x(200), 53, None, 1, 22050),
     ('n300', x(300), 60, None, 1, 22050), ('sea sunrises', x(240000), 60, None, 4, 4000, 0, [k * 5900 + (k & 1) * 700 for k in range(11)])]))"
 # the units' own tests, written beside them (their WAVs in build/host/)
-for t in cuts live synth braids drumline fx seq record miditime factory slew mixmute res sfz; do   # (cstream: fm1-base's cards-stream since 2026-12-07)
+for t in cuts live synth braids drumline fx seq chords record miditime factory slew mixmute res sfz; do   # (cstream: fm1-base's cards-stream since 2026-12-07)
     run "$t" sh "tests/host/${t}_test.sh"
 done
 # a track's slice points edited while two threads render them, under sanitizers
@@ -75,6 +75,12 @@ if command -v node >/dev/null 2>&1; then           # the samples page's bank aga
     run convert-web node tests/host/convert_web.mjs "$PY"
     # the backup page's sample section (app/web/backup/extras.js) against a simulated FM-1 and the command line
     run backup-web node tests/host/backup_web.mjs "$PY"
+    # one project of a backup, on the simulator's own file; the page's choices in Chrome
+    mkdir -p "$B/scenarios/onepart_make"
+    run onepart-make $B/host/loom_host tests/scenarios/onepart_make.xy "$B/scenarios/onepart_make"
+    run backup-parts node tests/host/backup_parts.mjs $B/host/loom_host "$B/scenarios/onepart_make/three.bkp" build/gen/user_bank.bin "$PY"
+    [ -d ../fm1-reader/tools/a11y/node_modules/playwright ] && \
+        run backup-parts-page node tests/host/backup_parts_page.mjs "$B/scenarios/onepart_make/three.bkp" build/gen/user_bank.bin $OUT/bpage "$PY"
     # the installer's steps (app/web/install_app.js: LOOM-8's sounds into the bank) against a simulated FM-1
     run install-web node tests/host/install_web.mjs "$PY"
 else
@@ -97,6 +103,8 @@ fi
 run host-build sh build.sh --host
 run core2-handoff "$PY" tests/host/c2_test.py $B/host/loom_host
 run lookahead sh tests/host/lookahead_test.sh    # (needs the simulator just built)
+run chordhead-speak sh tests/host/chordhead_speak.sh
+run chordline sh tests/host/chordline.sh
 
 # a bank image larger than the bank's windows is refused by the simulator's loader (as the tool and the FM-1 refuse it)
 run bank-too-big sh -c "mkdir -p $OUT/big && head -c 221185 /dev/zero > $OUT/big.bin && \
