@@ -22,6 +22,8 @@ said PLAY DIR reverse
 projsave 1 direction
 reboot
 wait 600
+projload 1
+wait 100
 listen
 expect trk 2
 tap EDIT

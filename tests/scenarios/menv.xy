@@ -50,6 +50,8 @@ tap SAVE
 wait 40
 reboot
 wait 300
+projload 1
+wait 100
 expect par3.m1tgt 2
 expect par3.m1d 84
 expect par3.m1amt 94

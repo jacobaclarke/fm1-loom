@@ -3,14 +3,27 @@
  * (base/device/unity.c, base/host/plat_host.c). Included first by fm1-base's unity build and by its simulator. */
 #pragma once
 #include <stdint.h>
+#if __has_include("loom_kids.h")
+#include "loom_kids.h"
+#else
+#define LOOM_KIDS 0
+#endif
 #define GET_SOUNDS "install sounds: bit.ly/fm1-loom8"   /* (our site: its installer adds LOOM-8's own sounds and what
                                                   * the resource region lacks; the hub's writes the package alone. From its
                                                   * ninth letter on, "sounds: ...": jacquard's picture in large type) */
-#define SYNC_AT 16u                              /* proj.rsv[9] / SYNC_AT (its high four bits): Setup's SYNC, SYNC_MS's
+#define SYNC_AT 16u                              /* proj.new_stock / SYNC_AT (its high four bits): Setup's SYNC, SYNC_MS's
                                                   * index; 0 auto: 75 ms before a Bluetooth clock (it comes that late), else 0 */
 extern const int16_t SYNC_MS[16];
 #define AUD_ALWAYS 4u                            /* proj.rsv[9]: AUDITION on, 8: off; neither: when stopped (pages.c audition) */
 #define AUD_NEVER 8u
+#define NEW_PREFS_VALID 64u                     /* rsv[9]: former swing byte now stores template preferences */
+/* Bit 0 was the retired sound-layout preference; keep the timing bits stable. */
+#define NEW_STOCK_TEMPO 2u
+#define NEW_STOCK_QUANT 4u
+#define NEW_STOCK_LENGTH 8u
+#define BOOT_LAST 16u                           /* rsv[9]: zero starts fresh, including on upgrade */
+#define HELP_CARDS_OFF 32u                      /* rsv[9]: show help on a long press unless switched off */
+#define NEW_COUNT_ONE 128u                      /* rsv[9]: start new projects with a one-bar count-in */
 #include "plat.h"
 #include "diag.h"                             /* LOOM_DIAG: the diagnostics, development builds only */
 #include "seq/pattern.h"
@@ -24,10 +37,12 @@ extern const int16_t SYNC_MS[16];
 #define APP_BLOCK 256u                  /* frames a render (5.8 ms): fm1-base's USB audio input takes 256-frame halves
                                          * at most (felucca-bsp usb.c); LOOM-8's own platform had 512-frame halves,
                                          * each rendered as two 256-frame calls, which is what the simulator always did */
+#define APP_USB_MONITOR 1
+#define APP_USB_LOOPBACK 1
+#define USB_PHONE_CAPTURE 4u
+#define USB_AUDIO_MODES 5u
 #define FM1B_UAC_DEEP 1                 /* the USB audio input a half deeper: a song's busy blocks take most of their
                                          * time, which ran fm1-base's ring dry (holds in a recording; base/device/unity.c) */
-#define APP_CANVAS_PX (240u * 60u)      /* half the main band (240 x 120): taller bands draw in strips (pages.c
-                                         * strip_begin), 28.8 KB of RAM back (2026-11-23) */
 #define APP_SYS_TEXT                    /* fm1-base's own screens (crash, update, restore, calibration) in LOOM-8's faces:
                                          * gfx_loom.c app_sys_*; fm1-base's are then not linked (18 KB) */
 
@@ -50,7 +65,7 @@ char *slot_num(char *p, int slot);       /* slot (from 0) as its number from 1, 
 /* OBJ_UP0, OBJ_UP1: the user presets, 32 each (presets format 19, 2026-11-27: 64 of them; the presets object the kits
  * alone), pooled after the projects' objects; OBJ_BLE after them (its id moved from 23: the radio's pairing kept in
  * Felucca's settings pair under its old id is read as none once, and made again) */
-enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPLACE * PROJ_NOBJ, OBJ_UP1, OBJ_BLE, OBJ_NOBJ };
+enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPLACE * PROJ_NOBJ, OBJ_UP1, OBJ_BLE, OBJ_FAV, OBJ_NOBJ };
 #define OBJ_PROJ(place, k) (OBJ_PROJ0 + (place) * PROJ_NOBJ + (k))
 /* a slot's place: slots 1..3 their own; the card build's 4..16 the first's (one project in the flash at a time there,
  * the open one; which slot is in the first place: its settings' rsv[0] high nibble, PROJ_TAG) */
@@ -61,7 +76,7 @@ enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPLACE * PROJ_NO
     0xA5000u, 0xA7000u, 0xA9000u, 0xAB000u, 0xAD000u, 0xAF000u, 0xB1000u, \
     0xB3000u, 0xB5000u, 0xB7000u, 0xB9000u, 0xBB000u, 0xBD000u, 0xBF000u, \
     0x97000u, 0x97000u,                 /* OBJ_UP0, OBJ_UP1: pooled (storage.c: no pair; not read) */ \
-    0xFC000u}                          /* OBJ_BLE: the radio's address and pairing, in Felucca's settings pair */
+    0xFC000u, APP_STORE_POOL_BASE}      /* OBJ_BLE stays in its pair, OBJ_FAV is pooled */
 /* the projects' objects pooled (fm1-base storage.c, 2026-10-31): 20 sectors from 0x97000 for the three slots' 21
  * objects, which until 0.12 had a pair each (42 sectors, to 0xC0FFF: the map above, kept for that), so a project of a
  * few KB takes two sectors and the slots share the room; three of 15 KB packed always fit (MEMORY FULL past the room:
@@ -158,7 +173,9 @@ const char *card_pick_name(int trk, int p);      /* the file the sample knob sho
 #define CYMBALS_OK() d909_res_ok()                /* the 909 cymbals there (the card build's: lcard.c) */
 #endif
 #define APP_STORE_POOL_OBJ0 OBJ_PROJ0
-#define APP_STORE_POOL_OBJN (NPLACE * PROJ_NOBJ + 2)   /* (and OBJ_UP0, OBJ_UP1) */
+#define APP_STORE_POOL_OBJN (OBJ_NOBJ - OBJ_PROJ0)
+#define APP_STORE_POOL_PROTECT_PREV OBJ_FAV
+#define APP_STORE_POOL_EXCEPT OBJ_BLE             /* retain object 25 and its physical pair */
 /* up to 0.12 a save wrote every stream object past the packed stream as its format word alone (project.c st_flush:
  * PROJ_STREAM, 4 bytes): nothing to keep, so not moved into the pool (a stream object holds data after the word) */
 /* the resource region (fm1-base device/res.c; fm1.toml resources): the 909 cymbals' samples (tools/gen_909res.py), in
@@ -172,24 +189,37 @@ const char *card_pick_name(int trk, int p);      /* the file the sample knob sho
 #define APP_RES_SECTORS 4u
 #endif
 #define APP_STORE_POOL_EMPTY(obj, p, n) \
-    ((n) == 4u && ((obj) - OBJ_PROJ0) % PROJ_NOBJ >= 2u && (p)[0] == 2u && !(p)[1] && !(p)[2] && !(p)[3])
+    ((n) == 4u && (obj) < OBJ_UP0 && ((unsigned)(obj) - OBJ_PROJ0) % PROJ_NOBJ >= 2u && (p)[0] == 2u && !(p)[1] && !(p)[2] && !(p)[3])
 
-/* backup and restore over USB (fm1-base's backup.c; base/tools/fm1_backup.py, base/web/backup): the user presets
- * and the three project slots, all or nothing. Not the user sample bank (raw flash, not store objects: its source is
- * the player's own WAVs, tools/loom_samples.py); a restore writes only the objects listed here, never its windows */
+/* backup and restore over USB (fm1-base's backup.c; base/tools/fm1_backup.py, base/web/backup): kits, projects,
+ * user presets and pattern favorites. The web page adds the user sample bank (raw flash, not store objects: its source is
+ * the player's own WAVs, tools/loom_samples.py). The core restore writes only the objects listed here */
 #define APP_BACKUP_OBJS {OBJ_PRESETS, \
     OBJ_PROJ0 + 0, OBJ_PROJ0 + 1, OBJ_PROJ0 + 2, OBJ_PROJ0 + 3, OBJ_PROJ0 + 4, OBJ_PROJ0 + 5, OBJ_PROJ0 + 6, \
     OBJ_PROJ0 + 7, OBJ_PROJ0 + 8, OBJ_PROJ0 + 9, OBJ_PROJ0 + 10, OBJ_PROJ0 + 11, OBJ_PROJ0 + 12, OBJ_PROJ0 + 13, \
     OBJ_PROJ0 + 14, OBJ_PROJ0 + 15, OBJ_PROJ0 + 16, OBJ_PROJ0 + 17, OBJ_PROJ0 + 18, OBJ_PROJ0 + 19, OBJ_PROJ0 + 20, \
-    OBJ_UP0, OBJ_UP1}
+    OBJ_UP0, OBJ_UP1, OBJ_FAV}
 #define APP_BACKUP_MAGIC 0x42384D4Cu     /* "LM8B" */
-#define APP_BACKUP_VERSION 2u            /* 2: the user presets' objects at the end (OBJ_UP0, OBJ_UP1) */
+#define APP_BACKUP_VERSION 4u            /* 2: user presets; 3: library; 4: private project format (same objects) */
+#define APP_BACKUP_ATOMIC_LAST OBJ_FAV           /* do not erase before a low-space restore fetches it */
+#define APP_BACKUP_KEEP_MISSING(o) ((o) == OBJ_FAV)
+int favbank_valid(const uint8_t *p, unsigned n);
+#define APP_BACKUP_VALID(o, p, n) ((o) != OBJ_FAV || !(n) || favbank_valid((p), (n)))
 #define APP_BACKUP_VERSION_MIN 1u        /* 1's backups restore too: their presets in the presets object, moved at load */
-#define APP_BACKUP_WHAT "replaces projects, presets"
+/* Sketchbook borrows the canvas between frames for a complete project (sketch.c). */
+#if !LOOM_CARD && !defined(PLAT_WEB)
+#define LOOM_SKETCH 1
+#define APP_CANVAS_PX (240u * 60u)
+#else
+#define LOOM_SKETCH 0
+#define APP_CANVAS_PX (240u * 40u)
+#endif
+#define APP_BACKUP_WHAT "projects, presets, favs"
 #define APP_BACKUP_BUF loom_io_buf      /* project.c's object buffer, lent to a restore (fm1-base's own: 3.8 KB of the pool) */
 extern uint8_t loom_io_buf[];
-/* the cache RAM (fm1.toml cache_ram_ways; plat.h plat_cache_ram): buffers only the main loop's code reads (no DMA, not
- * the second core): project.c's object buffer, the undo, the SEL list. app_init stops when its test failed. The host:
+/* the cache RAM (fm1.toml cache_ram_ways; plat.h plat_cache_ram): what only the first core's code reads, the main loop's
+ * and the audio interrupt's (no DMA, nothing the second core's jobs read, no audio buffer): the project, the
+ * sequencer, project.c's object buffer, the undo, the SEL list. app_init stops when its test failed. The host:
  * plain memory */
 #ifdef PLAT_HOST
 #define LOOM_CR
@@ -213,6 +243,10 @@ void app_input_only(void);
                                          * app_tick), whatever the main loop is drawing or waiting for */
 void app_tick(void);
 void app_say(const char *a, const char *b);
+#if LOOM_KIDS
+#define APP_PANEL_LOCK                 /* opt-in game lock lives outside projects */
+#endif
+#define APP_BT_LAST_MIDI                /* remember the last successful central link in OBJ_BLE */
 #define APP_BTDEV                       /* Bluetooth MIDI devices (fm1-base lib/btdev.h): GLO's BT DEVICE list (bt.c) */
 #define APP_SPLASH                      /* the name over the eight tracks' inks woven as threads */
 void app_splash(void);
@@ -220,13 +254,17 @@ void app_splash(void);
 void app_redraw(void);
 #define APP_CPU_396                     /* Setup's CPU: 396 MHz from the next start (project.c, the slot opened at power-on) */
 int app_cpu_396(void);
+#define APP_SYSEX_PACKETS 256u          /* CLIPS: full FX snapshot plus eleven simultaneous hits */
 #define APP_SYSEX                       /* the user sample bank over USB-MIDI (samples.c: F0 7D 46 4C) */
+#if !LOOM_CARD && !defined(PLAT_WEB) && (defined(PLAT_HOST) || FM1B_BLE_OWN)
+#define APP_BLE_SYSEX_MAX 74           /* Sketchbook only: largest payload between F0 and F7 */
+#endif
 int app_sysex(const uint8_t *p, uint32_t n);
 #define APP_WEB                         /* the browser build's own exports (web.c: the WAV export page's render) */
 #ifdef PLAT_WEB
 int loom_render_open(int slot);         /* render.c: a slot loaded, its song's slots (-1 empty) */
 uint32_t loom_render_scenes(void);      /* the scenes that exist, a bit each */
-int loom_render_start(int scene, int loops);   /* the song (scene < 0) or a scene loops times, from the top: its bars */
+int loom_render_start(int scene, int loops);   /* the song (scene < 0) or a scene loops times, from the top: its sixteenths */
 int loom_render_playing(void);          /* 0 once it has ended */
 #endif
 
@@ -272,9 +310,11 @@ void loom_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_keys, i
 #define DEBUG_BUILD (APP_VERSION[0] == 'D' && APP_VERSION[1] == 'E' && APP_VERSION[2] == 'V' && \
                      (!APP_VERSION[3] || APP_VERSION[3] == 'T'))   /* DEV, or the load test's DEVTEST */
 #define PROJ_MAGIC 0x384D4F4Cu          /* "LOM8" (was "XXY1": XY-1's projects start fresh) */
-#define PROJ_FORMAT 40u                 /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
+#define PROJ_FORMAT 168u                /* private: 0x80 | 40, per-lane timing AND trick conditions; not public 41 */
+                                        /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
                                          * 40: the tricks' chances (patterns_t tcond, comp's top bits: pattern.h TC_OF;
                                          *     older: every trick always);
+                                         *     private v40: per-lane timing, later also conditions (project.c checks size);
                                          * 39: each drum's filter envelope (synth.h TP_DFE0: 22 values a track; older: as
                                          *     its amp envelope);
                                          * 38: the arp's gate (TP_AP1 6..127, 5..100 % of its period; older: short /
@@ -344,28 +384,33 @@ typedef struct {
     uint8_t rsv[4];
 } trk_t;
 
+/* Non-printing values distinguish these from the old project name's last two bytes. */
+enum { ENTRY_PLAYED = 1, ENTRY_FIXED };
+#define ENTRY_DEFAULT_VEL 100
+
 /* the settings object: small, stored raw. The patterns (seq/pattern.h patterns_t, in the pool) are
  * an LZ stream across the slot's other objects */
 typedef struct {
     uint32_t magic, format;
-    char name[NAME_LEN];                /* (unused since projects lost their names: a project is its slot, "Proj 2";
-                                         * kept, so format 10's projects load) */
+    char name[NAME_LEN - 2];            /* legacy project name; keep tempo_x10 and the rest at their old offsets */
+    uint8_t entry_mode, fixed_vel;      /* Steps > SEL: ENTRY_PLAYED or ENTRY_FIXED, 1..127 */
     uint16_t tempo_x10;                 /* 400..3000 */
-    uint8_t swing;                      /* unused since the grooves (a reserved byte; the UI may still write it) */
+    uint8_t new_stock;                  /* low nibble: template; high: SYNC; trusted only with NEW_PREFS_VALID */
     uint8_t groove;                     /* the project's groove type (pattern.h GR_*); each track has its amount */
     uint8_t metronome;                  /* SEQ_METRO_*: 0 off, 1 while recording, 2 on, 3 count-in only */
     uint8_t lights;                     /* 0 off, 1 keys and glow, 2 keys only */
     uint8_t clock, send_notes, one_core, usb_full;
     uint8_t scene;                      /* the scene to start on */
     uint8_t trk_sel;                    /* the track selected */
-    uint8_t rsv[10];                    /* (format 4 had 14: its last four are master[0..3] now); rsv[0] the count-in,
+    uint8_t rsv[10];                    /* (format 4 had 14: its last four are master[0..3] now); rsv[0] bits 0..1 note COUNT,
+                                         * 2..3 CLIPS COUNT (bars + 1, zero defaults to 1 bar), 4..7 slot,
                                          * [1] the theme, [2] bits (pages.c): 1 REC's mode, 2 SCENES SWITCH
-                                         * (SCENES_AT_END), 4 AUTOSAVE_OFF, 8 LOOP_FREE, 16 CC_OUT_OFF, 32 SCENES_OUT, 64 BT_AUDIO_ON, 128 BT_MIDI_OFF (bt.c);
-                                         * [3] bits: 1 CC_IN_ENDLESS, 2 MOD_VIEW_OFF, 128 OTHER_CH_OFF;
+                                         * (SCENES_AT_END), 4 AUTOSAVE_OFF, 8 LOOP_FREE, 16 CC_OUT_OFF, 32 SCENES_OUT, 64 reserved (former BT AUDIO), 128 BT_MIDI_OFF (bt.c);
+                                         * [3] bits: 1 CC_IN_ENDLESS, 2 MOD_VIEW_OFF, 8 and 16 SCENES_AT_2, _4, 128 OTHER_CH_OFF;
                                          * [4..7] the save count (project.c: the slot saved or loaded last opens at
                                          * power-on); [8] the scenes used, written by every save (GLO's list shows
                                          * it without unpacking the patterns); [9] bits: 1 DRIVE_USB, 2 USB_HOST_ON,
-                                         * 4 AUD_ALWAYS, 8 AUD_NEVER */
+                                         * 4 AUD_ALWAYS, 8 AUD_NEVER, 16 BOOT_LAST, 32 HELP_CARDS_OFF */
     uint8_t master[NMS];                /* fx.h MS_*: format 4's twelve end where these sixteen end (MS_NMS29; the
                                          * slot's five more since 30, MS_NMS30; the filter's four since 31) */
     trk_t trk[NALLTRK];
@@ -424,6 +469,7 @@ int project_away(int slot);              /* the card build: a project only on th
 extern uint8_t proj_slot;               /* the slot loaded */
 
 void project_defaults(void);
+void project_new(uint32_t seed);
 int project_master_def(int m);              /* a master value's default (fx.h MS_*: a new project's) */
 void project_device_get(void);         /* the FM-1's own settings (Setup's, the theme) noted, and put back */
 void project_device_put(void);         /* into proj: a project loaded keeps them */

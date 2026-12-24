@@ -168,6 +168,18 @@ tapkey w1
 turn K3 1
 wait 1600
 shot weave.png
+spin ALGO 13
+expect trk 13
+tap EDIT
+tap PLAY
+wait 400
+key w1 down
+wait 1600
+shot woven.png
+key w1 up
+tap PLAY
+spin ALGO -13
+expect trk 2
 # ---- three engines, a note held
 track 3
 tap EDIT

@@ -1,0 +1,53 @@
+# Produced by the two original format-40 simulators (see tests/fixtures/make_v40_*.xy).
+# Check each extension after both import and a full save/reload.
+wait 300
+storeload tests/fixtures/store_v40_tricks.bin
+reboot
+wait 400
+projload 1
+wait 300
+tap PLAY
+bars 4
+tap PLAY
+wait 200
+expect noteons 8
+projsave 2 migrated
+reboot
+wait 400
+projload 2
+wait 300
+tap PLAY
+bars 4
+tap PLAY
+wait 200
+expect noteons 16
+storeload tests/fixtures/store_v40_lanes.bin
+reboot
+wait 400
+projload 2
+wait 300
+expect modlanes 1 2
+expect modval 1 2 cut 65 90
+track 1
+tap SEQ
+spin ALGO 12
+expect page Lanes
+expect knobnum2 5
+expect knobnum3 2
+spin ALGO 1
+expect knobnum2 80
+expect knobnum3 4
+projsave 3 migrated
+reboot
+wait 400
+projload 3
+wait 300
+track 1
+tap SEQ
+spin ALGO 12
+expect page Lanes
+expect knobnum2 5
+expect knobnum3 2
+spin ALGO 1
+expect knobnum2 80
+expect knobnum3 4

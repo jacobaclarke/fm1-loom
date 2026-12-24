@@ -149,15 +149,15 @@ static void cc_scene(int n)                   /* as a white key on Arrange: made
     if (n < 0 || n >= NSCENE)
         return;
     cc_scene_quiet = (uint8_t)n;               /* quiet for whichever scene lands next, even this one again */
-    scene_go(n, proj.rsv[2] & SCENES_AT_END ? SCENE_END : SCENE_BAR);
+    scene_go(n, scene_when());
 }
 /* ---- the keys from MIDI in ---- */
 /* A note for the track on the screen (its own channel, or 12 to 16) does here, in the main loop, what a key on the
  * FM-1's keyboard does beside playing it (engine.c midi_in has played it, and queues it while eng_midi_trk is its
  * track):
  *  - step record (REC tapped while stopped, ui.c rec_tap): it writes the cursor step through step_rec_key /
- *    step_rec_key_up as the keys do: held together, a chord; the last release moves on; the first note's velocity the
- *    step's (the keys write 100); a kit's sounds on notes 36-46 (C1 up);
+ *    step_rec_key_up as the keys do: held together, a chord; the last release moves on; the first note's velocity or
+ *    the project's fixed value; a kit's sounds on notes 36-46 (C1 up);
  *  - chord mode (a step held, SEQ tapped: ui.chordmode on Steps): it writes the chord onto the held steps
  *    (step_chord_key; with the pool picker, the pitch class);
  *  - else the notes a step writes: the notes down are what the next step tap writes (chord_add, ui.rem: what the
@@ -193,18 +193,16 @@ static void key_midi(int ch, int note, int on, int vel)
         if (ui.chord_pool)
             pool_toggle(trk, ui.chord_pat % NPATT, note % 12);
         else
-            step_chord_key(note);
+            step_chord_key(note, vel);
         return;
     }
     if (!is_drum(trk) && !(*m & MD_MEM)) {
         *m |= MD_MEM;
-        chord_remember(note);
+        chord_remember(note, vel);
     }
     if (srec && !(*m & MD_SREC)) {
         *m |= MD_SREC;
-        step_rec_key(note);
-        if (ui.srec_down == 1 && vel)              /* (the chord's first note: its velocity is the step's) */
-            pat_stw(&pats, tpat(trk), ui.cursor)->vel = (uint8_t)vel;
+        step_rec_key(note, vel);
     }
 }
 
@@ -234,6 +232,11 @@ static void cc_page_knob(int k, int v)
     ui.enc_t[EN_K1 + k] = plat_ms() - 1000u;   /* (a turn long after the last: accel leaves it as it is) */
     knob_do(k, d);
 }
+#if LOOM_KIDS
+static uint16_t kids_lights(void);
+#else
+#define kids_lights() 0u
+#endif
 #include "smc_grid.c"
 
 static void cc_in(uint32_t pkt)

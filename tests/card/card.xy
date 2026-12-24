@@ -1,5 +1,7 @@
 # the card build (docs/card/STREAMING.md): WAVs from the SD card (build/gen/card.img, tests/card/make_image.py) into
 # user slots, their starts in the flash, played on the sample engine on track 3 and recorded
+# Set the track layout used by the stream and kit checks below.
+cardfixture
 sd build/gen/card.img
 cardcheck
 wait 300
@@ -26,7 +28,7 @@ spin ALGO 2
 expect trk 3
 tap EDIT
 param 3 0 6
-param 3 1 17
+param 3 1 18
 param 3 2 0
 param 3 3 127
 param 3 4 0
@@ -43,7 +45,7 @@ key w0 up
 wait 200
 wavstop
 expect carddry 0
-param 3 1 21
+param 3 1 22
 param 3 4 1
 wav card_loop.wav
 key w0 down
@@ -53,7 +55,7 @@ wait 500
 wavstop
 expect carddry 0
 # a DD4 copy (slot 7: pad.wav packed), decoded in the ring's tiles as it plays
-param 3 1 23
+param 3 1 24
 param 3 4 0
 wav card_dd4.wav
 key w0 down
@@ -110,7 +112,7 @@ expect cardslot 10 35280
 spin ALGO -2
 expect trk 1
 param 1 d11.model 10
-param 1 d11.k1 25
+param 1 d11.k1 26
 param 1 d11.k2 64
 param 1 d11.k3 0
 param 1 d11.k4 0
@@ -123,7 +125,7 @@ wait 1000
 key b10 up
 wait 100
 wavstop
-param 1 d11.k1 26
+param 1 d11.k1 27
 wait 60
 wav card_kit16.wav
 key b10 down
@@ -139,7 +141,7 @@ expect carddry 0
 spin ALGO 2
 expect trk 3
 param 3 0 7
-param 3 1 17
+param 3 1 18
 param 3 2 1
 param 3 3 64
 param 3 4 127
@@ -175,7 +177,7 @@ expect cardcuts 1 4
 # tulle on a card sample: pad.wav as DD4 (slot 7, 3 s of stereo, its start alone in flash), grains from the middle,
 # sprayed, scanning: the window around the grains' place streams from the card, the level steady
 param 3 0 11
-param 3 1 23
+param 3 1 24
 param 3 2 64
 param 3 3 30
 param 3 4 30
@@ -214,7 +216,7 @@ expect carddry 0
 spin ALGO 2
 expect trk 3
 param 3 0 6
-param 3 1 17
+param 3 1 18
 param 3 2 0
 param 3 3 127
 param 3 4 0
@@ -251,23 +253,23 @@ param 3 38 2
 # 127 every slice plays to its end (375 or 750 ms), 8 streams at once, more than the card gives (20 000 dry frames)
 cardclear 9
 cardclear 10
-param 1 d11.k1 17
+param 1 d11.k1 18
 param 1 d11.k3 0
 param 3 38 4
 param 4 0 11
-param 4 1 17
+param 4 1 18
 param 4 2 64
 param 4 3 30
 param 4 4 30
 param 4 x1 60
 param 4 x2 100
 param 5 0 7
-param 5 1 17
+param 5 1 18
 param 5 2 1
 param 5 3 64
 param 5 4 50
 param 6 0 7
-param 6 1 17
+param 6 1 18
 param 6 2 0
 param 6 3 64
 param 6 4 50
@@ -330,12 +332,12 @@ param 3 38 2
 # card stream is left (the effects' tails ring on: the sends off here, to hear the voices alone)
 spin ALGO -2
 expect trk 1
-param 1 d11.k1 17
+param 1 d11.k1 18
 param 1 d11.k3 0
 param 1 d11.hold 127
 param 1 d11.decay 127
 param 3 0 6
-param 3 1 17
+param 3 1 18
 param 3 4 0
 param 3 12 127
 param 3 22 0
@@ -364,7 +366,7 @@ expect cardplaying 0
 # whose reads took up to 50 ms). Played with at most a few dry frames
 param 6 0 6
 param 5 0 7
-param 5 1 17
+param 5 1 18
 param 5 2 3
 param 5 3 64
 param 5 4 20
@@ -396,9 +398,9 @@ wavstop
 param 3 0 6
 param 4 0 6
 param 6 0 6
-param 3 1 17
-param 4 1 17
-param 6 1 17
+param 3 1 18
+param 4 1 18
+param 6 1 18
 play 3 74 on
 play 3 76 on
 play 3 77 on
@@ -443,7 +445,7 @@ expect cardplaying 0
 # poly slices, retriggered: a slice hit again cuts its last hit (~8 ms), another slice rings on beside it. Track 5 on
 # slot 1 (pad.wav) in 8 slices, POLY, gate 127 (each hit plays its whole slice, 375 ms)
 param 5 0 7
-param 5 1 17
+param 5 1 18
 param 5 2 1
 param 5 4 127
 param 5 5 0

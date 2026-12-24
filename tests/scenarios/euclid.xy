@@ -2,6 +2,7 @@
 # pattern's 16, by its place; the steps themselves stay empty. Own length: 5 over 7 goes round across the bars
 # (polymeter). A synth track: its note on the steps with none. A sound the step already has plays once
 wait 300
+knob 1 engine kit
 master 0
 bpm 120
 wait 50

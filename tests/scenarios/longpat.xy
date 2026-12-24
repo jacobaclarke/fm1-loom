@@ -64,6 +64,8 @@ expect bar 16
 projsave 1 longpat
 reboot
 wait 400
+projload 1
+wait 100
 expect plen2 256
 expect note 2 1 149 60
 expect pagesfree 79

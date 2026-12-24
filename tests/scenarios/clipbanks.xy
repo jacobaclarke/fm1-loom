@@ -1,0 +1,75 @@
+# A numbered bank survives a return to P1, a scene switch, and a cold reload.
+wait 1200
+track 1
+tap SEQ
+spin ALGO 9
+expect page Clips
+tap SEQ
+turn K1 1
+spin K2 19
+spin K3 38
+turn K4 1
+expect knobnum1 2
+expect knobnum2 19
+expect knobnum3 38
+tap SEQ
+expect knobnum3 4
+spin K3 -3
+expect knobnum3 1
+spin K2 5
+expect knobnum2 21
+tapkey w2
+key w2 down
+spin K2 -25
+spin K3 -32
+spin K4 13
+expect knobnum2 75
+expect knobnum3 68
+expect knobnum4 77
+key w2 up
+tap SEQ
+turn K1 -1
+expect knobnum2 0
+tap SEQ
+expect knobnum2 16
+expect knobnum3 4
+# A new scene starts on P1 until it selects the same P2 bank.
+tap HOME
+tapkey w1
+wait 200
+expect scene 2
+track 1
+tap SEQ
+spin ALGO 9
+expect knobnum2 16
+expect knobnum3 4
+tap SEQ
+turn K1 1
+expect knobnum2 19
+expect knobnum3 38
+tap SEQ
+expect knobnum3 1
+expect knobnum2 21
+key w2 down
+wait 300
+expect knobnum2 75
+expect knobnum3 68
+expect knobnum4 77
+key w2 up
+projsave 1 banks
+reboot
+wait 400
+projload 1
+wait 400
+track 1
+tap SEQ
+spin ALGO 9
+expect scene 2
+expect knobnum3 1
+expect knobnum2 21
+key w2 down
+wait 300
+expect knobnum2 75
+expect knobnum3 68
+expect knobnum4 77
+key w2 up

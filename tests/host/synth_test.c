@@ -1840,14 +1840,14 @@ static void char_tests(void)
     tp_text_par(TP_LX, 3, p, num, unit);
     {
         char want[24];
-        snprintf(want, sizeof want, "ins1 %s", efx_knob_name(EF_TILT, 0));
+        snprintf(want, sizeof want, "tilt %s", efx_knob_name(EF_TILT, 0));
         check("the LFO's voice module, knob 4: Insert 1's first knob, by its name", !strcmp(num, want));
     }
     p[TP_ITYPE] = EF_DELAY;
     tp_text_par(TP_LX, 8, p, num, unit);
     {
         char want[24];
-        snprintf(want, sizeof want, "ins2 %s", efx_knob_name(EF_DELAY, 2));
+        snprintf(want, sizeof want, "delay %s", efx_knob_name(EF_DELAY, 2));
         check("the LFO's voice module, its ninth: Insert 2's third knob (#61)", !strcmp(num, want));
     }
     p[TP_ITYPE] = EF_OFF;
@@ -2504,7 +2504,7 @@ static void bus_split_tests(void)
             for (int i = 0; i < N; i++)
                 quiet &= la[i] == 0.0f && ra[i] == 0.0f;
             synth_render(S, 2, NVOICE, L, R, S1, S2, N);
-            synth_bus_join(S, L, R, S1, S2, N);
+            synth_bus_join(S, -1, L, R, S1, S2, N);
             for (int i = 0; i < N; i++) {
                 float d = fabs_f(L[i] - a[b * N + i]);
                 err = d > err ? d : err;
@@ -3420,7 +3420,7 @@ int main(void)
     check("portamento shows 0..127", !strcmp(num, "50") && !unit[0]);
 
     check("some presets, at most 255 (a byte picks one)", NPRESETS > 0 && NPRESETS <= 255);
-    {   /* names: lower case words, at most 11 characters, each its own; stack's first is a bass */
+    {   /* names: lower case words and digits, at most 11 characters, each its own; stack's first is a bass */
         int ok = 1, j;
         for (k = 0; k < NPRESETS && ok; k++) {
             const char *n = PRESETS[k].name;
@@ -3428,7 +3428,7 @@ int main(void)
             if (len < 1 || len > 11 || n[0] == ' ' || n[len - 1] == ' ')
                 ok = 0;
             for (j = 0; j < len; j++)
-                if (!((n[j] >= 'a' && n[j] <= 'z') || n[j] == ' '))
+                if (!((n[j] >= 'a' && n[j] <= 'z') || (n[j] >= '0' && n[j] <= '9') || n[j] == ' '))
                     ok = 0;
             for (j = 0; j < k; j++)
                 if (!strcmp(PRESETS[j].name, n))
@@ -3436,7 +3436,7 @@ int main(void)
             if (!ok)
                 printf("    preset %d \"%s\"\n", k, n);
         }
-        check("preset names: lower case, <= 11 characters, unique", ok);
+        check("preset names: lower case and digits, <= 11 characters, unique", ok);
         {
             int sub = 0;                         /* (project.c: a new project's track 2 is knit's sub) */
             for (k = 0; k < NPRESETS; k++)
@@ -3835,6 +3835,45 @@ int main(void)
         check("LOCK_NONE returns to the knob", back > locked * 1.5f);
     }
 
+    /* Recover phase from the ball's ramp value, including wraps and a rate change with no notes. */
+    reset();
+    par[0][TP_LTYPE] = LT_WAVE;
+    par[0][TP_LX2] = 2;
+    for (int rate = 8; rate <= 127; rate += 119) {
+        par[0][TP_LSPEED] = rate;
+        float prev = synth_lfo_now(S, 0), travel = 0.0f;
+        for (int b = 0; b < 16; ++b) {
+            block(N, &finite);
+            float now = synth_lfo_now(S, 0);
+            travel += (now - prev) * 0.5f + (now < prev);
+            prev = now;
+        }
+        float expected = (rate == 8 ? 0.1f : 30.0f) * (16 * N / 44100.0f);
+        check(rate == 8 ? "preview advances at 0.1 Hz" : "preview switches to 30 Hz across cycle wraps",
+              fabs_f(travel - expected) < expected * 0.02f);
+    }
+    /* The ball follows the actual last control chunk, including sample-and-hold and the drift slew. */
+    for (int type = LT_WAVE; type <= LT_DRIFT; type++) {
+        int matches = 1;
+        reset();
+        par[0][TP_LTYPE] = type;
+        par[0][TP_LSPEED] = 127;
+        par[0][TP_LAMT] = 127;
+        par[0][TP_LDEST] = LD_FILTER;
+        par[0][TP_LX] = 0;
+        par[0][TP_LX2] = type == LT_WAVE ? 4 : 1;
+        for (int b = 0; b < 32; b++) {
+            synth_mlfo_t out;
+            block(N, &finite);
+            synth_midi_lfo(S, 0, &out);
+            float v = synth_lfo_now(S, 0);
+            float actual = type == LT_WOBBLE ? out.cents / 100.0f :
+                           type == LT_DRIFT ? 2.0f * out.off / 127.0f - 1.0f : out.off / 127.0f;
+            matches &= fabs_f(actual - v) < 0.0001f;
+        }
+        check(type == LT_WAVE ? "LFO ball follows random holds" : type == LT_DRIFT ?
+              "LFO ball follows drift" : "LFO ball follows wobble", matches);
+    }
     /* the wave LFO moves a parameter */
     reset();
     sound_default(par[0], EG_KNIT);

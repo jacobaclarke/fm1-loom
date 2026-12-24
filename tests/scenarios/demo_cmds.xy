@@ -1,6 +1,7 @@
 # the song commands tools/demos/*.xy use (app/host.c): knobs by name, presets by name, patterns, drum strings,
 # notes by name, tricks, chances, locks, scenes, the song and its playback by bars, the master, throws, stats
 wait 300
+knob 1 engine kit
 # knob: names for parameters and values (an engine, a filter type, a drum key's model and mode, a sample)
 knob 3 engine slice
 expect par3.0 7

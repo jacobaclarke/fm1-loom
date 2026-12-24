@@ -9,9 +9,9 @@ cardcheck
 cardload 1 /samples/pad.wav
 cardload 2 3:/samples/loop.wav
 param 3 0 6
-param 3 1 17
+param 3 1 18
 param 4 0 6
-param 4 1 18
+param 4 1 19
 projsave 1
 cardcheck boot
 expect cardtab 0 /samples/pad.wav
@@ -28,7 +28,7 @@ spin ALGO 2
 expect trk 3
 tap EDIT
 param 3 0 6
-param 3 1 16
+param 3 1 17
 spin K1 1
 expect cardpick blip
 expect cardentries 0
@@ -90,14 +90,14 @@ spin ALGO 2
 expect trk 3
 tap EDIT
 param 3 0 6
-param 3 1 16
+param 3 1 17
 spin K1 1
 wait 1000
 expect cardval 3 1 blip
 spin K1 253
 wait 1000
 expect cardval 3 1 pad
-lock 3 1 1 1 17
+lock 3 1 1 1 18
 projsave 3
 projload 1
 projload 3
@@ -108,7 +108,7 @@ expect cardtab 1 /samples/pad.wav
 # its 16-bit stream ran dry beside the others; card.xy). This one's copy was made before: found and used at once, so
 # the note plays
 param 6 0 6
-param 6 1 48
+param 6 1 49
 param 6 3 127
 param 6 4 1
 cardload 32 /samples/tone24.wav

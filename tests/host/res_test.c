@@ -24,7 +24,7 @@ static void check(const char *what, int ok)
     fails += !ok;
 }
 #define T_909 RES_TAG('N', '9', 'S', '1')
-#define T_L RES_TAG('L', 'F', 'L', '1')
+#define T_L RES_TAG('L', 'F', 'L', '3')
 #define T_WT RES_TAG('W', 'T', 'B', '1')
 static int inside(const uint8_t *p, uint32_t n) { return p >= region && n <= region_n && p <= region + region_n - n; }
 
@@ -54,12 +54,14 @@ int main(int argc, char **argv)
           !memcmp(p, WT, sizeof WT));
     check("  asked for as many bytes as they are, and for one more", res_data(T_WT, sizeof WT) == p && !res_data(T_WT, sizeof WT + 1u));
 
-    memcpy(b, full, n);                              /* an older version's: large type's three faces, no letters of L */
+    memcpy(b, full, n);                              /* LFL2: glyphs without row deltas */
     region = b;
-    for (i = 8; memcmp(b + i, "LFL1", 4); i += 12)
+    for (i = 8; i + 12u <= n && memcmp(b + i, "LFL3", 4); i += 12)
         ;
-    memcpy(b + i, "LFT1", 4);
-    check("a region without the letters: missing, the cymbals there", !res_data(T_L, 1) && res_samples(&len));
+    if (i + 12u > n)
+        return 1;
+    memcpy(b + i, "LFL2", 4);
+    check("older font ignored, cymbals still there", !res_data(T_L, 1) && res_samples(&len));
 
     memcpy(b, full, n);
     memset(b + i + 8, 0xFF, 4);                      /* the section's length past the region's end */

@@ -1,6 +1,7 @@
 # PRESETS on a kit's sound pages steps the kits, as it steps the presets on the other engines (#102): Loom -> Nylon
 # -> back, round past the first; a run of turns is one undo step (undo: the kit before the run)
 wait 300
+knob 1 engine kit
 listen
 expect trk 1
 tap EDIT

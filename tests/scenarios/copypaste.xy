@@ -3,7 +3,13 @@
 # and KIT FILTER (a kit's ENV list, on all four pages)
 wait 300
 projnew
-# T2's sound onto T3 (its cutoff and name with it), undone: T3's own again (the new band's sound, cutoff 80)
+knob 1 engine kit
+preset 2 sub
+knob 3 engine rayon
+param 3 cut 80
+wait 1200
+expect par3.cut 80
+# T2's sound onto T3 (its cutoff and name with it), undone: T3's own again (Rayon, cutoff 80)
 param 2 cut 20
 turn ALGO 1
 expect trk 2

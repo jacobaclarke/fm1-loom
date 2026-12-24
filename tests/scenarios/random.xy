@@ -64,6 +64,8 @@ tap PLAY
 projsave 1
 reboot
 wait 400
+projload 1
+wait 100
 expect pool 2 1 0x11
 # leaving random frees the pool's lane (the lanes are shared by the whole project: nothing taken that no page shows)
 knob 2 player arp

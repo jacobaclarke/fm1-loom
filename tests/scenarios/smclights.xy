@@ -1,0 +1,87 @@
+# Live SMC lighting is display-only; no keyboard shortcuts or USB routing.
+wait 300
+smcpeer SMC-PAD
+wait 80
+expect_out BLE-DEV BF 63 03
+smcpkt 017df004
+smcpkt f7034307
+wait 140
+expect_out BLE-DEV BF 60 02
+expect_no_out USB BF 60 02
+# Lane 3 flashes on a kit hit, not an extra note back to the pad.
+param 1 0 8
+wait 80
+out
+tapkey b2
+wait 80
+expect drumhits 1
+expect_out BLE-DEV BF 4C 04
+expect_no_out USB BF 4C 04
+turn ALGO 1
+notes 2 1 1 1 100 60
+notes 2 1 5 1 36 62
+wait 60
+expect_out BLE-DEV BF 3C 64
+expect_out BLE-DEV BF 40 24
+out
+midi BLE-DEV 9F 35 70
+midi BLE-DEV 9F 4F 40
+wait 60
+expect whiteleds 32769
+midi BLE-DEV 8F 35 00
+midi BLE-DEV 9F 4F 00
+wait 60
+expect whiteleds 0
+expect keysheld 0
+expect note 2 1 1 60
+key w1 down
+wait 80
+expect_out BLE-DEV BF 66 04
+key w1 up
+wait 80
+expect_out BLE-DEV BF 66 00
+out
+midi BLE-DEV 90 54 64
+wait 80
+spin K2 2
+wait 60
+expect_out BLE-DEV BF 60 03
+spin K3 10
+wait 60
+expect_out BLE-DEV BF 60 04
+expect_out BLE-DEV BF 3C 0A
+turn SELECT 1
+spin K1 1
+wait 60
+expect_out BLE-DEV BF 60 05
+expect_out BLE-DEV BF 3C 0E
+midi BLE-DEV 80 54 00
+wait 90
+expect_out BLE-DEV BF 60 02
+shot seq-lights.png
+out
+tap GLO
+wait 150
+expect page Mix
+expect_out BLE-DEV BF 60 01
+knob 1 level 100
+knob 1 pan 64
+midi BLE-DEV BF 50 3F
+wait 100
+expect_out BLE-DEV BF 62 63
+press HOME
+midi BLE-DEV BF 50 41
+wait 100
+release HOME
+wait 50
+expect_out BLE-DEV BF 64 41
+out
+midi BLE-DEV 90 55 60
+midi BLE-DEV 80 55 00
+wait 90
+expect_out BLE-DEV BF 3D 7F
+expect mix2 1
+wait 850
+shot mix-lights.png
+smcpeer off
+wait 200

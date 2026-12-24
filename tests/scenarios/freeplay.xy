@@ -2,6 +2,8 @@
 # latches the keys to play the track; a white key plays, not writes; REC records them; a tap again, or leaving
 # Steps, ends it
 wait 300
+bpm 120
+knob 1 engine kit
 turn ALGO 1
 expect trk 2
 tap EDIT

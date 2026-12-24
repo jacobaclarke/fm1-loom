@@ -69,3 +69,7 @@ P("riser", "fx", "sample", knobs=dict(sample=smp("sweep"), start=0, length=127, 
 P("boom", "drum", "sample", knobs=dict(sample=smp("kick"), start=0, length=127, mode=0), volume=124,
   amp=(0, 90, 0, 60), filter=("lp24", 90, 0, 64, 64), fx1=("tape", 40, 40, 127), octave=-1,
   genres=("dnb", "garage"))
+
+# University of Iowa Model B, middle C at mezzo-forte; no tape or loop.
+P("steinway b", "keys", "sample", knobs=dict(sample=smp("steinway b"), start=0, length=127, mode=0), volume=108,
+  amp=(0, 100, 85, 70), filter=("lp12", 114, 0, 64, 64), sends=(0, 10))

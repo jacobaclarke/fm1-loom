@@ -2,6 +2,7 @@
 # edited is the first's length (as before); turn a knob meanwhile and it was a pair instead, and no release
 # toggles a step. An earlier step, or a third, is always held with the others
 wait 300
+knob 1 engine kit
 turn ALGO 1
 expect trk 2
 notes 2 1 1 1 100 60

@@ -23,13 +23,13 @@ _Static_assert(SMP_FACT_NBREAK == SMP_NBREAK && SMP_FACT_TEXTURE == SMP_TEXTURE,
 _Static_assert(SMP_FACT_NSET + SMP_FACT_NEXTRA == SMP_NFENT && SMP_FACT_NSET == SMP_BREAK,
                "the factory set: the rows before the breaks and after them, its entries in the bank (sample.h SMP_NFENT)");
 
-static const int16_t IMA_STEP[89] = {
+const int16_t IMA_STEP[89] = {
     7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97,
     107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796,
     876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871,
     5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385,
     24623, 27086, 29794, 32767};
-static const int8_t IMA_IDX[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
+const int8_t IMA_IDX[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
 
 static smp_t fact[SMP_NFACT];
 static uint8_t fact_ready;
@@ -42,6 +42,9 @@ static smp_t user[SMP_NENT_RAM];          /* the bank's entries, in its order */
 static volatile uint8_t user_n;           /* how many */
 static uint8_t vis[SMP_NUSER];            /* user slot j -> its entry (the factory set's entries are no slots) */
 static volatile uint8_t vis_n;
+#if !FM1B_SD
+volatile uint32_t smp_tracks;
+#endif
 static uint8_t wtv[SMP_NWT];              /* user wavetable k -> its entry (SMP_E_WT) */
 static volatile uint8_t wt_n;
 static uint32_t user_bytes;
@@ -135,6 +138,10 @@ const smp_t *smp_get(int i)
         return i >= 0 && i < (int)user_n ? &user[i] : 0;
     }
     i -= SMP_NFACT;
+#if !FM1B_SD
+    if ((unsigned)i < SMP_NUSER && (smp_tracks & (1u << (SMP_NUSER - 1 - i))))
+        return &user[SMP_NENT_RAM - SMP_NUSER + i];
+#endif
     if (i >= 0 && i < (int)vis_n)
 #if FM1B_SD
         return user[vis[i]].n ? &user[vis[i]] : 0;   /* (a card slot whose file is missing: its name, no sound) */
@@ -417,7 +424,14 @@ void smp_user_attach(const uint8_t *const *reg)
     for (int r = 0; r < SMP_NREG; r++)
         user_reg[r] = reg ? reg[r] : 0;
 }
-void smp_user_drop(void) { vis_n = 0; user_n = 0; }
+void smp_user_drop(void)
+{
+#if !FM1B_SD
+    smp_tracks = 0;
+#endif
+    vis_n = 0;
+    user_n = 0;
+}
 
 /* bank bytes from virtual offset v: where they are and how many follow in v's window (0: past the bank, or the
  * window not attached) */
@@ -433,10 +447,10 @@ static const uint8_t *vptr(uint32_t v, uint32_t *room)
     return user_reg[r] + (off - smp_reg_off(r));
 }
 
-int smp_bank_crc(uint32_t len, uint32_t *crc)
+int smp_range_crc(uint32_t v, uint32_t len, uint32_t *crc)
 {
-    uint32_t v = SMP_BANK_HDR, c = 0, room;
-    if (len > SMP_BANK_SIZE - SMP_BANK_HDR)
+    uint32_t c = 0, room;
+    if (v > SMP_BANK_SIZE || len > SMP_BANK_SIZE - v)
         return -1;
     while (len) {
         const uint8_t *p = vptr(v, &room);
@@ -584,6 +598,73 @@ static uint32_t cuts_ok(const smp_t *s, uint32_t cnt, uint32_t ck)
     return cuts_valid(pt, s->n) ? cnt : 0u;
 }
 
+/* Decode both bank entries and saved track samples with the same window and bounds checks. */
+static int read_entry(smp_t *s, const uint8_t *e, uint32_t end, uint32_t blk)
+{
+    uint32_t room, len = end - SMP_BANK_HDR;
+    uint32_t adp = rd32(e + 12), ck = rd32(e + 16), n = rd32(e + 20), ls = rd32(e + 24), le = rd32(e + 28), k;
+    uint32_t nb = (n + 1u) / 2u, nck = ((n + blk - 1u) / blk) * 4u;
+    uint32_t rate = (uint32_t)e[36] | (uint32_t)e[37] << 8;
+    if (e[33] & SMP_E_WT) {                  /* a wavetable: raw frames in one window */
+        if (n % SMP_WT_N || n < 2u * SMP_WT_N || n > SMP_WT_FMAX * SMP_WT_N || adp < SMP_BANK_HDR || adp > end ||
+            n > end - adp || !(s->adp = vptr(adp, &room)) || room < n)
+            return 0;
+        s->ck = 0, s->adp2 = 0, s->split = s->n = n, s->ls = s->le = 0, s->rate = 0, s->root = 60, s->bars = 0;
+        s->ncut = 0;
+        for (k = 0; k < SMP_NAME - 1 && e[k] >= 32u && e[k] < 127u; k++)
+            s->name[k] = (char)e[k];
+        s->name[k] = 0;
+        return 1;
+    }
+    if (!n || n > 2u * len || adp < SMP_BANK_HDR || adp > end || nb > end - adp || (ck & 3u) ||
+        ck < SMP_BANK_HDR || ck > end || nck > end - ck || le > n || ls > le || e[32] > 127u ||
+        rate < SMP_RATE_MIN || rate > SMP_RATE_MAX)
+        return 0;
+    s->ck = (const uint32_t *)(const void *)vptr(ck, &room);
+    if (!s->ck || room < nck)                    /* its checkpoints in one window */
+        return 0;
+    s->adp = vptr(adp, &room);
+    if (!s->adp)
+        return 0;
+    s->split = n;
+    s->adp2 = 0;
+    if (room < nb) {                             /* on into the next window, once */
+        uint32_t r2;
+        s->adp2 = vptr(adp + room, &r2);
+        if (!s->adp2 || r2 < nb - room)
+            return 0;
+        s->split = room * 2u;
+    }
+    s->n = n;
+    s->ls = ls;
+    s->le = le;
+    s->rate = (uint16_t)rate;
+    s->root = e[32];
+    s->bars = e[34] <= SMP_BARS_MAX ? e[34] : 0u;
+    s->ncut = blk == SMP_BLK ? cuts_ok(s, e[35], ck) : 0u;
+    for (k = 0; k < SMP_NAME - 1 && e[k] >= 32u && e[k] < 127u; k++)
+        s->name[k] = (char)e[k];
+    s->name[k] = 0;
+    if (!k) {
+        s->name[0] = '?';
+        s->name[1] = 0;
+    }
+    return 1;
+}
+
+#if !FM1B_SD
+int smp_track(int i, const uint8_t *e, uint32_t end)
+{
+    if ((unsigned)i >= (unsigned)(SMP_NUSER - vis_n) || (unsigned)i >= (unsigned)(SMP_NENT_RAM - user_n) || user_blk != SMP_BLK ||
+        end < SMP_BANK_HDR || end > SMP_BANK_SIZE || e[33] ||
+        !read_entry(&user[SMP_NENT_RAM - 1 - i], e, end, SMP_BLK)) return 0;
+    __asm__ volatile("" ::: "memory");
+    smp_gen++;
+    smp_tracks |= 1u << i;
+    return 1;
+}
+#endif
+
 /* the header (tools/sampleio.py user_bank): magic, version 2, count, data length, CRC, the bank's size it was
  * made for, then up to 44 entries of 40 bytes from byte 64: name (12), ADPCM, checkpoints (virtual offsets in
  * the bank), samples, loop start, loop end, root, flags (SMP_E_FACTORY), bars, slices (sample.h smp_cuts: its own
@@ -593,9 +674,9 @@ int smp_user_scan(void)
 {
     const uint8_t *h;
     uint32_t cnt, len, i, room, crc, end, blk;
-    vis_n = 0;
+    smp_user_drop();
     wt_n = 0;
-    user_n = 0;
+    user_blk = SMP_BLK;
     if (!fact_ready)
         fact_init();
     h = vptr(0, &room);
@@ -614,54 +695,7 @@ int smp_user_scan(void)
     end = SMP_BANK_HDR + len;
     for (i = 0; i < cnt; i++) {
         const uint8_t *e = h + SMP_ENT0 + i * SMP_ENT;
-        smp_t *s = &user[i];
-        uint32_t adp = rd32(e + 12), ck = rd32(e + 16), n = rd32(e + 20), ls = rd32(e + 24), le = rd32(e + 28), k;
-        uint32_t nb = (n + 1u) / 2u, nck = ((n + blk - 1u) / blk) * 4u;
-        uint32_t rate = (uint32_t)e[36] | (uint32_t)e[37] << 8;
-        if (e[33] & SMP_E_WT) {                  /* a wavetable: raw frames in one window */
-            if (n % SMP_WT_N || n < 2u * SMP_WT_N || n > SMP_WT_FMAX * SMP_WT_N || adp < SMP_BANK_HDR || adp > end ||
-                n > end - adp || !(s->adp = vptr(adp, &room)) || room < n)
-                return 0;
-            s->ck = 0, s->adp2 = 0, s->split = s->n = n, s->ls = s->le = 0, s->rate = 0, s->root = 60, s->bars = 0;
-            s->ncut = 0;
-            for (k = 0; k < SMP_NAME - 1 && e[k] >= 32u && e[k] < 127u; k++)
-                s->name[k] = (char)e[k];
-            s->name[k] = 0;
-            continue;
-        }
-        if (!n || n > 2u * len || adp < SMP_BANK_HDR || adp > end || nb > end - adp || (ck & 3u) ||
-            ck < SMP_BANK_HDR || ck > end || nck > end - ck || le > n || ls > le || e[32] > 127u ||
-            rate < SMP_RATE_MIN || rate > SMP_RATE_MAX)
-            return 0;
-        s->ck = (const uint32_t *)(const void *)vptr(ck, &room);
-        if (!s->ck || room < nck)                    /* its checkpoints in one window */
-            return 0;
-        s->adp = vptr(adp, &room);
-        if (!s->adp)
-            return 0;
-        s->split = n;
-        s->adp2 = 0;
-        if (room < nb) {                             /* on into the next window, once */
-            uint32_t r2;
-            s->adp2 = vptr(adp + room, &r2);
-            if (!s->adp2 || r2 < nb - room)
-                return 0;
-            s->split = room * 2u;
-        }
-        s->n = n;
-        s->ls = ls;
-        s->le = le;
-        s->rate = (uint16_t)rate;
-        s->root = e[32];
-        s->bars = e[34] <= SMP_BARS_MAX ? e[34] : 0u;
-        s->ncut = blk == SMP_BLK ? cuts_ok(s, e[35], ck) : 0u;
-        for (k = 0; k < SMP_NAME - 1 && e[k] >= 32u && e[k] < 127u; k++)
-            s->name[k] = (char)e[k];
-        s->name[k] = 0;
-        if (!k) {
-            s->name[0] = '?';
-            s->name[1] = 0;
-        }
+        if (!read_entry(&user[i], e, end, blk)) return 0;
     }
     {
         uint32_t nv = 0, nw = 0;

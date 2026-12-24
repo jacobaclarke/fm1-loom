@@ -1,0 +1,214 @@
+# Clip mix lives in GLO; the keys never play an instrument or write a step.
+wait 1200
+track 1
+tap SEQ
+spin ALGO 9
+expect page Clips
+tapkey b10
+tap GLO
+expect page Clip_mix
+expect knobnum4 100
+turn K4 -18
+tapkey w10
+wait 100
+expect wlight11 0
+expect wlight1 2
+turn ALGO -1
+expect knobnum4 100
+tapkey b10
+expect knobnum4 82
+turn K1 12
+turn K2 5
+turn K3 -4
+expect knobnum1 12
+expect knobnum2 5
+expect knobnum3 60
+press HOME
+tapkey w10
+release HOME
+wait 100
+expect solo 262144
+expect wlight11 3
+expect wlight1 0
+tapkey w0
+wait 100
+expect solo 0
+expect wlight11 0
+expect wlight1 2
+tapkey w10
+wait 100
+expect wlight11 2
+# Mix view and original shortcut share one state, including the high bits.
+tapkey b1
+turn K4 -27
+tapkey b2
+turn K4 -10
+tapkey b5
+turn K4 -40
+tapkey b8
+turn K4 -15
+tapkey w8
+tapkey b1
+tapkey w1
+tapkey b5
+wait 1600
+# ACK 81 followed by eleven half-dB playback levels; 2 and 9 are muted.
+sysex F07D4C430151F7
+wait 100
+sysex F07D4C430151 55 00 40 56 4B 44 35 58 00 46 54 F7
+wait 180
+sysex F07D4C430151 38 00 30 4E 24 3F 25 50 00 30 48 F7
+wait 60
+shot clipmix.png
+large 1
+wait 200
+shot clipmix-large.png
+large 0
+tapkey b1
+tap SEQ
+expect page Clips
+expect clipslot 2
+wait 300
+shot clipmix-steps.png
+press GLO
+wait 350
+expect wlight9 2
+expect wlight10 0
+tapkey w0
+tapkey w7
+wait 100
+expect wlight9 2
+expect wlight16 2
+tapkey w9
+tapkey w15
+wait 100
+expect wlight10 2
+expect wlight16 0
+press HOME
+tapkey w15
+wait 100
+expect solo 32768
+expect wlight16 3
+release HOME
+tapkey w15
+expect solo 0
+release GLO
+expect page Clips
+tap GLO
+expect page Clip_mix
+expect knobnum4 73
+expect wlight2 2
+expect wlight9 0
+tap GLO
+expect page Mix
+# Last black key selects a master, not the previous track or C11.
+tapkey b10
+expect page Mix
+expect knobnum4 100
+turn K4 -32
+expect knobnum4 68
+press GLO
+tapkey w8
+wait 300
+expect wlight9 0
+release GLO
+wait 1600
+shot clip-master.png
+large 1
+wait 200
+shot clip-master-large.png
+large 0
+tapkey b9
+tapkey b10
+expect knobnum4 68
+press HOME
+turn K4 -1
+release HOME
+expect knobnum4 100
+turn K4 -32
+# The simulator has an extra Debug page at the end of GLO.
+turn SELECT -1
+expect page Debug
+turn SELECT 1
+expect page Mix
+turn SELECT 1
+expect page Clip_mix
+wait 100
+expect wlight1 0
+expect wlight8 0
+expect wlight9 0
+tapkey b10
+expect knobnum4 82
+tap FX
+expect page Clip_FX
+turn SELECT 4
+expect knobnum4 82
+expect knobnum3 60
+expect knobnum2 5
+expect knobnum1 12
+projsave 1 clipmix
+reboot
+wait 1200
+projload 1
+track 1
+tap SEQ
+spin ALGO 9
+tap GLO
+expect page Clip_mix
+wait 120
+expect wlight9 0
+expect wlight2 2
+expect solo 0
+turn SELECT 1
+expect page Clip_FX_I
+tap SEL
+row delay
+tap SEL
+turn K4 -80
+expect knobnum4 47
+wait 1500
+shot clip-fx-i.png
+turn SELECT 1
+expect page Clip_FX_II
+tap SEL
+row reverb
+tap SEL
+turn K4 -91
+expect knobnum4 36
+wait 1500
+shot clip-fx-ii.png
+turn SELECT -1
+expect knobnum4 47
+turn SELECT -1
+expect page Clip_mix
+tapkey b10
+expect knobnum4 82
+turn ALGO 1
+expect knobnum4 47
+turn K4 -15
+expect knobnum4 32
+turn ALGO 1
+expect knobnum4 36
+turn K4 28
+expect knobnum4 64
+tapkey w11
+expect knobnum4 32
+wait 1500
+sysex F07D4C430151 55 00 40 56 4B 44 35 58 00 46 54 F7
+wait 60
+shot clipmix-fx.png
+tapkey w12
+expect knobnum4 64
+large 1
+wait 200
+shot clipmix-fx-large.png
+large 0
+turn ALGO -2
+expect knobnum4 82
+turn SELECT 1
+expect knobnum4 32
+turn SELECT 1
+expect knobnum4 64
+tap GLO
+tapkey b10
+expect knobnum4 68

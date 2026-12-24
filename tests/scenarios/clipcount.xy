@@ -1,0 +1,86 @@
+# CLIPS shares one project count across C1–C11, independent of note COUNT.
+wait 1200
+track 1
+tap SEQ
+spin ALGO 9
+expect page Clips
+listen
+press REC
+turn K2 1
+where
+said COUNT 2 bars
+release REC
+tapkey b10
+expect clipslot 11
+press REC
+wait 100
+where
+said COUNT 2 bars
+turn K2 -2
+turn K1 -1
+where
+said CLICK count only, COUNT 1 bar
+turn K1 1
+where
+said CLICK rec only, COUNT off
+release REC
+
+# Changing note COUNT must not reset a deliberate CLIPS Off.
+track 1
+tap SEQ
+press REC
+wait 100
+where
+said CLICK rec only, COUNT off
+turn K2 3
+where
+said COUNT first note
+release REC
+projsave 1 counts
+reboot
+wait 400
+projload 1
+wait 400
+listen
+track 1
+tap SEQ
+press REC
+wait 100
+where
+said COUNT first note
+turn K2 -3
+release REC
+spin ALGO 9
+expect page Clips
+press REC
+wait 100
+where
+said COUNT off, MODE auto
+wait 400
+release REC
+# Black 5 and 6 select lanes. Only REC + K4 changes recording mode.
+tapkey b4
+expect clipslot 5
+press REC
+wait 100
+expect knobnum4 0
+turn K4 1
+expect knobnum4 1
+release REC
+tapkey b5
+expect clipslot 6
+press REC
+wait 100
+expect knobnum4 1
+turn K4 1
+expect knobnum4 2
+release REC
+tapkey b6
+expect clipslot 7
+press REC
+wait 100
+expect knobnum4 2
+turn K4 -1
+turn K4 -1
+expect knobnum4 0
+release REC

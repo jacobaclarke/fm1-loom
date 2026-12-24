@@ -1,0 +1,13 @@
+# No local library in Steps, even with transferable content.
+wait 300
+projnew
+track 2
+tap SEQ
+step 2 1 1 60 100
+lock 2 1 1 cut 40
+tap SEL
+expect listopen 1
+norow SAVE FAVORITE
+norow LOAD FAVORITE
+expect note 2 1 1 60
+shot steps-menu.png

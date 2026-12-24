@@ -69,7 +69,10 @@ static void ga_text(const char *s, int32_t x0, int32_t y0, int32_t x1, int32_t y
     for (i = 0; i < ga_ntxt; i++) {
         ga_box_t *o = &ga_txt[i];
         if (x0 <= o->x1 && o->x0 <= x1 && y0 <= o->y1 && o->y0 <= y1)
-            ga_report("OVERLAP", s, o->s, x0, y0);
+        {
+            if (!(x0 == o->x0 + 1 && y0 == o->y0 && x1 == o->x1 + 1 && !strncmp(s, o->s, sizeof o->s - 1u)))   /* (bold: twice, a pixel apart) */
+                ga_report("OVERLAP", s, o->s, x0, y0);
+        }
         else if (ga_margin && x0 <= o->x1 + ga_margin && o->x0 <= x1 + ga_margin && y0 <= o->y1 + ga_margin &&
                  o->y0 <= y1 + ga_margin)
             ga_report("TOO CLOSE", s, o->s, x0, y0);   /* (LOOM_MARGIN=N: closer than N px to another label) */
@@ -270,7 +273,8 @@ static int32_t loom_track;                           /* letters this much closer
 static int32_t loom_adv(const loom_font_t *f, uint32_t ch)   /* a character's advance, scaled to the face's size */
 {
     const loom_font_t *sf = loom_src(f);
-    return (int32_t)((2u * sf->adv[loom_glyph(sf, ch)] * f->px + sf->px) / (2u * sf->px));
+    const uint8_t *adv = sf->adv ? sf->adv : loom_l + LFONT_L_ADV_AT;
+    return (int32_t)((2u * adv[loom_glyph(sf, ch)] * f->px + sf->px) / (2u * sf->px));
 }
 
 /* text in colour c, each pixel's coverage blended over what is already on the canvas (an
@@ -284,17 +288,20 @@ static int32_t loom_adv(const loom_font_t *f, uint32_t ch)   /* a character's ad
 static int32_t loom_text(int32_t x, int32_t y, const loom_font_t *f, const char *s, uint16_t c)
 {
     const loom_font_t *sf = loom_src(f);
-    const uint8_t *data = sf->data ? sf->data : loom_l;
+    const uint8_t *data = sf->data ? sf->data : loom_l + LFONT_L_DATA_AT;
     const uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u;
     const int32_t sized = f->px != sf->px, n = sized ? f->px : 1, d = sized ? sf->px : 1, dd = d * d;
     uint16_t row[LOOM_GW], sum[LOOM_GW];
+    uint8_t above[LOOM_GW];
 #ifdef GFX_AUDIT
     const char *s0 = s;
     int32_t ix0 = 1 << 20, iy0 = 1 << 20, ix1 = -(1 << 20), iy1 = -(1 << 20), clip = 0, shown = 0;
 #endif
     for (; *s; s++) {
-        uint32_t gi = loom_glyph(sf, (uint8_t)*s), bit = (uint32_t)sf->off[gi] * 8u, a = 0;
-        const uint8_t *bx = sf->box[gi];
+        const uint32_t gi = loom_glyph(sf, (uint8_t)*s);
+        const uint32_t off = sf->off ? sf->off[gi] : loom_l[2u * gi] | (uint32_t)loom_l[2u * gi + 1u] << 8;
+        uint32_t bit = off * 8u, a = 0;
+        const uint8_t *bx = sf->box ? sf->box[gi] : loom_l + LFONT_L_BOX_AT + 4u * gi;
         /* the ink box's left and top edges in units from the pen and the cell's top (a bias keeps them positive), and
          * the pixel drawn each is in */
         const int32_t ux = (bx[0] - sf->pad) * n + 64 * d, uy = (bx[1] - sf->base) * n + (f->base + 64) * d;
@@ -318,9 +325,13 @@ static int32_t loom_text(int32_t x, int32_t y, const loom_font_t *f, const char 
                     for (gx = 0, sx = 0; sx < bx[2]; sx++) {   /* (the code for the alpha before) */
                         int32_t m = n;
                         a = loom_alpha(data + 28u * (a == 0 ? 0u : a == 15u ? 1u : 2u), data, &bit);
+                        /* Keep a as the Huffman context. All faces store row differences. */
+                        uint32_t alpha = a;
+                        if (rows != bx[3]) alpha ^= above[sx];
+                        above[sx] = (uint8_t)alpha;
                         while (m) {
                             k = m < in ? m : in;
-                            row[gx] = (uint16_t)(row[gx] + a * (uint32_t)k);
+                            row[gx] = (uint16_t)(row[gx] + alpha * (uint32_t)k);
                             m -= k, in -= k;
                             if (!in)
                                 gx++, in = d;

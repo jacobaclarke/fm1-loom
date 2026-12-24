@@ -16,6 +16,88 @@ static void zero(void *p, uint32_t n)
         *b++ = 0;
 }
 
+static const uint8_t *song_clip_row(const patterns_t *P, int row, int i)
+{
+    int k = lane_find(P->lane, LANE_CLIPS, row, clip_group(i), 0);
+    return k < 0 ? 0 : P->lane[k].val;
+}
+/* In a single bar, play the pickup from its tail and wrap to beat one
+ * of the same bar. Longer phrases have a separate written opening bar. */
+int scene_duration(const scene_t *sc, int bar, int span)
+{
+    int skip = scene_skip(sc, bar), trim = sc->trim ? sc->trim - 1 : sc->lead;
+    if (trim >= bar) trim = bar - 1;
+    if (skip && span == bar) span += bar;
+    if (span <= skip) return span;
+    return span - skip > trim ? span - skip - trim : span - skip;
+}
+
+int song_slot_six(const patterns_t *P, int slot, int bar)
+{
+    const song_slot_t *sl = &P->song.slot[slot];
+    int span = sl->rep == SONG_AUTO ? scene_longest(P, sl->scene, bar) : slot_six(sl->rep, bar);
+    return scene_duration(&P->scene[sl->scene], bar, span);
+}
+
+/* A longest-track slot lasts one pass of the longest unmuted instrument or clip pattern with starts.
+ * Scene mutes count; temporary Mix mutes/solos and the automation tracks don't. */
+int scene_longest(const patterns_t *P, int index, int fallback)
+{
+    const scene_t *sc = &P->scene[index];
+    int most = 0;
+    for (int t = 0; t < NTRK; t++) {
+        const int pat = sc->pat[t];
+        if (pat >= NPATT || (sc->mute >> t & 1u))
+            continue;
+        const tpat_t *p = &P->pat[t][pat];
+        int f, e;
+        pat_loop(p, &f, &e);
+        const int len = ((e - f) * scale_halves(TP_SC(p)) + 1) / 2;
+        if (len <= most)
+            continue;
+        for (int k = f; k < e;) {
+            if (!pat_has(p, k)) {
+                k = (k / PAGE_STEPS + 1) * PAGE_STEPS;
+            } else if (!step_empty(pat_st(P, p, k++))) {
+                most = len;
+                break;
+            }
+        }
+        if (most < len) {
+            for (int k = 0; k < NLANE; k++) {
+                const lane_t *l = &P->lane[k];
+                if (!l->used || l->trk != t || l->pat != pat || l->param != LANE_EUC)
+                    continue;
+                for (int j = 0; j < NDRUM; j++)
+                    if (l->val[EU_AT(j) + EU_PULSES] != LOCK_NONE && l->val[EU_AT(j) + EU_PULSES])
+                        most = len;
+                break;
+            }
+        }
+    }
+    const uint8_t *scene = 0;
+    for (int i = 0; i < CLIP_LANES; i++) {
+        if (!clip_col(i)) scene = song_clip_row(P, index, i);
+        if (scene && (scene[CLIP_SCENE_MUTES] >> clip_col(i) & 1)) continue;
+        int base = clip_base(index, clip_bank(&P->song, scene, i));
+        if (base == CLIP_OFF) continue;
+        const uint8_t *row = base == index ? scene : song_clip_row(P, base, i);
+        if (!row) continue;
+        int n = clip_row_len(row, i), len = (n * scale_halves(clip_row_scale(row, i)) + 1) / 2;
+        if (len <= most) continue;
+        const uint8_t *p = row + clip_col(i) * 8;
+        for (int j = 0; j < n; j += 8) {
+            if (j == 64) {
+                p = song_clip_row(P, clip_more(base, clip_col(i) / 2), i);
+                if (!p) break;
+                p += (i & 1) * 32;
+            }
+            if (p[j / 8] & (n - j >= 8 ? 255 : (1 << (n - j)) - 1)) { most = len; break; }
+        }
+    }
+    return most ? most : fallback;
+}
+
 /* ----------------------------------------------------------------- pages --- */
 const step_t STEP_NONE;
 _Static_assert(sizeof(tpat_t) == TPAT_SET + NQUART && sizeof(page_t) == PAGE_STEPS * sizeof(step_t), "a pattern's settings, then its pages");
@@ -138,7 +220,7 @@ void pattern_init(tpat_t *p)
     p->scale = TS_1;
     p->groove = 0;                    /* no groove amount */
     p->quant = 0;                     /* live record: keep the played timing */
-    p->nlen = 50;                     /* half a step */
+    p->nlen = 100;                    /* one step */
     p->shape = 0;
 }
 
@@ -160,6 +242,7 @@ void patterns_init(patterns_t *P)
     P->scene[0].used = 1;             /* scene 1: pattern 1 on every track (pat[] is already 0) */
     P->song.len = 0;
     P->song.loop = 1;
+    P->song.clip_default = 1;
     modpats_init(P);
 }
 
@@ -172,12 +255,13 @@ void lens_get(const patterns_t *P, lens_t *l)
         l->mod[k] = P->mod[k].nst;
         l->weave[k] = P->weave[k].len;
     }
+    for (int k = 0; k < NLANE; k++)
+        l->mod_time[k] = P->mod_time[k].nst;
 }
 /* n steps of scale ts, max at most (n as it is when no whole bars) */
 static int meter_len(int n, int ts, int from, int to, int max)
 {
-    static const uint8_t HALVES[NTS] = {1, 2, 4, 6, 8, 10, 12, 16, 32};   /* (seq.c TS_HALVES) */
-    const int h = HALVES[ts < NTS ? ts : TS_1], a = METER_SIX[meter_of(from)] * 2, b = METER_SIX[meter_of(to)] * 2;
+    const int h = scale_halves(ts), a = METER_SIX[meter_of(from)] * 2, b = METER_SIX[meter_of(to)] * 2;
     int bars = n * h / a;
     if (n * h % a)
         return n;
@@ -194,6 +278,11 @@ void meter_fit(patterns_t *P, const lens_t *l, int from, int to, int weave)
         if (weave)
             P->weave[k].len = (uint8_t)meter_len(l->weave[k], TS_1, from, to, WV_NSTEP);
     }
+    for (int k = 0; k < NLANE; k++)
+        if (P->lane[k].used && lane_is_mod(&P->lane[k]) && !lane_page(&P->lane[k])) {
+            modpat_t *m = &P->mod_time[k];
+            md_len_set(m, meter_len(l->mod_time[k] ? l->mod_time[k] : MOD_STEPS, m->scale, from, to, MOD_STEPS));
+        }
 }
 
 /* ---------------------------------------------------------- the MOD track --- */
@@ -249,15 +338,21 @@ void mod_lane_drop(lane_t *L, int k, int wipe)
             lane_clear(L, j);
     }
 }
-int mod_lane_add(lane_t *L, int pat, int tgt, int param, int shape)
+int mod_lane_add(patterns_t *P, int pat, int tgt, int param, int shape)
 {
+    lane_t *L = P->lane;
     uint8_t ix[NMODL];
     int k = mod_lane_find(L, pat, tgt, param);
     if (k >= 0)
         return k;
     if (mod_lanes(L, pat, ix) >= NMODL)
         return -2;
-    return lane_alloc(L, (int)LANE_MOD + tgt, pat | lane_shape_bits(shape), param, 0);
+    uint32_t f = pat_lock();          /* publish the lane and its timing together, even on a reused slot */
+    k = lane_alloc(L, (int)LANE_MOD + tgt, pat | lane_shape_bits(shape), param, 0);
+    if (k >= 0)
+        P->mod_time[k] = P->mod[pat];
+    pat_unlock(f);
+    return k;
 }
 
 int mod_lane_retarget(lane_t *L, int k, int tgt, int param)

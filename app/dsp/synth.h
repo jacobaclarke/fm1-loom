@@ -399,6 +399,10 @@ void tp_text(int p, int v, int engine, char *num, char *unit);   /* the value as
  * TP_LX) take their names, ranges and kinds from TP_PLAYER / TP_LTYPE */
 const tp_info_t *tp_info_par(int p, const uint8_t *par);
 void tp_text_par(int p, int v, const uint8_t *par, char *num, char *unit);
+/* the LFO's targets (wave, drift) in the order KNOB 4 turns through them: place i's module and control (TP_LDEST's
+ * LD_*, TP_LX) and its name, 0 when the track has none there */
+#define NLFO_TARGET 30
+const char *lfo_target_at(const uint8_t *par, int i, int *mod, int *lx);
 void sound_default(uint8_t *par, int engine);       /* par[NTP] for a fresh track of this engine */
 /* the slot pages' picture of slot q's dirt or color (dsp/efx.h efx_char_picture: no state): drive, tape and fold the
  * transfer at u (-1..1); crush and sampler a cycle of a sine (u 0..1) held and quantised; ring two cycles of a sine
@@ -470,6 +474,9 @@ typedef struct {
 
 typedef struct synth synth_t;         /* opaque: dsp/synth.c */
 void synth_glfo_restart(synth_t *s);              /* the shared LFO from its start (the transport started) */
+float synth_lfo_shape(int type, int shape, float ph);  /* periodic wave / wobble at phase 0..1 */
+float synth_lfo_now(const synth_t *s, int trk);    /* track LFO before depth, -1..1, including random and drift */
+float synth_glfo_shape(int sh, float ph, float rnd);   /* shared LFO shape at phase 0..1 */
 float synth_glfo_now(const synth_t *s);            /* its value now, -1..1 (the page's picture) */
 float synth_duck_now(const synth_t *s, int trk);     /* a track's pump: how far it ducks now, 0..1 (its LFO page) */
 /* a MIDI track's own LFO now (engine.c sends it as CCs, pitch bend and CC 7): its type (LT_*), destination (a knob,
@@ -481,9 +488,9 @@ typedef struct { int16_t type, dest; float off, cents, gain, lf_in, lf_out; } sy
 void synth_midi_lfo(const synth_t *s, int trk, synth_mlfo_t *o);
 static inline int midi_lfo_knob(int lx) { return lx < 4 ? TP_E1 + lx : lx < 8 ? TP_X1 + lx - 4 : LD_PITCH; }   /* (TP_LX) */
 #ifdef PLAT_HOST
-#define SYNTH_BYTES 16752             /* (the host's pointers are wider) */
+#define SYNTH_BYTES 16816             /* (the host's pointers are wider) */
 #else
-#define SYNTH_BYTES 16712             /* room for the struct (checked in synth.c: 2026-11-28, the mod envelopes) */
+#define SYNTH_BYTES 16684             /* trk_t packs mono_n and ins_tail into padding; checked in synth.c */
 #endif
 
 extern const uint8_t (*synth_kpar)[NTP];         /* the kits' values as the engine plays them, its locks, MOD lanes and
@@ -566,7 +573,12 @@ int synth_cs_kit(int k, const smp_t *sm, int32_t at, float inc);   /* kit stream
 #endif
 void synth_slots_mark(const synth_t *s, efx_mask_t *m, int skip);   /* the blocks the tracks' slots hold into m, but
                                                  * slot skip's (track * 2 + slot) */
-void synth_bus_join(synth_t *s, float *l, float *r, float *s1, float *s2, uint32_t n);
+/* part -1: every such bus; 0 or 1: every second one, from the first or the second, so the two cores may do a part each at
+ * the same time (their own l, r, s1, s2; without the USB audio input's tracks: synth_tap off). synth_bus_joins: how many */
+void synth_bus_join(synth_t *s, int part, float *l, float *r, float *s1, float *s2, uint32_t n);
+int synth_bus_joins(const synth_t *s, uint32_t n);
+void synth_share(synth_t *s, float ticks);       /* (the FM-1) after a stretch: how long the kits and the voices took, both
+                                                  * cores' time halved, clock ticks a frame: which bus stays whole */
 void synth_bus_reset(synth_t *s, int core);
 /* the same, saying which core renders (0 the first, 1 the second: the profiler's halves) */
 void synth_render_on(synth_t *s, int core, int v0, int v1, float *l, float *r, float *s1, float *s2, uint32_t n);

@@ -2,6 +2,7 @@
 # other scene, or the only one starts again plain); song slots inserted and deleted while the song plays (the slot
 # playing keeps playing); CLEAR LOCKS (undone; a kit's tunes stay) and PASTE (with the locks; never across kinds); SAVE with no slot; the MIDI channels
 wait 300
+knob 1 engine kit
 bpm 120
 # the scene playing cleared: scene 2 goes, scene 1 plays
 scenedef 2 2
@@ -117,6 +118,7 @@ projsave 1 one
 projsave 2 two
 projsave 3 three
 projnew
+knob 1 engine kit
 wait 40
 expect par1.51 1
 expect par2.51 1
@@ -150,6 +152,7 @@ expect par3.48 64
 expect dirty 1
 # COPY BAR onto the next bar (with its lock); a held step's COPY STEP onto another step held; PASTE LOCKS ONLY
 projnew
+knob 1 engine kit
 step 2 1 1 60 100
 step 2 1 3 64 100
 lock 2 1 3 e1 30
@@ -263,6 +266,7 @@ tap HOME
 # a kit step's sounds each their velocity: the snare shown, KNOB 1 on the held step turns its own; the kick keeps
 # the step's; a step with one sound: the step's own
 projnew
+knob 1 engine kit
 hits 1 1 1 x...............
 hits 1 1 2 x...............
 tap EDIT
@@ -321,6 +325,7 @@ expect note 2 1 2 53
 expect pat2 1
 # a kit track's MIDI OUT: on its Engine page's list too (the last row)
 projnew
+knob 1 engine kit
 expect trk 1
 tap EDIT
 tap SEL
@@ -331,6 +336,7 @@ expect par1.51 0
 tap HOME
 # two kits: T1's hat muted in the scene, T2's kit (the second) keeps its own
 projnew
+knob 1 engine kit
 param 2 0 8
 wait 40
 tap EDIT
@@ -390,8 +396,9 @@ wait 40
 expect lane 2 1 res 0
 # the shared LFO on a kit: a square a bar on T1's hat (white key 3) volume, from PLAY; off, the hat's own value back
 projnew
+knob 1 engine kit
 tap GLO
-turn SELECT 7
+turn SELECT 10
 expect page LFO
 turn K1 5
 turn K3 63

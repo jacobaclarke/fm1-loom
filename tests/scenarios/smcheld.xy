@@ -1,0 +1,111 @@
+# Bank D: native step gestures on a melodic track.
+wait 300
+smcpeer SMC-PAD
+wait 50
+turn ALGO 1
+expect trk 2
+notes 2 1 1 1 100 60
+notes 2 1 5 1 100 62
+# Inspect without deleting. Duplicate down doesn't restart the tap timer.
+midi BLE-DEV 90 54 64
+wait 800
+midi BLE-DEV 90 54 64
+midi BLE-DEV 80 54 00
+wait 40
+expect note 2 1 1 60
+# 1 through 4 inclusive, endpoint released first.
+midi BLE-DEV 90 54 64
+wait 60
+midi BLE-DEV 90 57 64
+midi BLE-DEV 90 57 00
+midi BLE-DEV 80 54 00
+wait 40
+expect slen 2 1 16
+expect_out BLE-DEV 90 55 7D
+expect_out BLE-DEV 90 57 7D
+expect note 2 1 4 0
+expect note 2 1 1 60
+# Two-step knob edit, not a length gesture.
+midi BLE-DEV 90 54 64
+midi BLE-DEV 90 58 64
+wait 40
+spin K2 2
+wait 40
+midi BLE-DEV 80 58 00
+midi BLE-DEV 80 54 00
+wait 40
+expect slen 2 1 18
+expect slen 2 5 6
+# Hold and use a panel modifier.
+midi BLE-DEV 90 54 64
+wait 60
+tap ARP
+turn K1 11
+expect comp 2 1 11
+midi BLE-DEV 80 54 00
+wait 40
+expect note 2 1 1 60
+# Disconnect cancels pending length and late releases do nothing.
+midi BLE-DEV 90 54 64
+midi BLE-DEV 90 57 64
+wait 40
+smcpeer off
+wait 50
+smcpeer SMC-PAD
+wait 50
+midi BLE-DEV 80 57 00
+midi BLE-DEV 80 54 00
+wait 40
+expect slen 2 1 18
+expect note 2 1 4 0
+# A single interrupted press cannot toggle. A late release cannot steal a panel hold.
+midi BLE-DEV 90 54 64
+wait 40
+smcpeer off
+wait 50
+smcpeer SMC-PAD
+wait 50
+key w0 down
+wait 40
+midi BLE-DEV 80 54 00
+wait 40
+spin K2 1
+key w0 up
+expect slen 2 1 19
+expect note 2 1 1 60
+# Page 2 locked independently of panel. Create a note, release first pad first.
+pat 2 1 32
+midi BLE-DEV 90 41 64
+wait 40
+midi BLE-DEV 90 54 64
+midi BLE-DEV 90 57 64
+midi BLE-DEV 80 54 00
+midi BLE-DEV 80 57 00
+wait 40
+expect slen 2 17 16
+expect note 2 1 20 0
+expect slen 2 1 19
+tapkey w0
+expect note 2 1 1 0
+expect slen 2 17 16
+# Hold across playback boundary: both ends still belong to page 1.
+midi BLE-DEV 90 43 64
+wait 40
+bpm 120
+tap PLAY
+bars 0.875
+wait 40
+midi BLE-DEV 90 55 64
+wait 40
+bars 0.1875
+midi BLE-DEV 90 58 64
+midi BLE-DEV 80 58 00
+midi BLE-DEV 80 55 00
+wait 40
+expect slen 2 2 16
+expect note 2 1 18 0
+midi BLE-DEV 90 56 64
+midi BLE-DEV 80 56 00
+wait 40
+expect note 2 1 3 0
+expect_out BLE-DEV 90 56 62

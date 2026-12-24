@@ -1,5 +1,6 @@
 # UX flow C: two chords on T3, the first held half the bar, all on the Steps page
 wait 300
+knob 3 engine rayon
 turn ALGO 2
 tap EDIT
 turn PRESET 3

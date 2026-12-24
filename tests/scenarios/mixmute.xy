@@ -5,6 +5,9 @@
 # The sound: T2 alone, a held note into FX I: on, wet only (the return alone), muted (silent once FX I rings out)
 wait 300
 projnew
+# The current template starts on bellows. Use a kit and a sustained voice for the checks below.
+param 1 engine 8
+preset 2 knit knit
 wait 100
 tap GLO
 expect page Mix
@@ -134,6 +137,12 @@ expect scene 1
 expect amute 4
 # saved with the project, kept over a restart
 projsave 1
+# Resume the saved project rather than creating a new one at boot.
+tap GLO
+tap SEL
+row NEW ON BOOT
+turn ALGO -1
+wait 100
 reboot
 wait 400
 expect mix3 1

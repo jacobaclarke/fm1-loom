@@ -3,6 +3,7 @@
 # SAVE KIT keeps the track's kit in a user slot (asking before replacing one), in flash with the user presets: a
 # restart keeps it, and loading a kit keeps the track's mix
 wait 300
+knob 1 engine kit
 listen
 expect trk 1
 tap EDIT
@@ -45,6 +46,7 @@ expect par1.d1.model 11
 expect par1.d5.k1 97
 reboot
 wait 300
+knob 1 engine kit
 expect par1.d1.model 0
 tap EDIT
 tap SEL
@@ -74,6 +76,7 @@ wait 40
 restore tests/fixtures/presets_v7.bkp
 expect restore_rc 0
 wait 300
+knob 1 engine kit
 tap EDIT
 tap SEL
 row SAVE KIT

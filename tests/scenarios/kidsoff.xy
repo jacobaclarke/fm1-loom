@@ -1,0 +1,10 @@
+# The normal firmware never enters the optional game.
+wait 400
+press ARP
+press FX
+wait 3200
+expect kids 0
+release FX
+release ARP
+wait 100
+expect kids 0

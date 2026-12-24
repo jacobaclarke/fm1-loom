@@ -11,3 +11,6 @@ $CC -O2 -ffp-contract=off -std=c99 -Wall -Wextra -Wdouble-promotion -Werror -DPL
     -Iapp -Iapp/seq -Iapp/dsp -Ibase/include \
     -o build/host/seq_test tests/host/seq_test.c app/seq/seq.c app/seq/pattern.c
 build/host/seq_test
+$CC -O2 -std=c99 -Wall -Wextra -Werror -DPLAT_HOST -Iapp/seq \
+    -o build/host/favorite_test tests/host/favorite_test.c app/seq/favorite.c app/seq/pattern.c
+build/host/favorite_test

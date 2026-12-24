@@ -10,13 +10,12 @@ ble_stack = "own"              # Optimist's own stack (fm1-base bt/), no JieLi l
 ble_pairing = true
 ble_central = true
 ble_diag = false               # the link layer's diagnostics left out (~2.4 KB of RAM): the room for audio_ahead
-bt_audio = true
-bt_audio_jobs = true           # Bluetooth audio's encoder as a render job: the second core's, with the effects' (engine.c fx_job_timed; 3 % of the first)
-bt_audio_buffer = 12           # 12 packets (~105 ms) held back, then sent evenly: a moment over 100 % leaves no gap in the headphones
+bt_audio = false               # MIDI only; no A2DP audio output
 midi_stamp = true              # MIDI in from USB and the jack timed where it lands: played a block later, on time (miditime.h)
 usb_audio_in = true            # the master output recordable over USB (Setup's USB AUDIO: follows the knob, or full)
 usb_audio_first = true         # the audio streaming interface listed first (macOS shows the audio device: felucca-bsp #10)
-usb_audio_out = false
+usb_audio_out = true           # stereo Sketchbook return: after the tap by default and whenever recording; optional monitor FX
+usb_audio_out_volume = true    # let the USB host attenuate or mute only its own playback
 usb_audio_channels = 10        # the master on 1 and 2, tracks 1..8 on 3..10 (each at its level, before its pan: engine.c TRK_TAP); 44.1 kHz
 usb_host = false               # the USB port as a MIDI host (Setup's USB PORT; 0.10 to 0.18): off since 0.19, its 3.8 KB of flash for the engines
 app_end = 0x97000              # the app area to 0x97000 (fm1-base's bigger slot): 16 KB more, what was PLAT_XDATA0, the sample bank's
@@ -26,7 +25,7 @@ mirror = false                 # the screen and the panel on a computer over USB
                                # FM1B_MIRROR=1 ./build.sh --no-ble (build/loom-usb.fwsc)
 backup = true                  # projects and presets over USB (base/tools/fm1_backup.py); the page adds the samples (app/web/backup/extras.js)
 backup_ext = "loom8"           # the backup page's files: NAME.loom8
-backup_holds = "the three projects, the user presets and the samples"
+backup_holds = "the three projects, user presets, kits, pattern favorites and samples"
 emu = ["backup"]                # the emulator's Save backup and Load backup (base/web/emu/parts/backup.js): the export page takes its file
 words = "words.tsv"
 boot_pack = "upkr"             # .ram_text and .data packed with upkr -9 -p 2, unpacked and CRC-checked at boot
@@ -34,8 +33,9 @@ pool_spare = 1520              # the SRAM's margin (fm1-base insists on 8 KB): s
 ram_layout = "packed"            # one SRAM budget (the RAM code's unused 12 KB): the USB audio input's 10-channel ring
 audio_ahead = true             # each half rendered aside a block ahead (fm1-base FM1B_AUDIO_AHEAD): a render may take two halves
                                # without a dropout (a busy song with the ten USB channels and a clock in), for 5.8 ms more latency; 2 KiB of RAM
-cache_ram_ways = 2             # 8 KB of the data cache as RAM (felucca-bsp's fm1_cache_ram.h): the main loop's own buffers (app.h
-                               # LOOM_CR: the project's object buffer, the undo, the SEL list); the flash's data keeps 6 of 8 ways
+cache_ram_ways = 6             # 24 KB of the data cache as RAM (felucca-bsp's fm1_cache_ram.h): what only the first core reads (app.h
+                               # LOOM_CR: the project, the sequencer, the object buffer, the undo, the SEL list); the flash's data keeps
+                               # 2 of 8 ways (2026-12-22, the FM-1's load the same with 2, 4 and 6 ways as RAM, 7 cost up to 3 points)
 cpu2 = true                    # the second core: fm1-base's (felucca-bsp's chip/fm1_cpu1.h, Melodee's), plat_cpu2_*
 main_stack = 12288              # the main loop's stack (24,320 by default): its static worst 9,068 B (stack_check = true with the
                                # stack_bounds below: voice_samples > eng_run > bass303_render > drive_soft), 3.2 KB over it (the
@@ -51,8 +51,8 @@ crash_history = true           # (the stacks painted at the start: perf_read.py 
 cpu2_stack = 4096              # its job stack (2,816 by default): tulle's grains read a block at a time (2026-11-23: a fault on it)
 # the DSP and the sequencer at -O2, apart (as LOOM-8's own build had them); bench.c: the profiler, empty unless XY_BENCH=1
 o2 = ["dsp/synth.c", "dsp/drumline.c", "dsp/digisophie.c", "dsp/sample.c", "dsp/fx.c", "dsp/efx.c", "dsp/bass303.c", "dsp/d909.c", "dsp/bench.c", "seq/pattern.c", "seq/seq.c"]
-# sequencer at -Os (same as tools/card_conf.py: 2.4 KB saved, 5.3% vs 5.5% render budget on FM-1)
-os = ["seq/pattern.c", "seq/seq.c"]
+# Keep sequencer and DSP loops compact, including sample playback, to fit the standard flash slot.
+os = ["seq/pattern.c", "seq/seq.c", "dsp/efx.c", "dsp/fx.c", "dsp/bass303.c", "dsp/d909.c", "dsp/sample.c"]
 unity_opt = "z"                                   # the UI and the platform at -Oz (11 KB; the DSP and the sequencer stay -O2)
 # the code that never runs per sample built for size (LLVM's minsize: Melodee's idea; tools/size_fns.py)
 ir_pass = "../tools/size_fns.py"

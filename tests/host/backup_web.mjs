@@ -96,10 +96,20 @@ console.log("backup page: the samples section");
   const m = /\/\/ --- backup protocol: begin[^\n]*\n([\s\S]*?)\/\/ --- backup protocol: end/.exec(page);
   const PORTS_JS = readFileSync("base/web/fm1ports.js", "utf8").replace(/^export\s+/gm, "").replace(/^import .*?;\n/gm, "");
   const proto = m[1].replace(/\{\{[A-Z_]+\}\}/g, (k) => ({ "{{NAME}}": "LOOM-8", "{{ID}}": "FM-1_10", "{{MAGIC}}": "LM8B",
-    "{{BACKUP_VERSION}}": "1", "{{EXT}}": "loom8", "{{PORTS_JS}}": PORTS_JS })[k] || k);   // (fm1-base make_site's fill)
+    "{{BACKUP_VERSION}}": "4", "{{BACKUP_VERSION_MIN}}": "1", "{{EXT}}": "loom8", "{{PORTS_JS}}": PORTS_JS })[k] || k);   // (fm1-base make_site's fill)
   const PB = new Function(`"use strict";\n${proto}\nreturn PB;`)();
   py(`import fm1_backup as B\nopen("${dir}/proj.bin","wb").write(B.build([(1, b"p" * 300), (2, b"")], magic=b"LM8B", version=1))`);
   const proj = Uint8Array.from(readFileSync(join(dir, "proj.bin")));
+  check("   accepts a pre-library backup", PB.parse(proj).objs.length === 2);
+  py(`import fm1_backup as B\nopen("${dir}/fav.bin","wb").write(B.build([(i,b"") for i in range(1,25)] + [(26,b"LFB1"+bytes(32))], magic=b"LM8B", version=3))`);
+  const fav = Uint8Array.from(readFileSync(join(dir, "fav.bin")));
+  const joined = PB.split(PB.join(fav, [{ tag: "LSMP", data: got }]));
+  const bank = PB.parse(joined.image).objs.at(-1);
+  check("   v3 library survives the sample section", bank.obj === 26 && bank.data.length === 36 &&
+        same(joined.image, fav) && same(joined.sections[0].data, got));
+  py(`import fm1_backup as B\nopen("${dir}/current.bin","wb").write(B.build([(i,b"") for i in range(1,25)] + [(26,b"")], magic=b"LM8B", version=4))`);
+  const current = Uint8Array.from(readFileSync(join(dir, "current.bin")));
+  check("   accepts a v4 private-project backup", PB.parse(current).objs.length === 25);
   const file = PB.join(proj, [{ tag: "LSMP", data: got }]);
   writeFileSync(join(dir, "both.loom8"), file);
   const sp = PB.split(file);

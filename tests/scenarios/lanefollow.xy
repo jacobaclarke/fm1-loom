@@ -1,0 +1,70 @@
+# A knob adjustment near a boundary keeps the page under the fingers,
+# then normal playhead following resumes; no step or page was pinned.
+wait 1200
+bpm 120
+track 2
+tap SEQ
+spin K2 16
+expect plen2 32
+tap PLAY
+wait 1750
+spin K2 1
+wait 350
+expect bar 1
+wait 700
+expect bar 2
+tap PLAY
+# WEAVE's own 32 steps: key held across the wrap, then released.
+wait 1200
+bpm 120
+track 1
+tap SEQ
+spin ALGO 11
+expect trk 13
+turn K2 1
+expect knobnum2 32
+tap PLAY
+wait 2220
+expect bar 2
+key w2 down
+wait 2000
+expect bar 2
+key w2 up
+wait 100
+expect bar 1
+tap PLAY
+# MOD's cutoff now loops after 20 sixteenths. Its neighbour is still
+# 80 quarter notes long and has not reached page 2 on the same beat.
+storeload tests/fixtures/store_v39.bin
+reboot
+wait 400
+projload 1
+wait 300
+bpm 120
+track 1
+tap SEQ
+spin ALGO 12
+expect page Lanes
+press HOME
+spin K2 -60
+spin K3 -3
+release HOME
+expect knobnum2 20
+expect knobnum3 1
+tap PLAY
+wait 2140
+expect bar 2
+spin ALGO 1
+wait 50
+expect knobnum2 80
+expect bar 1
+spin ALGO -1
+wait 50
+expect bar 2
+key w0 down
+wait 530
+expect bar 2
+key w0 up
+wait 80
+expect bar 1
+tap PLAY

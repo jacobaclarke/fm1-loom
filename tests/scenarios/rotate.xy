@@ -3,7 +3,9 @@
 wait 300
 turn ALGO 1
 expect trk 2
+forget
 tap EDIT
+forget
 tap SEQ
 step 2 1 1 60 90
 lock 2 1 1 e1 30
@@ -52,11 +54,14 @@ expect lock 2 1 2 e1 30
 expect lane 2 1 e1 3
 # a kit: the hat alone, over the kicks and the snare, its own chance with it
 projnew
+knob 1 engine kit
 expect trk 1
 hits 1 1 1 x...x...x...x...
 hits 1 1 2 ....x.......x...
 hits 1 1 3 x.x.x.x.x.x.x.x.
+forget
 tap EDIT
+forget
 tap SEQ
 tapkey b2
 wait 40
@@ -99,7 +104,9 @@ expect smask 1 13 1
 projnew
 turn ALGO 1
 expect trk 2
+forget
 tap EDIT
+forget
 tap SEQ
 step 2 1 1 60 90
 turn SELECT 1
@@ -121,7 +128,9 @@ tap PLAY
 # the length changed between: the second turn goes round the new length, from 0; what is past the end stays
 projnew
 turn ALGO 1
+forget
 tap EDIT
+forget
 tap SEQ
 step 2 1 1 60 90
 step 2 1 12 62 90
@@ -143,7 +152,9 @@ expect note 2 1 15 62
 projnew
 expect rot 0
 turn ALGO 1
+forget
 tap EDIT
+forget
 tap SEQ
 expect page Steps
 step 2 1 16 60 90

@@ -1,0 +1,60 @@
+# A failed settings write must never report a successful mode change.
+wait 400
+flash_fail 1
+press ARP
+press FX
+wait 3200
+release ARP
+release FX
+wait 150
+expect kids 0
+flash_fail 0
+# A step's steady mid-level LED is separate from the lit and dim masks.
+smcpeer SMC-PAD
+wait 100
+turn ALGO 1
+turn K2 16
+notes 2 1 15 6 100 64
+wait 80
+expect wlight15 2
+press FX
+press ARP
+wait 3200
+release ARP
+release FX
+wait 120
+expect kids 1
+expect wlight15 0
+expect wlight16 0
+expect whiteleds 1057
+flash_fail 1
+press FX
+press ARP
+wait 3200
+release ARP
+release FX
+wait 100
+expect kids 1
+tap PLAY
+expect playing 0
+flash_fail 0
+power
+wait 450
+expect kids 1
+# Touching a piano key while holding both cancels the whole attempt.
+press FX
+press ARP
+wait 1500
+tapkey w7
+wait 3250
+expect kids 1
+release FX
+release ARP
+wait 100
+press FX
+press ARP
+wait 3200
+release ARP
+release FX
+wait 100
+expect kids 0

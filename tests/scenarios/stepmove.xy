@@ -198,6 +198,7 @@ expect note 2 1 9 0
 expect note 2 1 10 0
 # a kit: the sound shown alone, with its own chance, over another sound and over itself
 projnew
+knob 1 engine kit
 expect trk 1
 hits 1 1 1 xx..............
 hits 1 1 2 x.x.............

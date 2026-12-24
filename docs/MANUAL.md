@@ -8,6 +8,7 @@ To see it played first, watch the [LOOM-8 video](https://www.youtube.com/watch?v
 
 - [Quick start](#quick-start)
 - [The basics](#the-basics)
+- [Kids Mode](#kids-mode)
 - [Steps](#steps)
 - [Recording](#recording)
 - [Sounds](#sounds)
@@ -20,6 +21,7 @@ To see it played first, watch the [LOOM-8 video](https://www.youtube.com/watch?v
 - [Weave](#weave)
 - [Throws](#throws)
 - [Scenes and the song](#scenes-and-the-song)
+- [The CLIPS audio kit](#the-clips-audio-kit)
 - [The MOD track](#the-mod-track)
 - [Mix and master](#mix-and-master)
 - [Saving](#saving)
@@ -37,11 +39,11 @@ This takes about ten minutes and starts from an empty project.
 
 <!-- panel -->
 
-The manual counts the white keys 1 to 16 from the left and the black keys 1 to 11. On the Steps page, the white keys are the steps of the bar.
+The manual counts the white keys 1 to 16 from the left and the black keys 1 to 11. On the Steps page, each white key plays or edits one step. Bold numbers mark the first step of each group of four (1, 5, 9 and 13 on the first page). The groups stay put when you change SCALE or the time signature.
 
 ### 1. Write a beat
 
-LOOM-8 opens on the Steps page with T1 selected, which is a drum kit. If you're somewhere else, turn **ALGORITHM** to T1 and press **SEQ**.
+On a fresh project, turn **ALGORITHM** to T3, the Loom drum kit. If you’re not already on Steps, press **SEQ**.
 
 Press black key 1 to choose the kick, then white keys 1, 5, 9 and 13. Press black key 2 for the snare, then white keys 5 and 13. Press black key 3 for the hat, then every other white key. Press **PLAY**.
 
@@ -54,7 +56,7 @@ hat     x.x. x.x. x.x. x.x.
 
 ### 2. Add a bass line
 
-Turn **ALGORITHM** one click to T2, which has a bass sound. Hold **SEQ** and play a low note. While you hold **SEQ**, the keys play notes, and LOOM-8 remembers the last one. Let go, and press white keys 1, 4, 7 and 11 to write that note. Then hold **SEQ**, play another note, let go and press white key 14.
+Turn **ALGORITHM** back one click to T2. Press **EDIT**, hold **EDIT** and turn **ALGORITHM** to knit. Choose a bass sound with **PRESETS**, then press **SEQ**. Hold **SEQ** and play a low note. While you hold **SEQ**, the keys play notes, and LOOM-8 remembers the last one. Let go, and press white keys 1, 4, 7 and 11 to write that note. Then hold **SEQ**, play another note, let go and press white key 14.
 
 ```steps
 #     1... 5... 9... 13..
@@ -77,7 +79,7 @@ T2 next time   C . . C . . xxx . . . C . . A . .
 
 ### 4. Write one chord
 
-Turn **ALGORITHM** to T3. Press **EDIT** and turn **PRESETS** until you find a pad you like, then press **SEQ**. Hold **SEQ** and play C, E and G together, which are white keys 5, 7 and 9. Let go and press white key 1. To make the chord last the whole bar, hold white key 1 and press white key 16.
+Turn **ALGORITHM** to T4. Press **EDIT** and turn **PRESETS** until you find a pad you like, then press **SEQ**. Hold **SEQ** and play C, E and G together, which are white keys 5, 7 and 9. Let go and press white key 1. To make the chord last the whole bar, hold white key 1 and press white key 16.
 
 ### 5. Let the conductor move it
 
@@ -96,7 +98,7 @@ Press **PLAY** twice to start again from the top. The bass and the pad follow th
 
 ```notes
             C         | Am        | F         | G
-T3 plays    C4 E4 G4  | A3 C4 E4  | F3 A3 C4  | G3 B3 D4
+T4 plays    C4 E4 G4  | A3 C4 E4  | F3 A3 C4  | G3 B3 D4
 ```
 
 ### 6. Throw an effect
@@ -107,7 +109,7 @@ Press **FX** and turn **SELECT** three clicks to Throws. Hold white key 2 to stu
 
 Press **HOME** for the Arrange page. White key 1 is the scene you've been playing. Press white key 2 to copy it to a new scene, which starts at the next bar.
 
-Now change something in it. Press black key 1 to take out the drums, for example. Press white keys 1 and 2 to go back and forth between the two scenes.
+Now change something in it. Press black key 3 to take out the drums, for example. Press white keys 1 and 2 to go back and forth between the two scenes.
 
 <img src="img/screen-arrange.png" width="240" alt="The Arrange page with scene 2 playing: each track's pattern and playhead, and knobs for tempo, groove, groove amount and the track's pattern" title="Two scenes on Arrange">
 
@@ -129,7 +131,7 @@ A scene says which pattern each track plays, which tracks are silent, and what k
 Build up   steps > pattern > scene > song
 ```
 
-After T8 come four more tracks that don't make sound themselves. COND is [the conductor](#the-conductor), THROW records [throws](#throws), WEAVE brings in [weaves](#weave), and MOD [moves knobs](#the-mod-track) over many bars.
+After T8 come COND, C (the [CLIPS audio kit](#the-clips-audio-kit) on standard LOOM-8), THROW, WEAVE and MOD. COND is [the conductor](#the-conductor), THROW records [throws](#throws), WEAVE brings in [weaves](#weave), and MOD [moves knobs](#the-mod-track) over many bars.
 
 ### The buttons
 
@@ -143,12 +145,18 @@ Each button opens a group of pages, and you turn **SELECT** to go through them. 
 | **LFO** | The track's LFO |
 | **FX** | The track's two effects, its sends and the throws |
 | **ARP** | The arp and other players, then Weave |
-| **HOME** | Arrange, where your scenes are. Press it again for Song |
+| **HOME** | Arrange, then Song. Press again for Reference when Sketchbook has a song loaded over USB |
 | **GLO** | The mixer, the send effects and the master |
+
+Each button opens the page you last used under it. Press it again for its first page. **HOME** always opens Arrange.
 
 **KNOB 1** to **KNOB 4** change the four values along the bottom of the screen. **PRESETS** steps through whatever the page is about, such as sounds, effects or patterns. **OCT−** and **OCT+** move the keys an octave, except on Steps, where they show the next bar.
 
 Hold **HOME** and turn a knob to put it back to its default. This works for sounds, effects and the mix. On a **SEL** list, hold **HOME** and turn **ALGORITHM** to do the same for the row you're on.
+
+Hold any button except **HOME** for a second to see a card that explains it. To turn these cards off, press **GLO**, then **SEL**.
+Open **Settings → Screen → Help cards** and turn **ALGORITHM** left to **off**. Turn it right to bring the cards back.
+Button shortcuts, the hints at the bottom of the screen and confirmation prompts still work with the cards off.
 
 ### The screen
 
@@ -156,7 +164,7 @@ Hold **HOME** and turn a knob to put it back to its default. This works for soun
 
 The top line names the track and the page, then the scene and the tempo. It says "unsaved" when you have changes to save. The line above the knobs tells you where you are, such as "T3 knit › P2 › S1". The two lines at the bottom always say what the controls do on this page.
 
-Every track has its own color. What's playing right now is bright, and white outlines show what you're touching. Red means recording, or a value that's locked to a step.
+Every track has its own color, and pages for the whole project share one more. What's playing right now is bright, and white outlines show what you're touching. Red means recording, or a value that's locked to a step.
 
 Messages cover the top line for a moment. If a message ends in a question, press **SEL** for yes or **HOME** for no.
 
@@ -178,13 +186,45 @@ Hold **HOME** and press **REC** to undo your last change. Hold **HOME** and pres
 
 Hold **SEL** and press **PLAY** to silence every note at once. The song keeps running, and echoes fade by themselves.
 
+## Kids Mode
+
+This optional game requires firmware built with `LOOM_KIDS=1`. Standard builds leave the game off and do not intercept its button chord.
+
+Hold **FX + ARP** together on the FM-1 for **three seconds**, then release both. Start from a normal page
+with no other keys held and no list or prompt open. Playback and recording stop. To unlock, repeat the same
+hold and release both buttons. A single long hold can’t toggle twice. The lock survives a normal power cycle.
+Save any work you want to keep before handing the FM-1 over. Entering the game doesn’t save your project.
+
+Tap the lit white keys in any order. The [SMC-PAD](SMC-PAD.md) mirrors the same row on Cyan. For example,
+the sixth white key and pad 6 are one target. Tap either to play a note and clear both lights. The screen
+shows how many targets are left. Connecting or disconnecting the pad doesn’t change the round.
+
+Clear the last target to light every key and pad and hear a singing bowl. The next board appears after a
+short glow. Boards grow from three to eight targets. There’s no timer or penalty.
+
+Turn **PRESETS** to hear and select a sound for both players: Steinway B, strings, flute, piano, brass
+or singing bowl. The screen shows the selection. Turning the knob doesn’t clear a target or change the
+project. The game starts on Steinway B each time you enter or restart. If a sample is unavailable,
+you’ll hear a soft tone instead.
+
+Unlit keys, normal shortcuts, editing knobs and MIDI controls don’t operate LOOM while locked.
+**MASTER** still controls the volume. Start low. The lock doesn’t disable power, firmware recovery or
+the pad’s own local controls. If the display says **STILL LOCKED**, release both buttons and try the hold
+again. LOOM only changes the lock when it can save the setting.
+
 ## Steps
 
-Press **SEQ** to write a track's patterns. The 16 cells are one bar, and the white keys are those cells. If the pattern is longer than a bar, press **OCT+** and **OCT−** to move through it.
+Press **SEQ** to write a track's patterns. The 16 cells are one page, and the white keys are those cells. With playback stopped, press **OCT+** and **OCT−** to move through a longer pattern.
+
+During playback the page follows the selected track, including when it wraps to step 1. A drum with its own length, a clip, a WEAVE pattern and a MOD lane each follow their own playhead. Hold a step to keep editing its page. The page also stays put briefly while you turn a knob.
 
 ### Write notes
 
 Hold **SEQ** and play the note or chord you want. Let go, and press white keys to write it on those steps. Press a step again to clear it. The line above the cells shows what a press will write. If you write past the end of the pattern, the pattern grows to fit.
+
+- **Press SEL → step entry** to set velocity for this project's grid taps, red-cursor step recording and held-step entry. Turn **SELECT** to pick a row and **ALGORITHM** to change it. Live recording and notes already written stay as they are.
+  - **VELOCITY → Played** (default) uses your MIDI key or pad strike. A chord takes its first note's velocity. Drum hits can have different velocities on the same step. A white-key tap recalls the remembered chord's velocity. Without strike data, a new step uses 100.
+  - **VELOCITY → Fixed** uses **FIXED VEL** (1–127, initially 100). You can adjust this number while in Played without switching modes.
 
 On a drum track, press a black key to choose the sound, then press white keys.
 
@@ -215,6 +255,18 @@ To edit several steps at once, hold the first one, press the others, and turn a 
 
 Each sound on a drum step has its own velocity, chance, pitch and tricks. Choose the sound with its black key before you hold the step, or turn **PRESETS** while you hold it.
 
+### Find a step by ear
+
+Press **SEQ** and choose a track. On **Steps** or **Feel**, hold **HOME** and tap **SEL** to pause in place. Repeat to resume. A plain **PLAY** while running still stops. On C1–C11 these gestures work on **Trim** too. Use Sketchbook 0.29 and standard firmware Build 29 or later for the clip audio.
+
+1. Hold **HOME** and turn **KNOB 1**. Each click moves one step. During playback the music keeps going. To listen one step at a time, stop with **PLAY** first.
+2. While stopped, hold **HOME** and tap any white key to hear that step on the displayed bar. Tap it again to repeat it. The bright key marks where you landed.
+3. Release **HOME** before editing or pressing **PLAY**. Hold the step to edit it as usual, or press **PLAY** to start there. To clear the cue without playing, hold **HOME** and tap **SEQ**. **HOME** + **PLAY** is still redo.
+
+You hear the notes, chords and drums that start together on unmuted internal tracks. With Sketchbook connected you also hear up to 180 ms from the matching position in each unmuted clip. The preview ignores timing offsets and lasts up to 200 ms. Rests and held notes don't retrigger. A fast turn plays the step you land on. Previewing doesn't write notes, change their timing or send notes to external instruments.
+
+Seeking stops at the pattern edges. It's unavailable while recording or armed, following an external clock, or playing a song or change loop. With **HOME** released, **KNOB 1** selects the pattern on instrument Steps and sets groove on instrument Feel. On C1–C11, it selects the same pattern on Steps and Feel and moves the trim start on EDIT.
+
 ### Copy and change a pattern
 
 With no step held, the knobs change the whole pattern.
@@ -223,7 +275,7 @@ With no step held, the knobs change the whole pattern.
 | --- | --- |
 | **KNOB 1** PATTERN | Which of the track's eight patterns plays. While you're playing, the change waits for the next bar. Below 1 is "-", and the track is silent in this scene |
 | **KNOB 2** PAT LEN | The length, up to 256 steps. Hold **HOME** to change it one step per click, even above 64. This also works on MOD's Lanes page. |
-| **KNOB 3** SCALE | How long a step lasts, in sixteenths. At 4, a step is a beat, and at 1/2 it's a 32nd |
+| **KNOB 3** SCALE | How long a step lasts, in sixteenths. At 4, a step is a beat, and at 1/2 it's a 32nd. Hold **HOME** to adjust in single sixteenths |
 | **KNOB 4** PLAY DIR | Forward, reverse, ping-pong or random |
 
 Here is a four-step pattern in each direction:
@@ -328,6 +380,10 @@ T2 pass 3  E . . G . . G . . . G .
 
 A trick can have its own chance. While you hold the step with its tricks open, turn **SELECT** to Chances. On a synth track, one more page lets the step play through an arp or another [player](#players) of its own.
 
+### Reusing patterns
+
+Use Sketchbook to save a melodic phrase or drum sequence and send it to another project. The receiving track keeps its sound. The Steps and MOD menus no longer offer local Favorites. Existing library entries, including MOD movements, stay in device backups; the update does not erase them or change the MOD lanes in your projects.
+
 ### Locks
 
 A lock gives a step its own value for a knob. Use one to open the filter on a single note, or to send one snare to the reverb.
@@ -403,20 +459,24 @@ While you record, the knobs you turn on a sound page are recorded too, as locks 
 
 ### Step by step
 
-With the song stopped, tap **REC** on Steps. A red cursor shows where the next note goes. Play a note or a chord to write it, and the cursor moves on.
+With the song stopped, tap **REC** on Steps. A red cursor shows where the next note goes. Play a note or chord to write it. On a melodic track, keep it held and tap **OCT+** to tie it through the next step without writing another attack. Tap again for each extra step. Release the last key to move to the next entry.
 
-Press **OCT+** to skip a step and **OCT−** to go back. Hold **REC** while you press them to clear a step as well. Tap **REC** to finish.
+With no key held, press **OCT+** to skip a step or **OCT−** to go back. Hold **REC** while you press them to clear a step as well. Tap **REC** to finish.
+
+To tie a melodic note or chord, hold the keys and tap **OCT+** once per extra step. This extends the original note without retriggering it or erasing later steps.
+
+To write a lock at the red step-record cursor, tap **REC** while stopped to enter step record. On a track’s sound page, hold **REC** and turn the knob. The value is written on the cursor step without adding a note, advancing the cursor, or changing the knob’s normal value. On Steps, holding **REC** still shows the recording settings. Jogging while stopped without entering step record does not enable cursor locks.
 
 ### The record settings
 
 A new project starts at **90 BPM**, with **CLICK = rec only** (silent on ordinary playback) and **QUANT = 0%** on every pattern. Opening a saved project restores its own settings.
 
-Hold **REC** with the song stopped, and the knobs change how recording works. Don't do this while it plays, because holding **REC** then records.
+On an instrument track, hold **REC** while stopped to change how recording works. During playback, holding **REC** on that track records instead. For audio, see [Sing with the backing tracks](#sing-with-the-backing-tracks).
 
 | Knob | What it sets |
 | --- | --- |
 | CLICK | The metronome: off, count only, only while recording, or on. Count only clicks through the count-in and stops when recording starts. If COUNT is off, choosing it sets COUNT to 1 bar |
-| COUNT | One or two bars to count you in, or "first note", which waits for you to play |
+| COUNT | One or two bars to count you in, or "first note", which waits for you to play. With a pickup, the last count bar stops where the pickup begins |
 | QUANT | How far your notes are pulled onto the steps |
 | MODE | Auto, overdub, replace or extend |
 
@@ -481,7 +541,13 @@ Press **LFO** and turn **KNOB 1** to choose a type. Its last knobs are on the se
 | drift | Slow, random movement |
 | pump | Ducks the track each time another one plays |
 
-Turn the rate to the left for speeds in time with the song, and to the right for a speed in Hz. Choose what moves with TARGET on the first page and CONTROL on the second. A target marked "free" keeps going instead of starting again on each note.
+Turn the rate to the left for speeds in time with the song, and to the right for a speed in Hz. Choose what moves with TARGET. It turns through every knob the LFO can reach: pitch, volume and pan, then the engine, the filter, the envelope and the two inserts. To see them all in a list, press **SEL**, go to TARGET and press **SEL** again.
+
+Turn START on the second page to choose whether the LFO starts again on each note or runs free.
+
+On both LFO pages the shape stays still. The gold ball in the middle moves up and down at the LFO's rate. For random and drift, the line shows an example and the ball follows the actual values. Pump shows the recent ducking instead.
+
+<img src="img/screen-lfo.png" width="240" alt="LFO: a gold ball shows the current value of a wave LFO at 1/4 moving the filter cutoff" title="The LFO page">
 
 To duck a bass under the kick, set the type to pump and SOURCE to kicks. It then listens only to the kick drum. If you choose a whole track as the source, every sound on it counts.
 
@@ -594,7 +660,7 @@ Choose the midi engine to play another instrument with a track. It makes no soun
 
 Its eight knobs, on two pages, each send a MIDI CC. They start as cutoff, resonance, attack, release, mod wheel, decay, reverb and chorus. You can change each CC number on the **SEL** list, and you can lock and record the knobs like any others.
 
-The LFO works too. Wave and drift move a CC or the pitch bend, wobble sends vibrato, and pump turns the volume down. Set BEND on the Notes page to the same range as the other instrument.
+The LFO works too. Wave and drift move a CC or the pitch bend, which you choose with TARGET. Wobble sends vibrato, and pump turns the volume down. Set BEND on the Notes page to the same range as the other instrument.
 
 A MIDI track has no envelope, filter or effects. To mute it, use Arrange, because the mixer only mutes sound.
 
@@ -798,7 +864,7 @@ The mix     Master EQ > Master FX > compressor > pump > Master filter > limiter
 | --- | --- | --- |
 | Insert 1 and Insert 2 | Press **FX**, then turn **SELECT** once for the second | One track's own effects |
 | Sends | Press **FX** and turn **SELECT** twice | How much of the track goes to FX I and FX II |
-| FX I and FX II | Press **GLO** until you see Mix, then turn **SELECT** once or twice | Two effects that all the tracks share |
+| FX I and FX II | Press **GLO** until you see Mix, then turn **SELECT** to FX I or FX II | Two effects that all the tracks share |
 | Master FX | Press **GLO** until you see Mix, then turn **SELECT** four times | One effect on everything |
 
 Turn **PRESETS** to choose an effect. **KNOB 1** to **KNOB 3** shape it, and **KNOB 4** sets how much you hear. On a track, the mix starts at 100 %, so turn it down on a delay or a reverb, or use the sends. A new project has a delay on FX I and a reverb on FX II.
@@ -1037,7 +1103,7 @@ If some of a track's steps don't play, look at the line above the knobs. It says
 
 A throw is an effect you hold for a moment, such as a stutter or a drum build. When you let go, the beat comes back where it would have been.
 
-Press **FX** on any track and turn **SELECT** to Throws. The lower octave works on the drums and the upper one on the melodic tracks. These are the keys of each octave:
+Press **FX** on any track and turn **SELECT** to Throws. The next time you press **FX**, it opens Throws again. The lower octave works on the drums and the upper one on the melodic tracks. These are the keys of each octave:
 
 ```keys
 white   mute | stutter | repeat | echo | build | floor | jumble
@@ -1059,9 +1125,11 @@ black   warble | pan | octave | chop | ring
 | chop | Short notes |
 | ring | Long notes |
 
-Turn **KNOB 1** (LATCH) on, and one press starts a throw and the next stops it.
+The top key, white key 16, makes every throw work on the drums and the melodic tracks together. Hold it while you throw, or tap it to keep it on until you tap it again. While it's on, BOTH lights up on the screen, and the key blinks if you tapped it.
 
-To make throws part of the song, hold **REC** while you play them. They're written on the THROW track, which has patterns and steps like any other.
+Turn **KNOB 1** (LATCH) on, and one press starts a throw and the next stops it. The other three knobs are the [master filters](#the-master), so you can sweep them while you throw: **KNOB 2** for the drums, **KNOB 3** for the melodic tracks and **KNOB 4** for the whole mix.
+
+To make throws part of the song, hold **REC** while you play them. They're written on the THROW track, which has patterns and steps like any other. On that track, **EDIT** opens this same page.
 
 You can move a track between the two groups with GROUP on its Output page. Slice tracks start with the drums.
 
@@ -1076,11 +1144,41 @@ Press **HOME** for Arrange. Each row is a track with its pattern, and the white 
 - Hold a key for a second to clear its scene.
 - Press **OCT+** for scenes 17 to 32.
 
-Press black keys 1 to 8 to mute tracks in this scene. Keys 9, 10 and 11 mute the conductor, the throws and the MOD track. To mute one sound of a kit, hold the kit's black key and press white keys 1 to 11. While you hold it, each white key blinks off as its sound plays. Mutes here belong to the scene and stop the notes. The mixer has [mutes of its own](#mutes-and-solo), which stay put when the scene changes.
+When **ALGORITHM** selects a clip (C1–C11), the black keys mute [clips](#clips) in this scene. Otherwise, press black keys 1 to 8 to mute tracks in this scene. Keys 9, 10 and 11 mute the conductor, the throws and the MOD track. To mute one sound of a kit, hold the kit's black key and press white keys 1 to 11. While you hold it, each white key blinks off as its sound plays. Mutes here belong to the scene and stop the notes. The mixer has [mutes of its own](#mutes-and-solo), which stay put when the scene changes.
 
 **KNOB 4** sets the pattern of the track you've chosen. Below 1 it shows "-", and the track doesn't play in this scene.
 
-Scenes change at the next bar. To wait until T1's pattern ends, press **SEL** and set SWITCH SCENES AT to "T1 end". It listens only to T1, so put your longest pattern there.
+Scenes change at the next bar. To make them wait longer, press **SEL** and set SWITCH SCENES AT:
+
+| Setting | The scene changes |
+|---|---|
+| **next bar** | At the next bar |
+| 2 bars | At the start of every second bar, counted from when you pressed PLAY |
+| 4 bars | At the start of every fourth bar. Press a scene's key in bar 3, and it starts at bar 5 |
+| T1 end | When T1's pattern ends. It listens only to T1, so put your longest pattern there |
+
+While a song plays, a scene you press always starts at the next bar.
+
+#### Pickups and endings
+
+On **Arrange**, hold **HOME** and turn **KNOB 3** (**LEAD IN**) to keep just the end of the first written bar. The dial moves in sixteenths and shows note values. For a one-beat pickup in 4/4, choose `1/4`. At sixteenth-note scale, enter the pickup on beat 4 (the 13th white key, labeled step 1). **Off** plays from beat 1.
+
+Hold **HOME** and turn **KNOB 4** (**END TRIM**) to choose the ending:
+
+- **Match** follows the pickup. With a quarter-note pickup, the last bar ends after beat 3, ready for the next verse.
+- **Off** plays the whole last bar. Use this on a copy of the scene for the final verse.
+- A **note value** cuts that much off the end, independently of the pickup.
+
+**SEQ** numbers the steps from the pickup on every pass, including repeated Song slots. A 16-step pattern in 4/4 with a quarter-note pickup and **Match** has two pages. Use **OCT+** and **OCT−** to switch between them.
+
+- **Page 1:** The first 12 keys are inactive. Keys 13–16 play steps 1–4.
+- **Page 2:** Keys 1–12 play steps 5–16. The last four keys are inactive. The loop returns to page 1.
+
+The pattern still has 16 steps. A scene without a pickup shows the same notes on one page in their original positions.
+
+With **REC + PLAY** and **COUNT** set to one bar, count 1, 2, 3 and come in on beat 4. Two bars adds a full bar before those three beats. The click accents the next downbeat (step 5), not the pickup. Use **Overdub** to keep the loop at 16 steps. **Auto** on an empty pattern or **Extend** lets you keep recording past the downbeat once you play a note.
+
+With **two or more bars**, count the opening bar in the written length. Two written bars in 4/4 with a quarter-note pickup play for four beats with Match, or five beats with End Trim off. Outside Song, a scene with either cut repeats with the longest sounding pattern. In Song, the cuts apply once per slot, not once per bar.
 
 ### Tempo and groove
 
@@ -1090,7 +1188,11 @@ On Arrange, **KNOB 1** sets the tempo. Hold **HOME** while you turn it for tenth
 
 ### The song
 
-Press **HOME** twice for the Song page. Press white keys to add scenes in order. **KNOB 3** sets how many bars each one plays, and **KNOB 4** whether the song loops or stops at the end.
+Press **HOME** twice for the Song page. Press white keys to add scenes in order.
+
+- Turn **KNOB 3** (LENGTH) to set 1–64 bars, or turn it below 1 bar to set the length in sixteenth-note increments. Fractions are note values: `1/2` is eight sixteenths (half a bar in 4/4). For a two-beat drum pickup in 4/4, set the first slot to `1/2`, then give the next slot the scene you want on the downbeat. This does not shorten any patterns: a different pattern starts from step 1, and an unchanged pattern carries on. See [Time signatures](#time-signatures) for other meters.
+- On a slot, turn **KNOB 4** (MODE) right to **longest**. The slot now lasts one loop of the scene’s longest active pattern at its own scale. Instrument notes (including Euclidean hits) and C1–C11 starts count. Scene mutes exclude both instruments and clips. Mix mutes and solos don't change the arrangement. Empty scenes last one bar. Length is rounded up to a sixteenth when needed. Shorter patterns keep looping; changing a pattern’s length updates the slot the next time it plays. Turn left to go back to **fixed**, then use **KNOB 3** to adjust the length.
+- Select the end tile with **KNOB 1**, then turn **KNOB 4** (AT END) to choose whether the whole song loops or stops.
 
 ```flow
 Song   S1, 8 bars > S2, 8 bars > S3, 16 bars > S2, 8 bars > S4, 4 bars
@@ -1101,6 +1203,18 @@ Song   S1, 8 bars > S2, 8 bars > S3, 16 bars > S2, 8 bars > S4, 4 bars
 **KNOB 1** moves through the slots, and **KNOB 2** changes a slot's scene. Press **PLAY** on this page to play the song from the slot you've chosen. On any other page, **PLAY** plays the scene.
 
 On the **SEL** list, you can insert, duplicate and delete slots, or play the song from the top.
+
+### Practice with a reference song
+
+On standard FM-1 firmware, connect the iPhone by USB and open **More → Reference** in Sketchbook 0.29 or later. Choose an audio file, check the first beat of the bars you want and keep Sketchbook open. Use 4/4, set **CLOCK** to **receive** and listen through the FM-1. Don't use **iPhone speaker** for this.
+
+Press **HOME** through Arrange and Song to **Reference**. The bar numbers, playhead and brackets show the recording, not another instrument track. The phone plays the audio and sends clock as the tempo changes.
+
+- Turn **ALGORITHM** to move by bars. Moving outside the brackets switches the loop off.
+- Turn **KNOB 1** and **KNOB 2** to set the first and last bars. Turn **KNOB 3** right for Loop, left for off. A loop from 17 to 20 plays all four bars.
+- Press **SEL** to retry from the first marked bar, even when stopped. While Reference is loaded, plain **PLAY** starts or stops the phone and sequencer from any page.
+
+Choose **Unload reference** on the phone to return to normal playback. Disconnecting USB also closes the page. This doesn't change your song slots.
 
 ### Work on a change
 
@@ -1116,9 +1230,188 @@ Press **SEL** on Arrange and set TIME SIGNATURE. You can use 3/4, 4/4, 5/4, 6/4,
 
 One-bar patterns stay one bar long, so in 3/4 they have 12 steps instead of 16. The steps past the end aren't deleted, and come back if you go back to 4/4.
 
+## The CLIPS audio kit
+
+Update both standard LOOM-8 and Sketchbook for all eleven lanes. Turn **ALGORITHM** one click past COND to **C**. One more click takes you to THROW.
+
+On any CLIPS page, press a black key **1–11** to select **C1–C11** without changing pages. The selected key lights up and the corner badge shows the lane number. The selection stays with you across pages and when you leave and return to CLIPS. On the SMC-PAD, use Amber 9–12 to jump to C1–C4. Once in CLIPS, use Magenta 1–11 for all eleven lanes. Amber 13–16 still control paging and follow.
+
+Use **EDIT** to choose what plays and **SEQ** to place starts. Tap **EDIT** for **Trim → Comp → Timing**. **Comp** is available even with no takes or while waiting for the phone. Stop playback, use the internal clock and close Reference to open it. Tap **SEQ** to return to **Steps**, then tap it again to switch between **Steps** and **Feel**. Turn **SELECT** to move either way within the current section. To seek without changing the trim, hold **HOME** and turn **KNOB 1**. On **Comp**, use **KNOB 4 (CURSOR)** instead.
+
+Each clip has its own starts, sequence length and scale. New clip patterns start at **SCALE 4** (one beat per step in 4/4). The default 16 steps cover four bars. Saved patterns keep their timing. In new projects each clip starts on **P1**. Scenes that select the same pattern share its edits. Each pattern has its own recording, default take, trim, timing offset, playback mode and take locks. Level, pan, effects, mute and solo stay with the clip.
+
+**Example: record a choir.** Use C1–C4 for soprano, alto, tenor and bass. On C1 choose P1 with **SEQ → KNOB 1** and record verse one. Switch to P2. **EDIT** shows an empty bank until you record verse two or choose a recording with **PRESET**. A fresh recording starts at take 1. Go back to P1 to hear verse one with its original edits. In Arrange, assign each singer the passage to sing.
+
+**Older projects.** Saved **Local** banks stay private to their scenes. In these projects only, turn **KNOB 1** left past **–** to return to **Local**. Existing numbered patterns keep their assignments. **PRESET** also lets you deliberately reuse a recording set. If two patterns refer to the same set, appending adds takes to that set on the phone. Use **Replace** to start a separate set in just the current pattern. Keep a backup before saving for use with older firmware, which can’t read the new assignments.
+
+1. Open Sketchbook on an awake iPhone and connect it with a USB data cable. Listen through headphones on the FM-1. Press **SEQ** and turn **ALGORITHM** one click past COND.
+2. Press **REC**, allow microphone access on the iPhone and wait for **Recording**. Press **REC** again to finish. Recording stops after 60 seconds. Or turn **PRESET** to assign an existing take. A new assignment resets only the current pattern’s trim. It keeps the programmed starts.
+3. Press **EDIT**. The four knobs set start, end, level and pan. With step trim, **START** and **END** show one-based steps and move one sixteenth per click at the take’s recording tempo, not the current project tempo. An ending at the last step keeps any partial tail. Older and imported takes use the current tempo on the first trim edit. Exact step playback requires Sketchbook 0.24 or later. With playback stopped, turn **START** to hear the cut as you turn. LOOM groups quick changes and plays the latest cut about every 120 ms. With one take, tap **white key 1** to replay it. With several, tap a lit white key to choose and hear that take. Turn knobs **1** and **2** directly to trim. Press **SEL** for clip actions or to stop a preview when the transport is stopped. While the sequence runs, changing START waits for the next start rather than interrupting the performance. Trim is nondestructive: you can use the same recording in two slots with different edits. The time is the full take length.
+4. Press **SEQ**. Choose a clip with a **black key**. **KNOB 1** selects its pattern and **KNOB 4** sets playback mode. **KNOB 2** sets **PAT LEN** from 1 to 256 steps. Above 64 it moves in groups of 16. Hold **HOME** for single steps. **KNOB 3** sets **SCALE**, just like on an instrument: **1** is a sixteenth note, **1/2** is a 32nd, and **4** is a quarter note. Hold **HOME** for finer choices. SCALE changes the spacing of starts and locks and the length of a recording pass. It doesn't stretch the audio or change the trim grid. For level, use **EDIT → KNOB 3**.
+5. Tap a white key to add or remove a start. Hold it to outline that step in white and keep the page in view as the playhead moves. When stopped, **OCT−** and **OCT+** move by 16 steps. During playback the grid and white keys follow the selected clip's own 16-step pages, even on a short last page. Adding a start past the end extends just this clip, to that step on a partial page or to the end of a new page. Shortening the sequence hides later starts without deleting them.
+6. Press **PLAY**. Each clip repeats on its own cycle. For example, set C1 to 12 steps and C2 to 23, with a start on step 1 of each. C1 retriggers after 12 steps, C2 after 23. Changing **PAT LEN** never stretches the recording. With **once** or **reverse**, each start plays the trimmed region from the beginning or end. **loop** repeats the audio until another start, a scene change or transport stop. Save the project as usual.
+
+### Align a clip to the click
+
+With an updated Sketchbook connected by USB, **PLAY** in a CLIPS scene allows 300 ms before the first beat on the internal clock. The phone gets the upcoming start before the local metronome and synth play. An existing recording count-in supplies the lead instead of adding another delay. A note can start on the first sample of your take. Try **Timing** at zero before compensating by hand. Check the first beat and the next trip around the loop.
+
+Choose **C1–C11** with a black key. From Steps, press **EDIT** for Trim, then turn **SELECT** one click left for **Timing**. Press **PLAY**. The beat lights follow the meter and the click sounds while Timing is open. If the selected clip has no starts, you can still hear it on step 1 of its cycle here. This doesn’t write a step.
+
+- If the take sounds **late**, turn **K1 left** for 10 ms earlier per click. Turn **K2** for 1 ms steps. Right moves it later. The range is 100 ms either way. **SEL** resets this clip to zero. K3 and K4 still set level and pan.
+- Pause briefly after turning. A sustained take can jump to the new position while the backing keeps playing. Listen again at the next start for short, gated or swung sounds. Press **EDIT** to return to Trim or **SEQ** for Steps. The usual click setting takes over.
+- Save the project to keep the offset. It applies to every take in this pattern, not to the original recording. It’s independent of Sketchbook’s automatic calibration. For scheduled starts the offset moves the playback time, not the beginning of the audio. Older phones, live position changes, external clock, Song, range playback, swing, gate and chance still use the previous method: advancing can skip part of the attack. Stopped previews are unchanged. Use a USB-connected Sketchbook with transport support.
+
+### Cue, mix and shape a clip
+
+Use standard **Build 29** or later and **Sketchbook 0.29** or later. **REC** records audio and **EDIT** trims it. On current firmware, press **SEL** for the controls on the page you’re viewing. Hold a white step on **SEQ** and press **SEL** for that step’s **CHANCE**, **LEVEL** and **PAN**. Turn **SELECT** to move through the list and **ALGORITHM** to change a value. Press **SEL** again to close it.
+
+- **Pause or resume:** Hold **HOME** and tap **SEL**. To pick a new position, hold **HOME** and turn **KNOB 1**, or tap a white key while stopped. This doesn't move the trim. Release **HOME** and press **PLAY** to start all tracks there. **HOME + SEQ** clears the cue. **SEQ + PLAY** starts at the first step on the displayed page. Each clip remembers its page when you switch lanes.
+- **Quick mute or unmute:** Hold **GLO** and tap white keys **9–16** for **C1–C8** (9 = C1, 10 = C2, and so on). Use Clip mix for C9–C11. For solo, hold **GLO**, add **HOME**, then tap the white key. Repeat to remove that solo. A plain mute gesture while soloing clears the solos. Mute settings belong to the project; solos are temporary.
+- **Mix all eleven clips:** Tap **GLO** from CLIPS or turn **SELECT** one click right from Mix. **Clip mix** is the second GLO page. Tap a white key **1–11** to mute or unmute that clip, or hold **HOME** and tap it to solo. **M** means muted and **S** means solo. Press a black key **1–11** or turn **ALGORITHM** to select a clip. **KNOBS 1–4** adjust FX I send, FX II send, pan and level. Press **SEQ**, **EDIT** or **FX** to work on the selected clip. Tap **GLO** again for the regular Mix. The horizontal line shows the level setting even in silence. With updated Sketchbook connected over USB, the moving color shows playback after each clip’s inserts. The thin peak mark holds for a second.
+- **Adjust both shared effects from Clip mix:** Select **F1** or **F2** with white keys **12** or **13**, or turn **ALGORITHM** past clip 11. The last two bars show the effect amounts, not live volume. Turn **PRESET** to choose an effect and **KNOB 4** to set its mix. A black key takes you back to a clip.
+- **Add effects to all clips:** From **Clip mix**, turn **SELECT** right to **Clip FX I** or **Clip FX II**. Use **PRESET** or the **SEL** list to choose an effect. Turn **KNOBS 1–3** to shape it and **KNOB 4** to blend it in. The combined clip audio passes through I, then II. These effects leave the instruments, mic monitor and saved takes alone.
+- **Switch patterns:** On **Steps** or **Feel**, **KNOB 1** selects the same pattern. **P1–P8** are shared across scenes for that clip only. Switching doesn’t copy or erase anything. If you edit C2’s P3, every scene using C2’s P3 changes, but C1’s P3 doesn’t. Turn left past **P1** to select **–** (silent in this scene). Select a numbered pattern before recording or editing starts.
+- **Arrange clips:** Turn **ALGORITHM** past COND to step through **C1–C11**, then THROW. **White keys** still select, cue or create scenes. **Black keys 1–11** mute or unmute the corresponding clip in this scene without changing the selection. **M** and an unlit black key mean muted. **KNOB 4** assigns **P1–P8** or **–** (silent) to the selected clip. **KNOB 3** also selects a clip. **PRESET** moves between existing scenes. Press **SEQ** to edit the selected pattern.
+- **Shape the rhythm:** On Feel, use **KNOB 2** to delay alternate steps by up to 50% of a step. **KNOB 3** cuts each start after 1–100% of a step. Turn left to **full** to let the recording play out.
+- **Set a step lock:** On **SEQ**, hold a white step and use knobs **2–4** for **CHANCE**, **LEVEL** or **PAN**. Turn left to **off** to remove a lock. Chance applies to starts; a level or pan change can also be placed inside a playing take. The next start uses the clip’s defaults unless it has its own locks.
+- **Add reverb to one clip.** Open Sketchbook **0.48+** over USB and update the FM-1. On CLIPS, choose **C1–C11** with the black keys. Press **FX** for **Insert 1**, then **SEL**. Turn **SELECT** to **reverb** and press **SEL** to apply it. Adjust size, decay, tone and mix. Press **SEL** again and scroll to **More knobs** to change **TYPE** or **DAMP** with **ALGO**. Tap **white key 1** to listen. This changes playback, not the original take.
+- **Build a chain.** Turn **SELECT** through **Insert 1–4** and **Sends**. **PRESET** tries effects immediately. In the **SEL** list, **HOME** cancels the choice. Changing effects keeps the mix unless it was zero. Hold **HOME** and turn a knob to reset it. Choose **off** to clear a slot or set mix to zero to bypass it. Hold **SEL** and turn **SELECT** to move the effect with its settings. **FX** always returns to Insert 1.
+- **Sends.** From Insert 1 turn **SELECT** one click left. **FX I** adds delay and **FX II** adds reverb. **SEL** opens **TIME** and **SPACE**. Try **FX II 25** and **SPACE Hall**. The other two knobs set pan and level. The phone runs all four inserts before these sends. The project saves a separate chain for each clip, shared across takes and scenes.
+- For a vocal try **Pitch correct → Compressor → Bell EQ → Doubler**, then add a little Hall. Pitch correction tunes a solo line to the nearest chromatic note (TUNE 64 = A440), not a key or chord. Pitch and formant processing add about 20 ms each. Leave headroom when stacking effects.
+- **45 insert choices:**
+  - Dirt: drive, rat, fold, crush, ring.
+  - Color: tilt, tape, sampler, lo-fi.
+  - Movement: tremolo, gate, phaser, Univibe, chorus, Juno, auto-wah.
+  - Space: delay, reverb and rumble. Its low tail takes a moment to come in after the hit.
+  - Dynamics: compressor, sample-peak limiter, noise gate, de-esser.
+  - EQ: Bell EQ (parametric), high pass, low pass, bass boost.
+  - Voice: pitch correct, harmony (fixed interval, ±1 octave), doubler, formant. In Harmony, **INTVL** 64 is unison. Each five knob units equals a semitone. Try 99 for a fifth above.
+  - Ambience: shimmer, reverse verb, ping pong. **FDBK** adjusts how much signal feeds back for another repeat.
+  - Motion: flanger, vibrato, rotary, widen.
+  - Time: granular, stutter, tape stop, reverse, freeze. Reverse uses short windows, not the entire take. To recapture Freeze, turn its mix down to zero, then back up during playback.
+  - Saturation: tube, amp cab.
+- **Compatibility:** Use Sketchbook 0.48+ with the new FX pages. Versions 0.46–0.47 play the original 43 inserts and the two sends but not delay or reverb as inserts or the extra knobs. Version 0.45 drops four-slot messages. Update both ends before saving a project with the new controls.
+- **Add master effects:** On Feel turn **KNOB 4** right for **USB FX**. This sends the entire stereo USB return, not one lane, through LOOM’s master effects. It defaults to dry and bypasses effects during USB capture, loopback and iPhone speaker playback. Switching back to dry clears master effect tails.
+
+### Sing with the backing tracks
+
+Connect the iPhone by USB, open **Clips** in Sketchbook (0.21 or later) and plug headphones into the **FM-1**. The phone records its own mic and shows the live input waveform. By default you hear the sequencer and other playing clips, not your mic. For headphone monitoring, set **USB AUDIO** to **follows volume**, not **iPhone speaker**.
+
+Turn on **Clips → Vocal monitor** and allow microphone access. Start with a low **Monitor level**. This changes what you hear, not the saved take. Sketchbook 0.27–0.29 monitors during count-in and recording. From 0.30, you can also sing before pressing **REC**.
+
+In Sketchbook 0.36 or later, watch **iPhone mic** as you sing. The meter measures input before the monitor slider. If it stays at **No signal**, check for a muted mic and reconnect USB. If it moves but you can’t hear your voice, check iPhone playback volume, **MASTER** and the headphone connection.
+
+1. Choose a clip on **SEQ**. Hold **REC** to see the settings, even during playback. Turn **1** for **CLICK**, **2** for **COUNT** (off, **1 bar** by default, or 2 bars), or **4** for **MODE** (auto, loop, punch or replace). Knob 3 is unused. Audio isn’t quantized. All eleven clips share one **COUNT** setting per project, separate from note recording. **CLICK** is shared with note recording.
+2. For a continuous vocal, leave **MODE** on **auto**, the default at power-on. From stopped, hold **REC** and tap **PLAY**. LOOM waits for the mic, then counts you in before starting the backing. With COUNT set, tapping **REC** alone also starts this sequence. With COUNT off, tap **REC** alone on an empty clip to record freely without starting the transport.
+3. Follow the playhead on the usual **Steps** grid. To join a backing already playing, tap **REC**. Auto starts on the next clip step after the mic is ready. Tap **REC** again to save and keep playing, or **PLAY** to save and stop. Tap **REC** during the count-in to cancel.
+
+**Switch voices or retry without stopping first.** While recording, tap another **black key (1–11)** to move to that clip. On **EDIT → Trim**, tap any **white key** for a fresh take on the same clip. During recording the white keys append rather than selecting or overwriting a numbered take. After recording, they select the default as usual.
+
+LOOM stops the backing, saves the current pass, then waits for the mic and starts from the top with your **COUNT** setting (off, 1 or 2 bars). During the count-in, switching cancels only the lead-in. Tap **REC** or **PLAY** while saving to cancel the restart. A failed save or a full destination stops the handoff. For SATB, record the first voice on C1, then tap black keys 2, 3 and 4 in turn. With starts on step 1, the earlier voices play along from the downbeat.
+
+On an empty clip with no starts, **Auto** keeps one take and grows **PAT LEN** as you play. For example, at **SCALE 1** in 4/4, recording past step 16 extends the pattern to 32 steps instead of returning to step 1. Each extension rounds up to a bar, up to 256 steps. Saving adds a start where you came in (step 1 for a free take on **SEQ**). If the clip already has starts, Auto leaves them and the pattern length alone.
+
+**Start over on the same clip.** Hold **REC**, turn knob **4** to **replace**, then release **REC**. Tap **REC** to start a single take. Tap **REC** again to save. To start at step 1, record from stopped. The new pattern can be shorter or longer than the old one, even if the old set already has 16 takes.
+
+After Sketchbook saves, only the selected pattern uses the new recording. Its trim resets. In the active pattern, the new take sets **PAT LEN** in whole bars and one start replaces the old starts and step locks. Other clips keep their patterns. The old recordings stay on the phone. If you cancel before recording starts or the save fails, the clip stays as it was. **Replace** applies once, then **MODE** returns to **auto**. Switching clips before recording also cancels **replace**.
+
+**Add a short take during playback.** With updated firmware and Sketchbook 0.33 or later, select **Auto** on a clip that already has audio. Tap **REC** as the part approaches. Recording starts on the next clip step once the mic is ready. Tap **REC** again to save without stopping playback. The new take keeps the full **PAT LEN** and its position relative to the last start. For a start at step 3 and an entry at step 5, the new take begins with two silent steps. If you sing across the start, the part after it plays at the beginning of the cycle. Keep recording to make another take on each return to your entry step.
+
+The last saved take becomes the default unless this pattern has take locks. If you’ve already comped a section, recording leaves both the default and the locks alone. On **EDIT → Trim**, tap a white key to choose another default. **START** still trims audio; you don’t need to move it to line up the takes. Older versions without alignment wait for step 1 instead.
+
+The one-minute recording limit includes the wait and count-in. The saved synchronized take omits the lead-in.
+
+### Record and compare passes
+
+Record passes on **Steps** or **Trim**, then choose a default on **Trim** or compare sections on **Comp**. On an empty clip, use **Auto** with **COUNT** off for a free take while stopped.
+
+1. Choose a clip with black keys **1–11**. Set **PAT LEN** to the phrase length. For two bars in 4/4, use 32 steps at **SCALE 1** or 8 steps at **SCALE 4**.
+2. Hold **REC** and turn **KNOB 4 (MODE)** to **Loop** or **Punch**, then release **REC**. The mode stays selected between recordings. Use the same gesture to return to **Auto**. Black keys 5 and 6 select C5 and C6.
+3. Press **REC**. Allow the mic if asked. If stopped, wait for **press PLAY** and start the transport. With the mic ready, **Loop** starts on the clip’s next step 1. **Punch** starts on the next clip step, even halfway through a phrase. Each return to that same step starts a new take. The previous sound on this clip drops out at the first pass. The other clips keep their starts.
+4. Press **REC** again to finish without stopping the backing, or stop playback. Before the first take, **REC** cancels. A scene change ends a running take set. One recording holds up to 16 passes or 60 seconds **including the wait**. The mic rolls while armed, but the saved takes omit the lead-in. The last saved pass becomes the default, even if it’s short, unless the pattern has take locks. If there are no active starts, LOOM places one at your entry step. It leaves an existing pattern alone.
+5. Open **EDIT → Trim**. The numbered strip highlights the default take. Tap a lit white key or open **SEL → DEFAULT** and turn **ALGORITHM** to hear and select a pass. While playing, the new take follows the old one’s position if it can. Otherwise it starts at the beginning. Jump to another clip with black keys **1–11** and pick its take the same way. **SEQ** still uses the white keys for starts.
+
+With Sketchbook **0.25** or later and matching firmware, record again in **Loop** or **Punch** on **SEQ** or **EDIT** to append to the assigned clip’s set. Previous takes keep their numbers. The trim and any take locks stay in place. A set holds at most 16 takes; recording ends at the next cycle boundary once it fills. For a fresh take outside the set, choose **Replace** or select an empty clip.
+
+On **Trim**, picking another numbered take in the same set keeps the trim and changes the default for this pattern in every scene that uses it. To compare passes without changing the default, use **Comp**. **PRESET** browses the phone’s recordings, including earlier sets. Assigning another recording with PRESET resets the trim. The phone keeps the alternatives.
+
+### Reduce background noise
+
+With Sketchbook connected over USB, open **EDIT → Trim**, press **SEL** and select **DENOISE**. Turn **ALGORITHM** while listening. The default is **35**. Turn toward **100** to reduce more room noise, or down to **0** to bypass the filter. If soft notes disappear, back it down.
+
+Save the project to keep the setting for that clip. It affects playback of every take in the clip, including take locks. It doesn’t change the original recordings or live mic monitor.
+
+### Compare takes in EDIT
+
+Stop playback, use the internal clock and close Reference. From **Steps**, tap **EDIT** twice: **Trim → Comp**. To compare performances, connect Sketchbook over USB and choose a pattern with a programmed start and at least two takes. If you have fewer, turn **SELECT** back to **Trim** to record another.
+
+Comp starts with **one bar** selected. Turn **KNOB 1 (BAR)** while stopped or paused to select another whole bar. Each turn drops any unsaved preview and shows the takes already used there.
+
+**Loop less than a bar.** Turn **KNOB 1** left past **BAR 1**. The label changes to **LEN**: **1/2 → 1/4 → 1/8 → 1/16**. These are note lengths. For example, in 4/4, **1/4** loops one beat. Turn **KNOB 3 (MOVE)** to slide the loop without resizing it. Turn **KNOB 1** right to grow the loop, then return to the bar containing its start. For a custom length, hold **OCT+** and tap two white keys.
+
+**Use a different take on each bar.** At **SCALE 4** in 4/4, bars 1–4 start on steps **1**, **5**, **9** and **13**. For a four-bar recording with three takes:
+
+1. Set **BAR** to **1**. Tap white key **1**, then **SEL**.
+2. Turn **BAR** to **2**. Tap white key **2**, then **SEL**.
+3. Turn **BAR** to **3**. Tap white key **3**, then **SEL**. Leave bar 4 alone to keep its previous take.
+4. Return to **BAR 1**, tap **OCT−** to clear the loop, then press **PLAY** to hear the whole comp.
+
+**Audition a take.** Press a white key or turn **KNOB 2 (TAKE)**. Even if two keys overlap, the last one you press wins. During playback the new take comes in at the same point in the phrase if it reaches that far. On a loop or step, **Pick take, then SEL** changes to **SEL confirm take 2** if you pick take 2. Press **SEL** to apply it. **TAKE APPLIED** confirms the edit. Press **PLAY** to pause without changing what **SEL** will apply. Check the bottom line:
+
+- **LOOP 5–12** — **SEL** applies your choice to every highlighted step. To draw this loop on page 1, hold **OCT+**, tap white keys **5** and **12** in either order, then release **OCT+**. You can also press the two keys together. While holding **OCT+**, white keys mark positions, not takes. Turn **KNOB 3 (MOVE)** while stopped to slide both ends by a sixteenth. Tap **OCT+** alone to loop the current step.
+- **STEP 8** — **SEL** changes only step 8. While stopped or paused, turn **KNOB 4 (CURSOR)** to scrub to a step, then turn **TAKE** or press white keys to hear that same moment from each pass. **PLAY** resumes the previous loop or free playback. An unapplied step choice lasts for that step only.
+- **FREE** — **SEL** writes nothing, even when paused. Tap **OCT−** to clear the loop without restarting playback or erasing edits. Auditions yield to the next saved switch or clip start. Turn **CURSOR** while stopped to target one step, or select a new loop with **BAR** or **OCT+**.
+
+While stopped, choosing a take previews the selected clip at the cursor in **STEP**, **FREE** or a single-step loop. Longer loops stay silent until **PLAY**. **MOVE** counts sixteenths; the footer and **CURSOR** count clip steps. On a 1/32 pattern each endpoint includes the full sixteenth containing it. If you see **Align to clip steps**, draw a range with whole steps or turn **CURSOR** to target just one.
+
+Each step stacks the available takes with take 1 at the top. The longer, lit bar shows the saved take or the current preview. The solid cell marks the playhead or cursor. While stopped, press a black key **1–11** to switch to another assigned clip at the same position. A shorter clip limits the range and cursor to its end. **HOME** leaves Comp without applying the pending choice.
+
+Comp doesn't change the clip default. Scenes sharing a pattern share its edits. Use arrangement **Undo** to revert an applied choice.
+
+### Remove a take or clear a clip
+
+Stop playback, select the clip, open **EDIT → Trim**, then tap **SEL**.
+
+- **Remove Take N** removes the selected take from this clip’s set. With matching Sketchbook and USB connected, the remaining takes close the gap. Locks for the removed take return to the clip’s default; higher-numbered locks follow their takes. The last take can’t be removed this way.
+- **Clear Clip** shows the selected lane (for example, **Clear Clip C11**). It unassigns the sound and clears numbered take locks only in the current pattern. It keeps the programmed starts so you can assign a different recording to the same pattern.
+
+Press **SEL** again to confirm or **HOME** to cancel. Neither action deletes saved recordings or changes another clip’s assignment. Use arrangement **Undo** to restore the previous assignment and locks.
+
+### Combine parts of different takes
+
+For example, place one start at step 1. Open **EDIT → Trim** and choose take 2. To use take 3 for steps 5–8 only, lock take 3 at step 5 and take 2 at step 9. The voice continues from the same point in each take. You don’t need starts at 5 or 9.
+
+- **Play it in.** During playback on **Trim**, hold the selected clip’s black key and tap the white key for the take. For example, on C11 hold black key 11 and tap white key 3 to switch to take 3 and save it on the current step. Release the black key to stop writing. The take keeps playing without changing the default.
+- **Edit the exact step.** On **Trim**, hold a white step and turn **knob 1** to set **TAKE**. Choose **off** to clear just the lock. A short tap without turning the knob selects a default take instead. A lock on a start chooses its opening take. Between starts, a lock changes only an already playing voice. If that take is missing or too short at the switch point, the current take continues. The next ordinary start uses the default.
+- **Move a transition.** On **Trim**, hold the white key with the numbered take lock and tap **OCT−** to move it earlier or **OCT+** to move it later, one step at a time. Keep holding the same key for more moves. The grid follows across pages and wraps at the pattern ends. A step that already has a take lock blocks the move. Starts, other locks and the recorded audio stay put.
+- **Read the grid.** On **Trim**, holding a white key keeps the waveform visible. Turn **knob 1** or tap **OCT−** or **OCT+** while holding it to see the grid. Release the key to return to the waveform. **T1**, **T2**, etc. mark take changes and **Def** returns to the default. **SEQ** plays the same edits without showing take numbers. A vertical mark shows a start. The bar shows its estimated span using trim, tempo and playback mode, and fades behind the playhead. A span can cross a page or wrap around a short pattern. Loop playback fills the cycle. The display uses the default take’s duration, not the phone’s audio clock.
+
+Save the project to keep your edits. Locks belong to the clip pattern. Copying a scene keeps its links to numbered patterns and copies any legacy Local locks. Undo restores the previous state. They refer to take numbers within the assigned recording set. Changing the set can change what those numbers play. Shortening **PAT LEN** hides later locks without deleting them. No audio is cut or overwritten.
+
+### Play a verse
+
+**Sing a verse over a repeating part.** Set a clap to **once** with starts on steps 5 and 13. On another sound, record a vocal while the backing plays. Trim the lead-in with **EDIT**. Stop playback. Press **SEQ**, set knob 4 to **verse**, and place one start where you want the vocal to enter. Press **PLAY**. The clap repeats as usual. The vocal plays through repeats and scene changes that keep the same numbered pattern. Later starts are ignored until you change patterns or stop and play again.
+
+**Check iPhone** means recording hasn’t started yet. Check microphone permission or press **REC** to cancel. After 30 seconds LOOM cancels the request. For **No reply: open app**, open Sketchbook in front and check the USB cable. LOOM retries the connection, not the recording. Press **REC** again when ready. Open **Clips** in Sketchbook to see the live level, elapsed time, waveform and assigned sounds. With Sketchbook 0.43 and firmware that supports live waveforms, press **EDIT** on the FM-1 during the take to see the waveform grow. Press **REC** to finish and return to the saved waveform and trim controls.
+
+The iPhone keeps the takes. LOOM saves their IDs, durations, edits and starts, not the waveforms or audio.
+
+LOOM stores C1–C4, C5–C8 and C9–C11 in separate groups. Each group shares mix settings. Each pattern uses one record for starts and settings and one for recordings and trim, allocated as needed. Starts after step 64 use one extra record per pair of clips per pattern (for example, C9/C10). Each lock type uses one record per clip per 64-step section of a pattern. Clearing the last lock of that type there frees the record. **LANES FULL** means there is no free record.
+
+You can arrange offline, but you need the same phone and library to hear the clips. The stereo return isn't included in LOOM's USB recording, desktop stem export or project backup. To share an original take, open **Clips → Recordings on this iPhone** in Sketchbook and tap the share button next to the recording.
+
+Existing four-lane projects keep C1–C4. Avoid saving on older firmware: it can discard C5–C11, take locks or starts after step 64.
+
 ## The MOD track
 
 The MOD track moves knobs slowly, over many bars. Use it to open a filter through a whole section or bring up a reverb before a drop. Each knob it moves is called a lane, and a pattern can have eight.
+
+Each lane loops at its own length and scale. For example, you can repeat a five-step cutoff sweep in eighth notes while resonance moves over 16 quarter notes. Turn **ALGORITHM** to pick the lane, then set its timing:
+
+- **KNOB 2** sets the length from 1 to 256 steps. It moves a step at a time up to 64, then a bar at a time. Hold **HOME** for one step per click at any length.
+- **KNOB 3** sets the scale from one to 16 sixteenths per step. Hold **HOME** to move one sixteenth per click.
+
+A new lane starts with the last length and scale you set in that pattern. You can also set them before adding the first lane. When you open an older project, each lane starts with its pattern's original timing.
 
 ### Open a filter over 32 bars
 
@@ -1135,6 +1428,8 @@ Press **PLAY**, and the filter opens from bar 1 to bar 32.
 
 A quicker way to add a lane is LEARN, on the **SEL** list. Choose it, then turn the knob you want to move on any page. The knob needs to be one that sets an amount, so engines, models and effect types can't be lanes.
 
+On the Lanes page, the white keys are the selected lane's steps, and **OCT−** and **OCT+** show its other bars. A step's key is lit when the lane has a value there. Tap a step to put the knob's current value on it, and tap it again to take it off. Hold a step and turn **KNOB 4** to set its value, which reads in the knob's own units, as on its page. With no step held, **KNOB 4** sets the step you tapped last. That step is outlined, and the knob reads STEP and its number. Here **KNOB 4** only ever sets the lane's values. It never moves the knob itself, which you play on its own page. To take the values off steps, hold them and press **SEL**.
+
 ### Shapes
 
 Turn **PRESETS** to choose how the lane moves from one value to the next.
@@ -1149,7 +1444,7 @@ Turn **PRESETS** to choose how the lane moves from one value to the next.
 
 ### How it fits with the rest
 
-Each scene chooses its own MOD pattern, or none. If two scenes in a row use the same one, it carries on through the change. When the MOD track lets go of a knob, the knob glides back to where you set it.
+When a scene or a song slot starts a different MOD pattern, all its lanes start together at step 1. When it has the same MOD pattern as the one playing, each lane carries on where it is, so a sweep can run across scenes. When the MOD track lets go of a knob, the knob glides back to its own value, or to the pattern's lock on it. That happens with a scene set to none ("-"), with the mute (black key 11 on Arrange), with a pattern that has no lane on that knob, and when you remove the lane. If the next pattern has a lane on the same knob, the lane carries on from where it is instead. When the mute ends, the lanes pick up from where the pattern is. When you stop, every knob goes back to its own value, as the locks do. The MOD track has no MIDI channel. It sends no CCs, and a lane's moves aren't sent out as the knob's CC.
 
 You can still turn a knob while a lane moves it. Your hand wins until the lane reaches its next value.
 
@@ -1165,6 +1460,8 @@ Press **GLO** for the mixer. If you see another page, press **GLO** again.
 
 Turn **ALGORITHM** to choose a track. The knobs set its sends to FX I and FX II, its pan and its level. On a drum track, each sound has its own sends, on the Sends page under **FX**.
 
+With an [SMC-PAD connected directly over Bluetooth](SMC-PAD.md), Mix selects Cyan automatically. Use knobs 1–8 for track levels, or hold **HOME** while turning for pan. From the bottom, the rows mute tracks 1–4, solo 1–4, mute 5–8 and solo 5–8. Tap again to clear a switch.
+
 ### Mutes and solo
 
 - Press a black key to mute a track's sound. Its echoes ring out.
@@ -1174,7 +1471,9 @@ Turn **ALGORITHM** to choose a track. The knobs set its sends to FX I and FX II,
 
 These mutes belong to the project, so they stay as they are when the scene changes.
 
-Hold **GLO** to do all this from any other page. You can turn a knob with one hand and mute with the other.
+Hold **GLO** to do all this from any other page. You can turn a knob with one hand and mute with the other. **GLO + white 9–16** mutes or unmutes **C1–C8** unless you're holding a kit key.
+
+**Clip master:** On **GLO → Mix** (page 1), tap the **last black key (11)**. Turn **KNOB 4** to scale all eleven clips together, from silent to their original levels. **HOME + KNOB 4** restores 100%. This is saved with the project and leaves individual levels, step locks and instrument tracks alone. Select a track or FX key to return to its controls.
 
 ### The master
 
@@ -1182,6 +1481,8 @@ Turn **SELECT** past Mix for these pages:
 
 | Page | Knobs |
 | --- | --- |
+| Clip mix (standard LOOM-8) | [Clip levels](#the-clips-audio-kit), sends and pan, then the two shared clip FX amounts |
+| Clip FX I / II (standard LOOM-8) | Three effect controls and mix for all clips together |
 | FX I, FX II | [The two shared effects](#effects) |
 | Master EQ | Low, mid, high and drive. Drive makes the mix louder and denser |
 | Master FX | One effect on the whole mix |
@@ -1217,11 +1518,25 @@ LOOM-8 saves by itself a few seconds after you stop. It waits until it's quiet, 
 
 You have three projects. To see them, press **GLO**, press **SEL** and choose PROJECTS. Choose one to load it, or choose an empty one to start something new there. Stop the music first.
 
+By default LOOM-8 starts a fresh project in the first free slot. Booting alone does not save it. If all slots are full, use SAVE TO to choose a destination. To resume the last project saved or loaded instead, turn **GLO → SEL → SETTINGS → PLAYING → NEW ON BOOT** off. Change this while stopped with a slot open to save the setting immediately.
+
 To save a copy in another place, choose SAVE TO. You can also hold **SAVE** on Steps, Arrange or Mix and press white key 1, 2 or 3.
 
-A new project starts with a kit on T1 and a random set of sounds on T2 to T8: a bass, a synth, a pad, a lead, keys, an effect and something plucked or sung. To get another set, press **HOME**, press **SEL** and choose RANDOMIZE T2 TO T8. Your patterns stay.
+By default, NEW PROJECT and empty slots start with the Bellows jazz organ on T1, Jacquard’s digital ep wavetable on T2 and the Loom kit on T3. T4 to T8 get a random pad, lead, keys, effect and pluck, bell or voice. RANDOMIZE T2 TO T8 keeps your patterns and mix but replaces the sounds on T2 and T3 too. A project saves every knob as you left it, not the preset it came from.
+
+Under **SETTINGS → PLAYING**, **NEW TEMPO**, **NEW QUANT** and **NEW NOTE LENGTH** set the defaults for future projects, independently of NEW ON BOOT. Turn ALGORITHM right for the stock choice (120 BPM, 100%, half a step) or left for the customized choice (90 BPM, 0%, one step). These settings do not change the timing of the open project. **NEW COUNT-IN** sets **off** or **1 bar** for note recording in future projects. Hold **REC** and turn **2** to change **COUNT** for the current project, without changing the default. As with NEW ON BOOT, change these while stopped with a slot open to save immediately.
 
 To save only when you say so, turn AUTOSAVE off in [the settings](#settings), under PLAYING.
+
+### Sketchbook
+
+**LOOM Sketchbook (standard FM-1 only).** Connect your iPhone with a USB data cable and open Sketchbook. Stop playback and recording, close menus, then hold **HOME** and tap **SAVE**. Wait for **SKETCH SAVED**. This copies the whole working project, including unsaved edits, without using another slot. Normal autosave still applies to the open slot. Samples stay on the instrument.
+
+To send a sample from Sketchbook, stop playback and recording, release the keys and select a melodic track. Tap **Send to Active Track** on the phone. **TEMP SAMPLE** means the track is ready to play. No slot or confirmation is needed, even with all three slots full. You can switch tracks, sequence the sample and unplug the phone. **11kHz** means the phone sent a lower-rate copy. Pitch and duration stay the same, with less treble. If a full-rate send won't fit, update Sketchbook as well: the FM-1 reports space but no longer converts samples. Loops and sliced samples need enough room for the original.
+
+Loading the sound takes the working project out of autosave. Press **SAVE** to keep the whole project, including any other edits. Until then, switching projects or turning off LOOM-8 discards the working copy. The original recording stays on the phone. Any audio that no working or saved project uses becomes available for reuse. Sending a replacement needs room for both sounds. Keep the original on your phone: the audio sits outside the regular bank, isn’t part of a project or bank backup, and can be lost when the bank is rewritten.
+
+To recall a sketch, save any edits you want to keep first. Choose **… → Send to LOOM** on the phone, then press **SEL** on LOOM to replace the working project or **HOME** to cancel. The recalled project has no slot. Use **SAVE TO** to keep it on the instrument.
 
 ### Presets and kits
 
@@ -1249,24 +1564,23 @@ Export starts from the last save, so save first.
 
 ## Connect other gear
 
-### Headphones and speakers over Bluetooth
-
-1. Put your headphones or speaker in pairing mode.
-2. Press **GLO**, press **SEL**, and choose SETTINGS, then BLUETOOTH, then AUDIO DEVICE.
-3. Choose your device in the list and press **SEL**.
-
-LOOM-8 remembers four devices, and connects to the last one when you switch it on. While Bluetooth audio plays, the FM-1's speaker and headphone jack are silent.
-
-You hear the sound about a third of a second late. That's fine for listening, but use the headphone jack to play.
-
 ### Bluetooth MIDI
 
-With LOOM-8 running, the FM-1 shows up as a Bluetooth MIDI device named "FM-1" and four characters, such as "FM-1 5132".
+With Bluetooth MIDI enabled and LOOM-8 running, the FM-1 shows up as a Bluetooth MIDI device named "FM-1" and four characters, such as "FM-1 5132".
 
 - On a Mac, open Audio MIDI Setup, choose Window > Show MIDI Studio, click the Bluetooth button and connect to it.
 - On an iPhone or iPad, connect from the music app you use. Look for Bluetooth MIDI in its settings.
 
-To connect a Bluetooth keyboard or controller to LOOM-8 instead, choose MIDI DEVICE under BLUETOOTH. LOOM-8 has one Bluetooth MIDI connection at a time, so disconnect your computer first.
+Use **GLO → SEL → SETTINGS → BLUETOOTH** to set up Bluetooth MIDI. The standard firmware has no Bluetooth audio output. Use the FM-1's speaker, wired headphones, or USB audio. The [separate upstream A2DP build](../BUILDING.md#optional-upstream-a2dp-output) adds headphone and speaker pairing but omits fork-specific features.
+
+- **BT MIDI** turns Bluetooth MIDI on or off. Turn **ALGORITHM** or press **SEL**. Switching it off ends Bluetooth MIDI connections and stops the FM-1 advertising. It is on by default, and your setting persists across projects and restarts.
+- **MIDI DEVICE** shows the connected controller. Press **SEL** to choose one. If BT MIDI is off, turn it on first.
+
+To connect a MIDI keyboard or controller, switch it on, then press **SEL** on MIDI DEVICE. LOOM-8 looks for Bluetooth MIDI devices while the list is open, and the list's first line says so. The devices it finds are marked "found". Turn **SELECT** to one and press **SEL** to connect. Its notes and CCs play LOOM-8 just as a computer's would, and what LOOM-8 sends goes to it too. To disconnect it, press **SEL** on MIDI DEVICE again, then on DISCONNECT. LOOM-8 has one Bluetooth MIDI link at a time, so while a computer or phone is connected to the FM-1, LOOM-8 can't connect to a device.
+
+In the device list, press **SAVE** or **SEL** to connect the device you've chosen, and press **HOME** to go back to BLUETOOTH.
+
+For the iPhone Sketchbook companion on compatible standard LOOM-8 firmware, tap **Bluetooth MIDI** in Sketchbook, select **FM-1 XXXX**, and wait for **LOOM-8 · Bluetooth MIDI**. Use USB for firmware installation or a saved-slot archive. Disconnect the SMC-PAD or another Bluetooth MIDI controller before pairing the phone.
 
 ### MIDI over USB and the jack
 
@@ -1300,6 +1614,13 @@ You can also reach each track's main knobs directly on its channel. For the list
 
 While you record, the CCs you send are recorded onto the track's steps.
 
+### Play audio over USB
+
+The FM-1 plays stereo audio from a connected phone or computer through its speaker or headphones.
+If your host offers a USB output volume control, it adjusts only the sound coming from that host.
+**MASTER** on the FM-1 still controls the overall listening level. Host playback volume does not affect the
+FM-1 synth or the FM-1's USB recording feed.
+
 ### Record over USB
 
 On your computer, the FM-1 is also an audio input with ten channels. Channels 1 and 2 are the mix, and 3 to 10 are tracks 1 to 8, each with its own effects but without the sends and the master.
@@ -1309,6 +1630,9 @@ Choose the level with USB AUDIO in the settings:
 - With follows volume, the recording gets louder and quieter with **MASTER**.
 - With full level, the recording is always at full level.
 - With stereo, you record only the mix, at full level. Use it when a busy song needs all of the FM-1's power.
+- With iPhone speaker, USB reconnects with stereo master capture and MIDI, but no playback to the FM-1. Open Sketchbook → Settings and help → iPhone Speaker → Start Listening. Switch back before playing CLIPS through the FM-1.
+
+- With phone capture, channels 1 and 2 record only the stereo playback arriving over USB, not the FM-1 synth. Channels 3–10 are silent. You still hear the song and the synth through the FM-1, and **MASTER** changes what you hear without changing the capture level. With Sketchbook 0.40 or later and standard FM-1 Build 41 or later, leave **USB AUDIO** on its usual setting unless it’s **iPhone speaker**. That setting turns off USB playback, so switch out of it first. Queue a song and tap **More → Reference → Record iPhone audio**. Sketchbook switches to phone capture for the take only. Press Play in Control Center without leaving Reference. Tap **Stop and analyze** to practice by bar. Stop, discard, USB disconnect or one second without a renewal ends the override. On earlier versions that support phone capture, switch the setting on and back yourself. Some apps pause or mute playback during recording. If you use a different recorder, turn off input monitoring to avoid feedback. Phone capture alone does not sync the sequencer. Reference sends MIDI clock during playback.
 
 On Windows, set your speakers or headphones to 44100 Hz in the Sound settings, because most DAWs need both devices at the same rate.
 
@@ -1340,9 +1664,23 @@ Put the card or the drive in your computer, open [the card samples page](https:/
 
 You can also copy WAV files to the card's `samples` folder yourself. Files at 88.2 or 96 kHz won't load. A long one shows "preparing" the first time, while LOOM-8 packs it.
 
+When you open a project that slices long samples, the top of the screen shows PREPARING SAMPLES for a few seconds. You can press **PLAY** right away, but the first slices may start late until the message clears.
+
 To choose a sample, press **SEL**, choose the sample row and press **SEL** again for the card's folders. LOOM-8 plays each file as you stop on it, and loads it when you press **SEL**. To change when you hear them, set AUDITION in [the settings](#settings), under PLAYING.
 
 Loops from the card play at their own speed. They don't follow the tempo.
+
+### Record a sample
+
+The Sampler records what a computer or a phone plays over USB, and LOOM-8 loads the recording into the sound you came from. It runs from the m-card, not from a USB drive. The installer puts it there. If LOOM-8 says NO SAMPLER, open [the card samples page](https://charlesvestal.github.io/fm1-loom/samples/card/) and press Add the Sampler.
+
+1. Choose a track with the sample or slice engine, or a kit sound that plays a sample. Press **SEL** and choose RECORD SAMPLE. The screen goes dark for a moment and the Sampler opens.
+2. Connect the computer or phone by USB and choose FM-1 Sampler as its sound output.
+3. Press **REC** to start and again to stop.
+4. Set the start and end with the knobs. Press **SEL** to normalize a quiet recording.
+5. Press **SAVE**, type a name on the piano keys or keep the one it suggests, and press **SAVE** again.
+
+You're back in LOOM-8 with the new sample loaded. To leave without a sample, press **HOME** in the Sampler. Either way the project is as you left it: if it had unsaved changes, they're still there and still unsaved.
 
 ### Play a multisampled instrument
 
@@ -1417,7 +1755,7 @@ The backup page saves projects 1 to 3, your presets and your kits. Projects 4 to
 | save | Press **SAVE**. <!-- hint: press SAVE --> |
 | keep a sound | On a sound page, hold **SAVE** and press a white key. <!-- hint: hold SAVE; white 1 --> |
 | load a project | Press **GLO**, press **SEL** and choose PROJECTS. <!-- hint: press GLO, SEL --> |
-| connect headphones | Press **GLO**, press **SEL**, and choose SETTINGS, BLUETOOTH, then AUDIO DEVICE. <!-- hint: press GLO, SEL --> |
+| connect headphones | Plug wired headphones into the FM-1’s headphone jack. Bluetooth is for MIDI only on standard firmware. |
 
 ### Every page
 
@@ -1444,6 +1782,7 @@ Turn **SELECT** to go from one page to the next, in this order.
 | **EDIT**, COND | Engine | key, scale, hear, snap |
 | | Routing | black keys choose which tracks follow |
 | | Follow | the track the chords come from |
+| **EDIT**, THROW | Throws | latch, drum filter, melodic filter, mix filter |
 | **ENV** | Amp env | attack, decay, sustain, release |
 | | Filter | cutoff, resonance, envelope, key tracking |
 | | Filter env | attack, decay, sustain, release |
@@ -1458,7 +1797,7 @@ Turn **SELECT** to go from one page to the next, in this order.
 | **LFO** | LFO, LFO 2 | type, then the type's own |
 | **FX** | Insert 1, Insert 2 | the effect's three, mix |
 | | Sends | to FX I, to FX II, pan, level |
-| | Throws | latch |
+| | Throws | latch, drum filter, melodic filter, mix filter |
 | **ARP** | Players | player, then its own |
 | | Weave | from, pattern, keep, plays |
 | | Players 2 and up | the rest of the player's knobs |
@@ -1499,8 +1838,8 @@ Press **GLO**, press **SEL** and choose SETTINGS. These belong to the FM-1, so t
 | USB PORT | **standard**, host | Host lets you plug in a USB keyboard or drive. LOOM-8 SD only |
 | CARD | **m-card**, USB drive | Where your samples are. LOOM-8 SD only |
 | BT MIDI | **on**, off | Bluetooth MIDI |
-| BT AUDIO | on, **off** | Sound over Bluetooth |
-| USB AUDIO | **follows volume**, full level, stereo | The level when you record over USB |
+| MIDI DEVICE | | Connect a Bluetooth MIDI keyboard or controller |
+| USB AUDIO | **follows volume**, full level, stereo, iPhone speaker, phone capture | USB recording source/level or input-only stereo monitoring |
 | CLOCK | internal, send, **receive** | Who keeps time |
 | NOTES OUT | **on**, off | Sends the tracks' notes |
 | SYNC | **auto**, -20 to +150 ms | How far ahead of the incoming clock LOOM-8 plays |
@@ -1511,6 +1850,7 @@ Press **GLO**, press **SEL** and choose SETTINGS. These belong to the FM-1, so t
 | LIGHTS | off, **on**, keys | Which keys and buttons glow |
 | THEME | tape deck, blueprint, **b/w** | The screen's colors |
 | LARGE TYPE | on, **off** | Bigger text |
+| HELP CARDS | **on**, off | Show a reminder when you hold a button |
 | SHOW MODULATION | **on**, off | Shows what LFOs and envelopes do to the knobs |
 | AUTOSAVE | **on**, off | Saves by itself when you stop |
 | LOOP THROWS | **back in time**, where it left | Where a track goes after a stutter, a repeat or an echo |
@@ -1567,7 +1907,7 @@ LOOM-8 sends the same CCs when you turn a knob by hand. It doesn't send locks or
 - If some steps are missing, look above the knobs for "woven". A [weave](#weave) is on.
 - If a break or a sample is silent, it may not be on your FM-1. The screen says what to add.
 - Only three kits can play at once. The screen says which track is silent.
-- If you hear nothing at all, check whether Bluetooth audio is connected. It silences the speaker and the jack.
+- If you hear nothing at all, check the volume and the headphone jack.
 - If an effect says "memory full", see [When memory runs out](#when-memory-runs-out).
 
 ### LOOM-8 crashed

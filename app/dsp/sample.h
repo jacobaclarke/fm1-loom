@@ -26,6 +26,10 @@
 #pragma once
 #include <stdint.h>
 
+/* Shared by playback and the Sketchbook mic-take compactor. */
+extern const int16_t IMA_STEP[89];
+extern const int8_t IMA_IDX[8];
+
 #define SMP_RATE 22050                    /* the factory samples' rate (a user sample states its own) */
 #define SMP_RATE_MIN 4000u                /* a user sample's rate, Hz */
 #define SMP_RATE_MAX 48000u
@@ -37,8 +41,7 @@
 #define SMP_BLK_V2 64                     /* a version 2 bank's (still read) */
 #define SMP_WIN 32                        /* samples a cache window holds (and the next one's first) */
 #define SMP_NUSER 32                      /* the user bank's slots (user 1 is index SMP_NFACT, as before) */
-#define SMP_NFENT 13                      /* the bank's entries for the factory set (since 0.8: SMP_E_FACTORY; 13 since 0.19:
-                                           * the texture after the breaks) */
+#define SMP_NFENT 14                      /* the bank's entries for the factory set (SMP_E_FACTORY) */
 #define SMP_NENT (SMP_NUSER + SMP_NFENT)  /* the bank's entries: the user slots and the factory set's */
 #define SMP_NAME 12
 #define SMP_NREG 2                        /* the bank's windows, in the order it fills them */
@@ -57,7 +60,7 @@
 #define SMP_BANK_VER_OK(v) ((v) == 2u || (v) == 3u)
 #define SMP_ENT0 64u                      /* the header's first entry */
 #define SMP_ENT 40u                       /* bytes an entry */
-#define SMP_HDR_USED (SMP_ENT0 + SMP_NENT * SMP_ENT)    /* 1824: what an upload stages */
+#define SMP_HDR_USED (SMP_ENT0 + SMP_NENT * SMP_ENT)    /* 1904: what an upload stages */
 #define SMP_E_FACTORY 0x01u               /* an entry's flags (byte 33): one of the factory set, installed in the bank
                                            * (the installer, the samples page): its factory row plays it, and it is
                                            * no user slot */
@@ -70,7 +73,7 @@
 #define SMP_BREAK 12                      /* the factory break (tools/gen_samples.py): the slice engine's default */
 #define SMP_NBREAK 4                      /* the breaks (the pack's: rows SMP_BREAK ..) */
 #define SMP_TEXTURE 16                    /* tulle's texture (the bowl), after the breaks: the factory set's */
-#define SMP_NFROWS (SMP_TEXTURE + 1)      /* the factory rows (samples.h SMP_NFACT) */
+#define SMP_NFROWS (SMP_TEXTURE + 2)      /* the factory rows (samples.h SMP_NFACT) */
 #define SMP_BARS_MAX 16                   /* a user entry's bars above this: not stated */
 
 typedef struct {
@@ -228,6 +231,11 @@ static inline int smp_reg_of(uint32_t v, uint32_t *off)
 void smp_user_attach(const uint8_t *const *reg);   /* where it reads: each window's first byte (the XIP window, RAM
                                                      * on the host; 0: none) */
 int smp_user_scan(void);                  /* (re)read its header: the samples it holds, 0 = none / not valid */
+#if !FM1B_SD
+/* Track samples use unoccupied user and directory positions from the top down. */
+extern volatile uint32_t smp_tracks;      /* bit 0 = User 32, bit 1 = User 31, ... */
+int smp_track(int i, const uint8_t *e, uint32_t end);
+#endif
 void smp_user_drop(void);                 /* about to be rewritten: the user samples vanish now */
 int smp_user_count(void);                 /* the bank's entries (the factory set's too) */
 int smp_user_slots(void);                 /* the user slots filled (the entries not the factory set's) */
@@ -235,5 +243,6 @@ const smp_t *smp_entry(int i);            /* entry i, 0 .. smp_user_count() - 1 
 uint32_t smp_user_bytes(void);            /* its data, bytes */
 uint32_t smp_crc32(const uint8_t *p, uint32_t n);
 uint32_t smp_crc32_more(uint32_t c, const uint8_t *p, uint32_t n);   /* on from c (start: 0) */
-int smp_bank_crc(uint32_t len, uint32_t *crc);   /* the CRC of the bank's data, len bytes from SMP_BANK_HDR through
-                                                  * the windows attached; 0 = done */
+/* CRC across attached flash windows, 0 on success. */
+int smp_range_crc(uint32_t v, uint32_t len, uint32_t *crc);
+static inline int smp_bank_crc(uint32_t len, uint32_t *crc) { return smp_range_crc(SMP_BANK_HDR, len, crc); }

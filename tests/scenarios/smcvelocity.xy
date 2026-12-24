@@ -1,0 +1,35 @@
+wait 300
+smcpeer SMC-PAD
+wait 60
+turn ALGO 1
+notes 2 1 1 1 1 60
+wait 40
+expect_out BLE-DEV 90 54 01
+out
+notes 2 1 1 1 64 60
+wait 40
+expect_out BLE-DEV 90 54 3E
+expect_no_out BLE-DEV 90 55 00
+out
+notes 2 1 1 1 126 60
+wait 40
+expect_out BLE-DEV 90 54 7C
+out
+notes 2 1 1 1 127 60
+wait 40
+expect_out BLE-DEV 90 54 7F
+turn ALGO -1
+param 1 0 8
+hits 1 1 1 x...............
+hits 1 1 2 x...............
+tapkey b1
+key w0 down
+turn K1 -50
+wait 40
+expect kvel1.1.1.2 50
+expect_out BLE-DEV 90 54 31
+key w0 up
+out
+tapkey b0
+wait 40
+expect_out BLE-DEV 90 54 62

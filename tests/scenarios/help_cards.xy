@@ -1,0 +1,74 @@
+# Screen > Help cards. A long press is never a tap on release, even with the overlay off.
+wait 300
+press GLO
+wait 1000
+expect helpcard 1
+release GLO
+expect helpcard 0
+expect page Steps
+tap SAVE
+reboot
+wait 300
+tap GLO
+tap SEL
+row Settings
+tap SEL
+row Screen
+tap SEL
+row HELP CARDS
+expect rowval HELP_CARDS on
+turn ALGO -1
+wait 100
+expect rowval HELP_CARDS off
+expect rowval SHOW_MODULATION on
+shot help_cards_off.png
+tap SEL
+tap HOME
+tap HOME
+expect listopen 0
+wait 3500
+expect dirty 0
+reboot
+wait 300
+# A fresh project inherits the setting. Shortcuts and confirmation prompts still work.
+expect page Steps
+press REC
+wait 1000
+expect helpcard 0
+release REC
+expect playing 0
+press GLO
+wait 1000
+expect helpcard 0
+tapkey b2
+release GLO
+expect mix3 1
+expect page Steps
+tap GLO
+tap SEL
+row PROJ 1
+tap SEL
+expect ask 1
+tap SEL
+wait 200
+expect projslot 1
+# Loading a project saved with help on must not bring it back.
+press SEQ
+wait 1000
+expect helpcard 0
+release SEQ
+tap GLO
+tap SEL
+row HELP CARDS
+expect rowval HELP_CARDS off
+turn ALGO 1
+wait 100
+expect rowval HELP_CARDS on
+tap HOME
+tap HOME
+tap HOME
+press SEQ
+wait 1000
+expect helpcard 1
+release SEQ
+expect helpcard 0

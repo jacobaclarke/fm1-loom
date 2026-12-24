@@ -3,6 +3,7 @@
 sd build/gen/card.img
 cardin
 projnew
+cardfixture
 bpm 107
 wait 20
 tap PLAY

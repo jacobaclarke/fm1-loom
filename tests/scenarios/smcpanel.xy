@@ -1,0 +1,35 @@
+wait 300
+smcpeer SMC-PAD
+wait 100
+expect_out BLE-DEV BF 6D 01
+midi BLE-DEV BF 70 7F
+midi BLE-DEV BF 70 00
+wait 100
+expect playing 1
+expect_out BLE-DEV BF 6B 01
+expect_out BLE-DEV 90 54 7E
+wait 350
+expect_out BLE-DEV 90 55 7E
+expect_out BLE-DEV 90 54 00
+midi BLE-DEV BF 72 7F
+midi BLE-DEV BF 72 00
+wait 100
+expect rec 1
+expect_out BLE-DEV BF 6B 03
+midi BLE-DEV BF 71 7F
+midi BLE-DEV BF 71 00
+wait 100
+expect playing 0
+expect rec 0
+expect_out BLE-DEV BF 6B 00
+turn ALGO 1
+turn K2 -11
+wait 100
+expect plen2 5
+expect_out BLE-DEV BF 6F 05
+turn K2 15
+midi BLE-DEV BF 74 7F
+midi BLE-DEV BF 74 00
+wait 100
+expect bar 2
+expect_out BLE-DEV BF 6F 04

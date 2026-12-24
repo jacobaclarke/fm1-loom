@@ -11,14 +11,14 @@ spin K1 1
 expect par3.1 16
 spin K1 -1
 expect par3.1 11
-param 3 1 17
+knob 3 e1 u1
 spin K1 5
-expect par3.1 18
+expect par3.1 19
 spin K1 -1
-expect par3.1 17
+expect par3.1 18
 param 3 1 25
 spin K1 -1
-expect par3.1 18
+expect par3.1 19
 # RANDOMIZE SOUND picks only samples that are there
 wait 37
 tap SEL

@@ -1,0 +1,42 @@
+# Changing the device template leaves the open project alone.
+wait 300
+expect tempo 90
+expect patquant 0
+expect patnlen 100
+expect par1.engine 3
+tap GLO
+tap SEL
+norow NEW SOUNDS
+row NEW TEMPO
+turn ALGO 1
+row NEW QUANT
+turn ALGO 1
+row NEW NOTE LENGTH
+turn ALGO 1
+expect tempo 90
+expect patquant 0
+expect patnlen 100
+expect par1.engine 3
+reboot
+wait 300
+expect tempo 120
+expect patquant 100
+expect patnlen 50
+expect par1.engine 3
+expect par2.engine 2
+expect par3.engine 8
+# Keep stock note length, but use custom tempo and recording timing.
+tap GLO
+tap SEL
+row NEW TEMPO
+turn ALGO -1
+row NEW QUANT
+turn ALGO -1
+reboot
+wait 300
+expect tempo 90
+expect patquant 0
+expect patnlen 50
+expect par1.engine 3
+expect slot 1 900 1
+expect slot 2 1200 1

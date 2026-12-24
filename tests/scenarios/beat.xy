@@ -1,5 +1,6 @@
 # a beat on track 1: the kick on 1 5 9 13, the snare on 5 and 13, hats on every other step
 wait 200
+knob 1 engine kit
 expect page Steps
 tapkey w0
 tapkey w4

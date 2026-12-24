@@ -63,3 +63,8 @@ P("morph pad", "pad", "jacquard", knobs=dict(table=SPIRAL, scan=15, bend=0, ripp
 P("loop scan", "lead", "jacquard", knobs=dict(table=CHIRP, scan=30, bend=0, ripple=0), mode="mono", volume=96,
   amp=(0, 70, 120, 40), fenv=(0, 64, 0, 64), filter=("lp24", 84, 15, 64, 64), sends=(30, 10),
   menv=(("scan", 30, 70, 0, 50, 112, True), ("pitch", 0, 44, 0, 30, 76, False)), genres=("dnb", "synthpop"))
+
+# A vintage digital key: bright attack scans down toward the rounder frame.
+P("digital ep", "keys", "jacquard", knobs=dict(table=GLASS, scan=30, bend=0, ripple=0), volume=94,
+  amp=(0, 96, 0, 69), filter=("lp12", 96, 0, 64, 64), sends=(0, 13),
+  menv=(("scan", 0, 60, 0, 49, 89, False),), genres=("synthpop",))

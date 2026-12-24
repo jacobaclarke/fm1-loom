@@ -1,0 +1,163 @@
+# SEQ K1 and Arrange K4 select patterns. Arrange keeps its scene and mute keys.
+wait 1200
+# CLIPS undo is held by Sketchbook: link the host's stand-in for it.
+phone_rows link
+track 1
+tap SEQ
+spin ALGO 9
+tapkey b2
+expect clipslot 3
+expect knobnum1 1
+tapkey w0
+spin K1 2
+wait 100
+expect knobnum1 3
+expect clipslot 3
+expect wlight1 0
+tapkey w4
+tapkey w8
+wait 1500
+shot clip-pattern.png
+tap SEQ
+expect knobnum1 3
+turn K1 1
+tap SEQ
+expect knobnum1 4
+expect wlight5 0
+tap HOME
+track 1
+spin ALGO 9
+expect page Arrange
+expect clipslot 1
+turn ALGO 2
+expect knobnum3 3
+expect knobnum4 4
+turn K4 -1
+expect knobnum4 3
+spin ALGO 8
+expect clipslot 11
+turn K4 7
+expect knobnum4 8
+turn ALGO 1
+expect trk 10
+turn ALGO -1
+expect clipslot 11
+expect knobnum4 8
+turn ALGO -4
+expect clipslot 7
+turn K4 5
+expect knobnum4 6
+turn ALGO -4
+expect clipslot 3
+expect knobnum4 3
+tapkey b10
+tapkey b0
+wait 100
+expect blight1 0
+expect blight2 2
+expect blight3 3
+expect blight11 0
+expect clipslot 3
+expect mute 0
+expect knobnum4 3
+expect wlight1 3
+expect wlight3 0
+tapkey w15
+wait 100
+expect scene 16
+expect wlight1 1
+expect wlight16 3
+expect blight11 2
+expect knobnum4 1
+tap OCT+
+tapkey w0
+wait 100
+expect scene 17
+tap OCT-
+tapkey w0
+wait 100
+expect scene 1
+expect blight11 0
+expect knobnum4 3
+tapkey b10
+wait 100
+expect blight11 2
+tapkey b6
+wait 100
+expect blight7 0
+undo
+wait 100
+expect blight7 2
+redo
+wait 100
+expect blight7 0
+wait 1500
+shot clip-arrange.png
+large 1
+wait 400
+shot clip-arrange-large.png
+large 0
+turn K4 -3
+wait 1300
+shot clip-off.png
+expect wlight9 0
+expect wlight1 3
+expect knobnum4 0
+undo
+expect knobnum4 3
+redo
+expect knobnum4 0
+tap SEQ
+expect page Clips
+expect clipslot 3
+expect knobnum1 0
+expect wlight1 0
+expect wlight5 0
+tapkey w0
+turn K1 -1
+expect knobnum1 0
+turn K1 1
+expect knobnum1 1
+expect wlight1 2
+spin K1 2
+wait 100
+expect wlight1 0
+expect wlight5 2
+tap HOME
+track 1
+spin ALGO 11
+turn K3 -1
+expect clipslot 2
+expect knobnum4 1
+turn K4 1
+expect knobnum4 2
+turn K3 1
+expect knobnum4 3
+turn ALGO -3
+expect trk 9
+turn ALGO 3
+expect clipslot 3
+expect page Arrange
+tap PLAY
+wait 100
+tapkey w1
+expect scene 1
+tapkey w1
+wait 200
+expect scene 2
+tap PLAY
+expect page Arrange
+expect knobnum4 1
+turn PRESET -1
+wait 100
+expect scene 1
+expect knobnum4 3
+turn PRESET 1
+wait 100
+expect scene 2
+expect knobnum4 1
+turn K4 2
+tap SEQ
+expect knobnum1 3
+expect wlight5 2
+expect wlight9 2

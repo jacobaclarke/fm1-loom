@@ -41,6 +41,7 @@ check("the name, at most 11 characters", kitNameOf(D, img) === "Umami kit!");
 check("an untouched key keeps Loom's values", JSON.stringify(keyOf(D, img, 4)) === JSON.stringify(keyOf(D, loom, 4)));
 writeFileSync(join(dir, "kit.syx"), Buffer.from(kitFrame(D, 0, img)));
 const out = host(`wait 300
+knob 1 engine kit
 sysexfile ${join(dir, "kit.syx")}
 expect trk 1
 tap EDIT

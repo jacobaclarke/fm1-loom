@@ -11,27 +11,43 @@ from pathlib import Path
 
 ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[2]
 REVIEWED = {
+    # Save/swap CLIPS only (clipsteps.xy); moving and applying take locks count occupied lanes,
+    # clearing filters lane_is_clips before examining values (clip_transport.py: cuts-survive-clips).
+    # Phone-held undo mirrors rows by lane index: hashes and restores only lane_is_clips, and a restored
+    # row takes an unused lane (clip_compare.py and clip_record.py undo/redo, host_phone_rows stands in).
+    "app/clips.c": {"clip_drop": 1, "clip_copy": 3, "": 1, "clip_move_take": 1, "clip_mirror": 1,
+                    "clip_rows_reply": 4, "clip_compare_use": 1, "clip_take_locks": 1},
+    # The pattern image (LPI1) keeps lanes with trk == the track (< NTRK), never a cut's (trk past LANE_CUTS).
+    "app/sketch.c": {"": 1, "pi_put": 1, "pi_apply": 4},
     "app/cuts.c": {"engine_cuts_room": 1},                       # (a count)
     "app/lcard.c": {"app_card_used": 1},                              # (a track's locks of a sample knob: trk < NTRK and param
                                                                  # < NTP, never cuts (trk past NTRK, param LANE_CUT); lib.xy)
     "app/lmulti.c": {"ms_used_but": 1},                       # (a track's locks of its instrument knob: trk < NTRK and
                                                                  # param TP_E1, never cuts; multi.xy)
-    "app/host.c": {"steps_print": 1, "app_host_cmd": 1,           # (upgrade9, before the clamp)
+    "app/host.c": {"": 4, "host_phone_rows": 3,                 # (the phone's CLIPS row mirror, by lane index)
+                   "steps_print": 1, "app_host_cmd": 1,           # (upgrade9, before the clamp)
                    "song_cmd": 3,                                 # (rawlane's free place, lanefill)
                    "expect_more": 1},                             # (expect euc: lane_val of LANE_EUC on a track 1..10's
                                                                   # pattern, never a cut's; euclid.xy)
     "app/pages.c": {"mv_take": 1, "hits_gc": 1,
                     "eu_get": 1},                                 # (Euclid's lane by trk and LANE_EUC: never a cut's; euclid.xy)
-    "app/project.c": {"patterns_clamp": 1, "project_load": 4},
+    # The second pass links legacy CLIPS only; clip_pattern_kits.py also loads a cuts lane.
+    "app/project_samples.h": {"project_samples": 1},  # legacy/public import only: remap user-sample locks and MOD pages
+    "app/project.c": {"patterns_clamp": 2, "project_load": 4},
     "app/render.c": {"render_midi": 1, "rm_eu": 4},               # (Euclid's lane by trk and LANE_EUC: never a cut's;
                                                                   # export_midi.xy)   # (the arp gate's, format 38: a track's locks, trk < NTRK; migrate37.xy)
+    # Sketchbook's sequence codec uses instrument IDs, never a cut's trk.
+    "app/seq/favorite.c": {"encode": 2, "restore": 3},
+    "app/sketch_samples.c": {"sk_used": 1},  # only locks with trk < NTRK (trackcuts.xy)
     "app/seq/pattern.c": {
+        "lens_get": 1, "meter_fit": 1,                        # timing array only; meter_fit skips non-MOD lanes
         "patterns_init": 1, "mod_lanes": 1, "mod_lane_find": 1, "lane_find": 1, "lane_alloc": 2, "lane_clear": 1,
         "lane_count": 1, "drum_len": 1, "step_has_lock": 1, "step_tune": 1, "step_tune_own": 1, "step_vel": 1, "step_hit": 1,
         "lane_pool_free": 1, "step_clear_locks": 1, "pattern_clear_locks": 1,
+        "scene_longest": 1,                                       # (Euclid only, never cuts: sequencer's longest-slot test)
         "pat_page_new": 1,                                        # (a page taken back: its track 0..9's locks, never cuts)
         "mod_lane_pg": 2, "mod_lane_pgw": 1, "mod_lane_drop": 1},  # (a MOD lane's pages: its target's trk, never cuts')
-    "app/seq/pattern.h": {"": 2},                                 # (its #define, patterns_t)
+    "app/seq/pattern.h": {"": 4},                                 # (its #define, patterns_t, MOD timings, lens_t)
     "app/seq/seq.c": {
         "": 1,                                                    # (LANE_W)
         "lane_masks_make": 1, "lane_next": 2, "locks_tick": 1, "locks_release": 1, "mod_under": 1, "mod_read": 1,
@@ -56,7 +72,7 @@ def uses(s):
     """function (\"\" outside any) -> how many times NLANE or a lane array's end is written in it"""
     out, fn, name = {}, "", ""
     for line in code_only(s).split("\n"):
-        m = re.match(r"^(?!typedef|struct \w+ {|enum|extern)[A-Za-z_][\w \t*(),]*?\b(\w+)\(", line)
+        m = re.match(r"^(?!typedef|struct \w+ {|enum|extern)[A-Za-z_][\w \t*(),]*?\b(?!__attribute__\b)(\w+)\(", line)
         if m and line[:1].strip():
             name = m.group(1)                                     # (a definition, or a prototype: its ; says)
             if "{" in line:

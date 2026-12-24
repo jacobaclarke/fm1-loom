@@ -119,8 +119,8 @@ RECORDINGS = [("classic", "classic.wav", 16000, 1), ("heat", "heat.wav", 16000, 
 # a singing bowl, "Singing Bowl, long without reverb" by hollandm, freesound.org/s/573805 (CC0 1.0), 4 s of its ring cut
 # here, at 11025 Hz, root C#5 (547 Hz). In the factory set (the installer puts it in the bank, flagged as the set's); its
 # row after the breaks, so no sample before it moves (projects name samples by number): name, file, rate, root
-AFTER_BREAKS = [("bowl", "bowl.wav", 11025, 73)]
-BUDGET = 128 * 1024                                  # B: the host's and the emulator's built-in factory bank (the FM-1's
+AFTER_BREAKS = [("bowl", "bowl.wav", 11025, 73), ("steinway b", "steinway-b.wav", 22050, 60)]
+BUDGET = 160 * 1024                                  # B: the host's and the emulator's built-in factory bank (the FM-1's
                                                      # rows are empty since 0.8: the bank holds them)
 SAMPLE_DIR = Path(__file__).resolve().parents[1] / "app" / "samples"
 
@@ -243,6 +243,8 @@ def main():
     lines.append("#endif")
     lines.append("/* name, ADPCM offset, checkpoint index, samples, loop start, loop end (0: none), root, bars (0: "
                  "not a loop of bars), rate */")
+    lines += ['#if !SMP_FACT_BUILTIN && !defined(PLAT_WEB)',
+              '__attribute__((section(".data.sample_index")))', '#endif']
     lines.append("static const struct { const char *name; uint32_t adp, ck, n, ls, le; uint8_t root, bars; "
                  "uint16_t rate; } SMP_FACT[SMP_NFACT] = {")
     for name, a, c, n, ls, le, root, bars, rate in rows:

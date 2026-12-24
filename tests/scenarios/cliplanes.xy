@@ -1,0 +1,153 @@
+# The three groups have independent starts, settings, locks and page memory.
+wait 1200
+track 1
+tap SEQ
+spin ALGO 9
+expect page Clips
+tapkey w0
+tapkey b4
+expect clipslot 5
+expect wlight1 0
+tapkey w4
+tapkey b8
+expect clipslot 9
+expect wlight1 0
+expect wlight5 0
+tapkey w8
+tapkey b9
+expect clipslot 10
+expect wlight9 0
+spin K2 5
+tap OCT+
+tapkey w2
+expect bar 2
+expect wlight3 2
+wait 1400
+shot c10-steps.png
+tapkey b10
+expect clipslot 11
+expect knobnum2 16
+expect bar 1
+tapkey w10
+key w10 down
+spin K2 -19
+expect knobnum2 81
+key w10 up
+tapkey b9
+expect bar 2
+expect knobnum2 21
+tapkey b10
+expect bar 1
+expect wlight11 2
+# Switching lanes on Feel must keep the page and the selected lane's swing.
+tap SEQ
+spin K2 17
+tapkey b6
+expect knobnum2 0
+tapkey b10
+expect knobnum2 17
+tap SEQ
+expect clipslot 11
+# Trim and Timing keep the page across all three lane groups.
+tap EDIT
+expect title Trim
+spin K3 -11
+tapkey b7
+expect title Trim
+expect knobnum3 100
+tapkey b10
+expect knobnum3 89
+expect pages 3
+tapkey b5
+expect title Trim
+tap SEQ
+expect clipslot 6
+tap EDIT
+turn SELECT -1
+expect title Timing
+tapkey b10
+expect title Timing
+spin K2 7
+expect knobnum2 7
+tapkey b2
+expect knobnum2 0
+tapkey b10
+expect knobnum2 7
+# Neither Insert 2 nor Sends should jump back to the first page.
+tap FX
+turn SELECT 1
+tapkey b3
+expect title Insert_2
+tap FX
+turn SELECT -1
+tapkey b10
+expect title Sends
+expect knobnum4 89
+spin K2 25
+tapkey b6
+expect knobnum2 0
+tapkey b10
+expect knobnum2 25
+large 1
+wait 1400
+shot c11-sends-large.png
+large 0
+tap SEQ
+expect clipslot 11
+turn ALGO 1
+expect trk 10
+turn ALGO -1
+expect clipslot 11
+# Clip mix gives direct access above bit 15 without affecting lower lanes or writing steps.
+tap GLO
+expect page Clip_mix
+wait 350
+tapkey w9
+wait 100
+expect wlight10 0
+expect wlight11 2
+press HOME
+tapkey w10
+wait 100
+expect solo 262144
+expect wlight11 3
+expect wlight1 0
+release HOME
+tapkey w10
+expect solo 0
+tapkey w9
+tap SEQ
+expect page Clips
+wait 100
+expect wlight11 2
+expect wlight10 0
+expect tkmiss 0
+projsave 1 lanes
+reboot
+wait 400
+projload 1
+wait 400
+track 1
+tap SEQ
+spin ALGO 9
+tapkey b0
+expect wlight1 2
+expect wlight5 0
+expect wlight9 0
+tapkey b4
+expect wlight5 2
+expect wlight9 0
+tapkey b8
+expect wlight9 2
+tapkey b9
+expect knobnum2 21
+tap OCT+
+expect wlight3 2
+tapkey b10
+expect wlight11 2
+key w10 down
+wait 300
+expect knobnum2 81
+key w10 up
+wait 1400
+shot c11-steps.png

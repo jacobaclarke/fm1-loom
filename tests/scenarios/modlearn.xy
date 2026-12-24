@@ -3,7 +3,7 @@
 wait 300
 preset 2 acid_line acid
 tap SEQ
-spin ALGO 11
+spin ALGO 12
 wait 600
 expect trk 14
 expect page Lanes

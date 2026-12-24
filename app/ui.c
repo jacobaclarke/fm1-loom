@@ -91,7 +91,6 @@ static __attribute__((noinline)) void say_bb_(uint32_t ab) { say_b_as(ab, 0, 0);
 static __attribute__((noinline)) void say_no_bb_(uint32_t ab) { say_b_as(ab, 0, 1); }
 static __attribute__((noinline)) void say_b(uint16_t a) { say_b_as((uint32_t)a | ((uint32_t)BPE_NULL << 16), 0, 0); }
 static __attribute__((noinline)) void say_no_b(uint16_t a) { say_b_as((uint32_t)a | ((uint32_t)BPE_NULL << 16), 0, 1); }
-#define say_bb(a, b) say_bb_((uint32_t)(a) | ((uint32_t)(b) << 16))
 #define say_no_bb(a, b) say_no_bb_((uint32_t)(a) | ((uint32_t)(b) << 16))
 static __attribute__((noinline)) void say_bs(uint16_t a, const char *b) { say_b_as((uint32_t)a | ((uint32_t)BPE_PTR << 16), b, 0); }
 static __attribute__((noinline)) void say_no_bs(uint16_t a, const char *b) { say_b_as((uint32_t)a | ((uint32_t)BPE_PTR << 16), b, 1); }
@@ -109,6 +108,9 @@ const char *ui_page_name(void) { return page_name_of(ui.page, sel_trk()); }   /*
 #define SONG_REP_DEF 4                           /* a song's first slot: four bars */
 static void mark_dirty(void)
 {
+#if LOOM_SKETCH
+    rolling.pending = 1;
+#endif
     ui.dirty = 1;
     ui.act_t = plat_ms();
 }
@@ -193,6 +195,12 @@ static void undo_sound(int trk);
 static void undo_sounds(int first, int n);
 static void undo_master(void);
 static void undo_arr(void);
+#define KIDS_PAIR ((1u << B_FX) | (1u << B_ARP))
+#if LOOM_KIDS
+static int kids_input(int frame);
+#else
+#define kids_input(frame) 0
+#endif
 static void smc_link_poll(void);
 static void smc_paint(void);
 static void cc_in_drain(void);                    /* midicc.c: MIDI in's CCs, Program Changes, scene notes */
@@ -222,6 +230,7 @@ static void sound_reset(uint8_t *par, int engine)   /* the engine's defaults; MI
     par[TP_CHAN] = (uint8_t)out;
     par[TP_KNOTE] = (uint8_t)kn;                  /* (a kit's FIRST NOTE: routing too, kept on a kit) */
 }
+
 static void mod_learned(int tg, int p);
 static void mod_step_tap(int w);
 static void mod_clear_held(void);
@@ -288,6 +297,7 @@ static void set_tp(int trk, int p, int v)
     if (p == TP_ENGINE && !is_aux(trk)) {
         sound_reset(par, v);
         memset(proj.trk[trk].name, 0, NAME_LEN);
+        sketch_baseline(trk);
         engine_set_all(trk);
         {                                        /* a kit has a page more under ENV: off it, back to the first */
             int g = page_group(ui.page);
@@ -429,6 +439,7 @@ static void load_preset(int trk, const preset_t *pr)
         for (; i < NAME_LEN; i++)
             proj.trk[trk].name[i] = 0;
     }
+    sketch_baseline(trk);
     engine_sound_new(trk);                       /* (its next notes afresh: no last sound ringing under them) */
     engine_set_all(trk);
     mark_dirty();
@@ -509,6 +520,7 @@ static void preset_apply_u(int trk, const user_preset_t *up)   /* a user preset'
     for (int k = 0; k < PS_N - NTP_SOUND; k++)   /* (the sound past par[0..NTP_SOUND): its fields in PS_X's order) */
         proj.trk[trk].par[PS_X[k]] = (&up->o2fine)[k];
     memcpy(proj.trk[trk].name, up->name, NAME_LEN);
+    sketch_baseline(trk);
     engine_sound_new(trk);
     engine_set_all(trk);
     mark_dirty();
@@ -697,14 +709,18 @@ static void undo_master(void)
         return;
     memcpy(undo.u.master, proj.master, NMS);
 }
-static void undo_arr(void)                        /* before a change to the song, the scenes or the weave */
+static void undo_arr_window(uint32_t ms)         /* before a change to the arrangement */
 {
-    if (undo_run(U_ARR, 0, 0, 0, UNDO_RUN_MS))
+    if (undo_run(U_ARR, 0, 0, 0, ms))
         return;
+#if LOOM_SKETCH
+    clip_snapshot(0);
+#endif
     undo.u.a.song = pats.song;
     memcpy(undo.u.a.scene, pats.scene, sizeof pats.scene);
     memcpy(undo.u.a.weave, pats.weave, sizeof pats.weave);
 }
+static void undo_arr(void) { undo_arr_window(UNDO_RUN_MS); }
 /* ---- the Slices page (pages.c slices_on) */
 static void sl_select(int k)                      /* the slice selected (a key's: ui.sl_last after it) */
 {
@@ -913,11 +929,16 @@ static __attribute__((noinline)) void do_undo(int redo)
     default: {
         scene_t live = pats.scene[cur_scene()];
         const int met = pats.song.meter;
+#if LOOM_SKETCH
+        clip_reset();
+        clip_snapshot(1);
+#endif
         swap_bytes(&pats.song, &undo.u.a.song, sizeof pats.song);
         if (pats.song.meter != met) {                /* (its patterns' lengths with it; WEAVE's are in the undo) */
             lens_t l;
             lens_get(&pats, &l);
             meter_fit(&pats, &l, met, pats.song.meter, 0);
+            seq.mod_edit = 1;
         }
         swap_bytes(pats.scene, undo.u.a.scene, sizeof pats.scene);
         swap_bytes(pats.weave, undo.u.a.weave, sizeof pats.weave);
@@ -947,12 +968,86 @@ static __attribute__((noinline)) void do_undo(int redo)
 }
 
 /* -------------------------------------------------------- transport --- */
+static void scrub_clear(void)
+{
+    if (ui.scrub_view) {
+        ui.scrub_view = 0;
+#if LOOM_SKETCH
+        if (!playing() && !clips.running && !clips.paused && !clips.audition) clip_stop();
+#endif
+        seq_scrub(&seq, -1, 0);
+    }
+}
+static void show_step_page(int step)
+{
+    ui.bar = ui.bar_want = (uint8_t)step_page_at(step);
+    ui.bar_cut = 0xFF;
+}
+static void scrub_pick(int step, int from_pad)
+{
+    int t = sel_trk();
+    if (!seek_stopped() || ui.held || lst.open || ui.ask || ui.card || ui.chordmode ||
+        !can_seek() || step < 0 || step >= seek_len(t))
+        return;
+    ui.scrub_view = step_surface(t);
+    ui.scrub_step = (uint8_t)step;
+    ui.scrub_pad = (uint8_t)from_pad;
+#if LOOM_SKETCH
+    if (clips_page()) {
+        clips.page = step / 16;
+        int h = clip_half(step);
+        seq_scrub_time(&seq, h);
+        clip_preview(h, 0);
+        return;
+    }
+    clip_preview(step * scale_halves(TP_SC(tpat(t))), 0);
+#endif
+    show_step_page(step);
+    seq_scrub(&seq, t, step);
+}
+/* One step per encoder click. A batch previews only its landing, never a backlog. */
+static void step_jog(int delta, int from_pad)
+{
+    int t = sel_trk();
+    if (!delta || !can_seek())
+        return;
+#if LOOM_SKETCH
+    if (clips_page()) {
+        int pos = seq.req_start && seq.req_at_trk == AUX_CLIPS ? seq.req_at / clip_half(1) : clip_marker();
+        int dest = clampi((pos < 0 ? 0 : pos) + delta, 0, seek_len(t) - 1);
+        if (seek_stopped()) scrub_pick(dest, from_pad);
+        else if (playing() && pos != dest) {
+            seq_stop(&seq);
+            seq_start_time(&seq, clip_half(dest));
+        }
+        return;
+    }
+#endif
+    if (seek_stopped()) {
+        int cursor = scrub_cursor(), pos = cursor >= 0 ? cursor : shown_pos(t);
+        int dest = clampi(pos + delta, 0, shown_len(t) - 1);
+        if (dest != cursor)
+            scrub_pick(dest, from_pad);
+    } else if (playing() && (!seq.req_stop || seq.req_start)) {
+        int pos = seq.req_start && seq.req_at_trk == t ? seq.req_at : eng_step[t];
+        int dest = clampi(pos + delta, 0, tp_len(tpat(t)) - 1);
+        if (dest != pos) {
+            ui.touched = -1;                     /* the explicit jog supersedes a recent knob edit */
+            seq_stop(&seq);                      /* release old gates before relocating all tracks */
+            seq_start_at(&seq, t, dest);
+        }
+    }
+}
 #define PLAY_TWICE_MS 400u
-/* the count-in: REC's knobs; 0, 1 or 2 bars, or CIN_NOTE: the transport waits for the first note, which lands on step 1 */
-static int count_in(void) { return (proj.rsv[0] & 15u) < NCIN ? proj.rsv[0] & 15 : 0; }   /* (the high nibble: the slot, PROJ_TAG) */
+static void set_count_in(int n) { proj.rsv[0] = (uint8_t)((proj.rsv[0] & 0xFCu) | (uint32_t)n); }
 static void rec_begin(void)                      /* a take: one undo for it (and the punches close after it) */
 {
     undo_pat(sel_trk(), cur_pat(sel_trk()), UNDO_REC_MS);
+#if LOOM_SKETCH
+    /* Live notes are written by the sequencer, not a knob/step edit. The
+     * phone may only collect this pending take once recording has stopped. */
+    rolling.pending = 1;
+#endif
     seq_rec(&seq, !playing() && count_in() == CIN_NOTE ? 2 : 1);
 }
 static void rec_end(void)
@@ -971,7 +1066,30 @@ static void play_press(void)
 {
     uint32_t now = plat_ms();
     int twice = now - ui.play_t < PLAY_TWICE_MS, rec_down = ui.btn >> B_REC & 1u;
+#if LOOM_SKETCH
+    if (clips.handoff) { clips.handoff = 0; return; }
+    if (clip_comparing()) { clip_compare_play(); return; }
+    if (ref_link && ui.btn == (1u << B_PLAY)) {   /* plain PLAY follows the phone on every page */
+        ref_send(REF_PLAY, 64);
+        return;
+    }
+#endif
     ui.play_t = now;
+#if LOOM_SKETCH
+    if (rec_down && (clips_page() || clips_recording())) {
+        ui.btn_used |= 1u << B_REC;
+        if (!clips_recording()) clip_record(1);
+        else if (!playing() && clip_armed()) clips.launch = CL_MIC;
+        return;                                  /* never arm the underlying note track */
+    }
+    if (!playing() && clip_armed()) {
+        if (clips.launch) clip_request(CL_CANCEL);
+        else clips.launch = CL_MIC;              /* PLAY after arming Loop or Punch */
+        return;
+    }
+    if (playing() && clips.op == CL_RECORD && clips.state == CL_CAPTURING)
+        clip_request(CL_FINISH);
+#endif
     if (playing()) {
         if (rec_down) {                          /* REC + PLAY while playing: recording stays on */
             ui.rec_latched = 1;
@@ -1007,7 +1125,7 @@ static void play_press(void)
         int from = ui.name_slot < pats.song.len ? ui.name_slot : 0;   /* from the slot picked (SLOT), else the first */
         seq.song_on = 1;
         seq.song_pos = (uint8_t)from;
-        seq.song_rep = 0;
+        seq.song_rem = 0;
         engine_scene(pats.song.slot[from].scene % NSCENE, 0);
     } else if (!twice)
         seq.song_on = 0;
@@ -1023,6 +1141,27 @@ static void play_press(void)
             say_bb(seq.count_in ? S_COUNT_IN_2 : S_RECORDING, seq.count_in ? S_THEN_RECORDING : S_PRESS_REC_TO_STOP);
         engine_transport(3);
         return;
+    }
+#if LOOM_SKETCH
+    if (clips_page() && !recording()) {
+        int pos = scrub_cursor();
+        if (ui.btn >> B_SEQ & 1u) {
+            ui.btn_used |= 1u << B_SEQ;
+            pos = 16 * clips.page;
+            if (pos >= seek_len(0)) { say("PLAY", "Outside length"); return; }
+        }
+        if (pos >= 0) {
+            seq_start_time(&seq, clip_half(pos));
+            return;
+        }
+    }
+#endif
+    if (ui.page != P_SONG && ui.btn == (1u << B_PLAY)) {
+        int pos = scrub_cursor();                    /* only a deliberate stopped seek changes plain Play */
+        if (pos >= 0) {
+            seq_start_at(&seq, sel_trk(), pos);
+            return;
+        }
     }
     if (ui.rec_armed) {
         ui.rec_armed = 0;
@@ -1041,6 +1180,32 @@ static void play_press(void)
         return;
     }
     engine_transport(3);                         /* from a stop, always from the top: every track's step 1 */
+}
+/* HOME + SEL acts immediately. The pad can pause a recording, then pick a cue
+ * before the audio thread sees the stop, and defers resume to Pause-up. */
+static int seek_paused(void) { return seq.paused || seq.req_stop == SEQ_STOP_PAUSE; }
+static void seek_pause(int from_pad)
+{
+    scrub_clear();
+    if (from_pad && step_editable() && !ui.smc_page)
+        show_step_page(shown_pos(sel_trk()));
+    seq_pause(&seq);
+    if (from_pad) rec_off();
+}
+static void seek_resume(int from_pad)
+{
+    int cue = scrub_cursor();
+    if (cue >= 0) {
+#if LOOM_SKETCH
+        if (clips_page()) {
+            if (from_pad) play_press();          /* honour clip arming and PLAY modifiers */
+            else seq_start_time(&seq, clip_half(cue));
+            return;
+        }
+#endif
+        seq_start_at(&seq, sel_trk(), cue);
+    } else if (from_pad ? seek_stopped() && seek_paused() : seq.paused)
+        seq_resume(&seq);
 }
 #define REC_TAP_MS 400u                          /* REC held longer (to see its knobs): not a tap */
 static void rec_tap(void)                        /* REC released, unused, while stopped */
@@ -1084,24 +1249,45 @@ static void rec_up(void)
 }
 /* REC held: the knobs are the record settings (turning one means the release does nothing else) */
 static uint8_t rec_cin_auto;                     /* CLICK onto count only raised COUNT from off to 1 bar during this hold */
+static void set_rec_count(int n)
+{
+#if LOOM_SKETCH
+    if (clips_page()) {
+        proj.rsv[0] = (uint8_t)((proj.rsv[0] & 0xF3u) | ((uint32_t)(n + 1) << 2));
+        return;
+    }
+#endif
+    set_count_in(n);
+}
 static void rec_knob(int k, int32_t e)
 {
     int trk = sel_trk();
     ui.btn_used |= 1u << B_REC;
+    int count = count_in();
+#if LOOM_SKETCH
+    if (clips_page()) {
+        count = clip_count_in();
+        if (k == 2) return;
+        if (k == 3) {
+            if (!clips_recording()) clips.mode = (uint8_t)clampi(clips.mode + (e > 0 ? 1 : -1), 0, NCLIP_REC - 1);
+            return;
+        }
+    }
+#endif
     if (k == 0) {
         int m = proj.metronome < SEQ_NMETRO ? proj.metronome : SEQ_METRO_REC;
         proj.metronome = METRO_AT[clampi((int)METRO_POS[m] + e, 0, SEQ_NMETRO - 1)];
         engine_metronome(proj.metronome);
-        if (proj.metronome == SEQ_METRO_COUNT && !count_in()) {
-            proj.rsv[0] = (uint8_t)((proj.rsv[0] & 0xF0u) | 1u);
+        if (proj.metronome == SEQ_METRO_COUNT && !count) {
+            set_rec_count(1);
             rec_cin_auto = 1;
         } else if (proj.metronome != SEQ_METRO_COUNT && rec_cin_auto) {
-            proj.rsv[0] &= 0xF0u;
+            set_rec_count(0);
             rec_cin_auto = 0;
         }
     } else if (k == 1) {
         rec_cin_auto = 0;
-        proj.rsv[0] = (uint8_t)((proj.rsv[0] & 0xF0u) | (uint32_t)clampi(count_in() + e, 0, NCIN - 1));
+        set_rec_count(clampi(count + e, 0, clips_page() ? 2 : NCIN - 1));
     } else if (k == 2) {
         if (!is_seqt(trk))
             return;
@@ -1116,7 +1302,7 @@ static void rec_knob(int k, int32_t e)
 static void step_say(int s, int on)
 {
     char t[24];
-    s_num(t, "step ", (uint32_t)s + 1u);
+    s_num(t, "step ", step_label(s));
     s_cat(t + s_len(t), on ? " on" : " off");
     if (ann_on()) {
         ann_say(t, 0, ANN_NOW);
@@ -1132,7 +1318,41 @@ static void step_fresh_if_empty(step_t *st)      /* a step with no notes left fo
 }
 static void drum_len_put(int n);
 static void eu_put(int trk, int f, int v);
-static void step_toggle_at(int s)
+static int step_val_put(int trk, int pt, unsigned param, int s, int v)   /* 0: no lane free */
+{
+    int k = v == LOCK_NONE ? lfind(trk, pt, (int)param, s) : lalloc(trk, pt, (int)param, s);
+    if (k < 0)
+        return v == LOCK_NONE;
+    pats.lane[k].val[LV(s)] = (uint8_t)v;
+    if (v == LOCK_NONE)
+        lane_drop_empty(k);
+    return 1;
+}
+
+/* Zero means a panel key with no strike data. This is only for writes, never for live input or audition. */
+static int entry_velocity(int played)
+{
+    return proj.entry_mode == ENTRY_FIXED ? proj.fixed_vel : played ? played : ENTRY_DEFAULT_VEL;
+}
+/* A lone hit sets the step. In a stack, only the sound being entered or edited should change. */
+static void kit_velocity(int trk, int s, int snd, int vel)
+{
+    step_t *st = pstw(tpat(trk), s);
+    if (!kit_has(st, snd + 1) || __builtin_popcount(kit_mask(st)) < 2)
+        st->vel = (uint8_t)vel;
+    if (!step_val_put(trk, cur_pat(trk), LANE_VEL0 + (unsigned)snd, s, vel == st->vel ? (int)LOCK_NONE : vel))
+        say_no_bb(S_NO_LANE_LEFT, S_CLEAR_LOCKS_FIRST);
+}
+static void kit_entry_toggle(int trk, int s, int snd, int played)
+{
+    step_t *st = pstw(tpat(trk), s);
+    kit_toggle(st, snd + 1);
+    if (kit_has(st, snd + 1))
+        kit_velocity(trk, s, snd, entry_velocity(played));
+    else
+        hit_sound_off(trk, cur_pat(trk), s, snd);
+}
+static void step_toggle_at(int s, int played)
 {
     int trk = sel_trk();
     step_t *st = pstw(tpat(trk), s);
@@ -1142,13 +1362,11 @@ static void step_toggle_at(int s)
     if (is_drum(trk)) {
         if (step_empty(st))                      /* (a step added back starts fresh: no length or comps of the one removed) */
             memset(st, 0, sizeof *st);
-        kit_toggle(st, ui.dsound + 1);
-        if (!kit_has(st, ui.dsound + 1))
-            hit_sound_off(trk, cur_pat(trk), s, ui.dsound % NDRUM);
+        kit_entry_toggle(trk, s, ui.dsound, played);
         step_fresh_if_empty(st);
         step_say(s, kit_has(st, ui.dsound + 1));
     } else if (step_empty(st)) {
-        uint8_t one = 0;
+        uint8_t one = 0, two[2];
         if (trk == AUX_PUNCH) {
             if (!ui.rem_fx) {
                 say_no_bb(S_NO_EFFECT_YET, S_CHOOSE_ONE_ON_EDIT_FIRST);
@@ -1157,10 +1375,15 @@ static void step_toggle_at(int s)
             one = ui.rem_fx;
         } else if (pl_type(trk) == PL_RAND)
             one = ui.nrem ? ui.rem[0] : 60;      /* (a random slot's note only sets its register: the pitch is drawn) */
+        /* A tapped pad supplies its own strike. A panel tap recalls the chord's first strike. */
+        if (!played && !one)
+            played = ui.rem_vel;
+        two[0] = one;
+        two[1] = (uint8_t)(((one - 1) ^ PX_MEL) + 1);   /* (the throw at both groups: white 16 on Throws) */
         if (one)
-            step_set_notes(st, &one, 1, 100);
+            step_set_notes(st, two, trk == AUX_PUNCH && ui.px_mode & PXB_ON ? 2 : 1, entry_velocity(played));
         else
-            step_set_notes(st, ui.rem, ui.nrem ? ui.nrem : 1, 100);
+            step_set_notes(st, ui.rem, ui.nrem ? ui.nrem : 1, entry_velocity(played));
         step_say(s, 1);
     } else {
         memset(st, 0, sizeof *st);
@@ -1173,7 +1396,7 @@ static void step_toggle_at(int s)
         drum_len_put(s + 1);
     mark_dirty();
 }
-static void step_toggle(int i) { step_toggle_at(step_shown(i)); }
+static void step_toggle(int i) { step_toggle_at(step_shown(i), ui.held_vel); }
 static void step_length_to(int j)
 {
     int trk = sel_trk(), s = step_shown(ui.held_first), e = step_shown(j);
@@ -1327,7 +1550,7 @@ static void trick_knob(int k, int32_t e)
 }
 /* KNOB 4 on a held kit step: the pitch of the sound shown (ui.dsound), semitones from its key's pitch (apart from the
  * key's own pitch and its locks). With other sounds on the step its own (a LANE_TUNE0 lane, only while it differs
- * from the step's), alone (or not on the step) the step's (LANE_TUNE), as KNOB 1's velocity (kit_vel) */
+ * from the step's), alone (or not on the step) the step's (LANE_TUNE), as KNOB 1's velocity (kit_velocity) */
 static void kit_pitch(int trk, int s, int e)
 {
     step_t *st = pstw(tpat(trk), s);
@@ -1369,42 +1592,18 @@ static void step_pitch(int trk, int s, int e)
         if (st->note[i])
             st->note[i] = (uint8_t)(st->note[i] + e);
 }
-/* KNOB 1 on a held kit step: the velocity of the sound shown (ui.dsound). With other sounds on the step its own (a
- * LANE_VEL0 lane, only while it differs from the step's), alone (or not on the step) the step's */
-static void kit_vel(int trk, int s, int e)
-{
-    step_t *st = pstw(tpat(trk), s);
-    int snd = ui.dsound % NDRUM, pt = cur_pat(trk), ln = lfind(trk, pt, (int)(LANE_VEL0 + (unsigned)snd), s);
-    int own = ln >= 0 ? pats.lane[ln].val[LV(s)] : LOCK_NONE, v;
-    if (!kit_has(st, snd + 1) || __builtin_popcount(kit_mask(st)) < 2) {
-        st->vel = (uint8_t)clampi((own != LOCK_NONE ? own : st->vel) + e, 1, 127);
-        if (ln >= 0)
-            pats.lane[ln].val[LV(s)] = LOCK_NONE;
-        return;
-    }
-    v = clampi((own != LOCK_NONE ? own : st->vel) + e, 1, 127);
-    if (v == st->vel) {
-        if (ln >= 0)
-            pats.lane[ln].val[LV(s)] = LOCK_NONE;
-        return;
-    }
-    if (ln < 0)
-        ln = lalloc(trk, pt, (int)(LANE_VEL0 + (unsigned)snd), s);
-    if (ln < 0) {
-        say_no_bb(S_NO_LANE_LEFT, S_CLEAR_LOCKS_FIRST);
-        return;
-    }
-    pats.lane[ln].val[LV(s)] = (uint8_t)v;
-}
+static uint8_t smc_edit;
 static void step_knob(int k, int32_t e)          /* k 4: its nudge (its second page) */
 {
     int trk = sel_trk(), r = HIT_OK;
+    smc_edit = k == 1 ? 3 : k == 2 ? 4 : k == 4 ? 5 : 2;
     undo_keep();
     for (int i = 0; i < 16; i++)
         if (ui.held >> i & 1u) {
             step_t *st = pstw(tpat(trk), step_shown(i));
             if (k == 0 && is_drum(trk))
-                kit_vel(trk, step_shown(i), (int)e);
+                kit_velocity(trk, step_shown(i), ui.dsound % NDRUM,
+                             clampi(shown_step_velocity(trk, step_shown(i), st) + e, 1, 127));
             else if (k == 0)
                 st->vel = (uint8_t)clampi(st->vel + e, 1, 127);
             else if (k == 4)
@@ -1436,16 +1635,6 @@ static void step_knob(int k, int32_t e)          /* k 4: its nudge (its second p
     mark_dirty();
 }
 /* ---- steps moved (OCT-/OCT+ with a step held) and pasted (PASTE STEP): added to what is there, never over it ---- */
-static int step_val_put(int trk, int pt, unsigned param, int s, int v)   /* 0: no lane free */
-{
-    int k = v == LOCK_NONE ? lfind(trk, pt, (int)param, s) : lalloc(trk, pt, (int)param, s);
-    if (k < 0)
-        return v == LOCK_NONE;
-    pats.lane[k].val[LV(s)] = (uint8_t)v;
-    if (v == LOCK_NONE)
-        lane_drop_empty(k);
-    return 1;
-}
 static step_t snap_step(int s)                       /* step s as the undo's stage has it */
 {
     const int q = s / PAGE_STEPS;
@@ -1635,7 +1824,7 @@ static int mv_begin(int copy, int snd)               /* the pattern kept as it i
     smv.copy = (uint8_t)copy;
     smv.rot = 0;
     smv.snd = (uint8_t)snd;
-    smv.base = (uint8_t)(ui.bar * 16);
+    smv.base = (uint8_t)step_shown(0);
     smv.first = ui.held_first;
     smv.set = ui.held;
     smv.src = clip_from, smv.strk = clip_trk, smv.spt = clip_pat;
@@ -1674,16 +1863,19 @@ static void step_move(int d)                         /* a step held + OCT-/OCT+:
         smv.keys = ui.held;
     r = mv_put(smv.d + d);
     s = mv_at(smv.first, smv.d);
-    ui.bar = (uint8_t)(s / 16);                      /* the bar it is on now, and it the step held there */
+    if (ui.smc_page)
+        ui.smc_page = (uint8_t)(s / 16 + 1);
+    else
+        ui.bar = (uint8_t)step_page_at(s);
     ui.bar_cut = 0xFF;
     ui.held = 0;
     for (int i = 0; i < 16; i++)
-        if ((smv.set >> i & 1u) && mv_at(i, smv.d) / 16 == ui.bar)
+        if ((smv.set >> i & 1u) && mv_at(i, smv.d) / 16 == s / 16)
             ui.held |= (uint16_t)(1u << mv_at(i, smv.d) % 16);
     ui.held_first = (uint8_t)(s % 16);
     ui.len_key = 0;
     ui.touched = -1;
-    s_num(t, "step ", (uint32_t)s + 1u);
+    s_num(t, "step ", step_label(s));
     mv_said(r, "MOVED", t);
 }
 /* Euclid's hits turned with the steps (ROTATE, the Bar page's rotate knob): every entry of the pattern's, or a kit's
@@ -1721,43 +1913,90 @@ static void pat_rotate(int d, int snd)
     mv_put((smv.d + d) % mv_len());
     eu_rotate(sel_trk(), d, snd);
 }
+/* the LFO's start (TP_LDEST: on each note, or free) or its target (TP_LX: E places on in lfo_target_at's list, over
+ * those the track has) turned from *mod (TP_LDEST's value) and *lx (TP_LX's), to their new ones */
+static void lfo_turn(const uint8_t *par, int p, int32_t e, int *mod, int *lx)
+{
+    const int midi = par[TP_ENGINE] == EG_MIDI, ld = *mod;
+    int m, x, at = 0, d = e > 0 ? 1 : -1;
+    if (p == TP_LDEST) {
+        *mod = midi ? e > 0 : (ld & 3) | (e > 0 ? LD_FREE : 0);
+        return;
+    }
+    for (int i = 0; i < NLFO_TARGET; i++) {      /* (its place, there still or not) */
+        lfo_target_at(par, i, &m, &x);
+        if (x == *lx && (midi || m == (ld & 3)))
+            at = i;
+    }
+    for (int i = at + d; e && i >= 0 && i < NLFO_TARGET; i += d)
+        if (lfo_target_at(par, i, &m, &x)) {
+            *lx = x;
+            if (!midi)
+                *mod = m | (ld & LD_FREE);
+            e -= d;
+        }
+}
+static void lfo_put(int trk, int mod, int lx)
+{
+    set_tp(trk, TP_LDEST, mod);                  /* (first: the control's range is its module's) */
+    set_tp(trk, TP_LX, lx);
+}
 static void lock_knob(int k, int32_t e)
 {
-    int trk = sel_trk(), pt = cur_pat(trk), p = tp_page_param(ui.lockpg - 1, k, trk), ln;
+    int cursor = cursor_locks(), trk = sel_trk(), pt = cur_pat(trk);
+    int p = tp_page_param(cursor ? ui.page : ui.lockpg - 1, k, trk), ln;
+    int first = cursor ? ui.cursor : step_shown(0);
+    if (cursor)
+        ui.btn_used |= 1u << B_REC;
     const tp_info_t *in;
     if (p < 0)
         return;
-    {                                            /* (a held step's Players pages: the step's player's ranges) */
-        static uint8_t pp[NTP];
-        memcpy(pp, proj.trk[trk].par, NTP);
-        if (pl_lock_page())
-            pp[TP_PLAYER] = (uint8_t)pl_type(trk);
-        in = tp_info_par(p, pp);
-    }
+    in = tp_info_par(p, lock_par(trk));
     undo_keep();
-    ln = lfind(trk, pt, p, step_shown(0));   /* (the steps held: the bar shown's, one page) */
+    ln = lfind(trk, pt, p, first);
     if (ln < 0)
-        ln = lalloc(trk, pt, p, step_shown(0));
+        ln = lalloc(trk, pt, p, first);
     if (ln < 0) {
         say_no_bb(S_NO_LANE_LEFT, S_CLEAR_LOCKS_FIRST);
         return;
     }
     for (int i = 0; i < 16; i++)
-        if (ui.held >> i & 1u) {
-            int s = step_shown(i), v = pats.lane[ln].val[LV(s)];
-            if (is_drum(trk) && !steps_page(ui.page)) {   /* (a kit's EDIT pages: the key shown put on the step) */
+        if (cursor ? i == 0 : (ui.held >> i & 1u)) {
+            int s = cursor ? first : step_shown(i), v = pats.lane[ln].val[LV(s)];
+            if (!cursor && is_drum(trk) && !steps_page(ui.page)) {   /* (a kit's EDIT pages: the key shown put on the step) */
                 step_t *st = pstw(tpat(trk), s);
                 if (!kit_has(st, ui.dsound + 1)) {
                     if (step_empty(st))
                         memset(st, 0, sizeof *st);
-                    kit_toggle(st, ui.dsound + 1);
+                    kit_entry_toggle(trk, s, ui.dsound, 0);
                 }
             }
             if (v == LOCK_NONE)
                 v = proj.trk[trk].par[p];
+            if (lfo_aims(proj.trk[trk].par) && (p == TP_LX || p == TP_LDEST)) {   /* (the LFO's target: its module's
+                                                  * lock with it) */
+                const uint8_t *par = proj.trk[trk].par;
+                int m = par[TP_LDEST], x = par[TP_LX], was, lm = p == TP_LDEST ? ln : lfind(trk, pt, TP_LDEST, step_shown(0));
+                if (lm >= 0 && pats.lane[lm].val[LV(s)] != LOCK_NONE)
+                    m = pats.lane[lm].val[LV(s)];
+                if (p == TP_LX)
+                    x = v;
+                was = m;
+                lfo_turn(par, p, e, &m, &x);
+                if (lm < 0 && m != was && (lm = lalloc(trk, pt, TP_LDEST, step_shown(0))) < 0) {
+                    say_no_bb(S_NO_LANE_LEFT, S_CLEAR_LOCKS_FIRST);
+                    return;
+                }
+                if (lm >= 0)
+                    pats.lane[lm].val[LV(s)] = (uint8_t)m;
+                if (p == TP_LX)
+                    pats.lane[ln].val[LV(s)] = (uint8_t)x;
+                continue;
+            }
             pats.lane[ln].val[LV(s)] = (uint8_t)clampi(v + e, in->lo, in->hi);
         }
-    ui.held_used = 1;
+    if (!cursor)
+        ui.held_used = 1;
     touch(k);
     mark_dirty();
 }
@@ -1792,20 +2031,21 @@ static void step_rec_start(void)
     const tpat_t *tp;
     ui.cursor = 0;
     ui.srec_down = 0;
+    ui.srec_span = 0;
     if (!is_seqt(trk))
         return;
     tp = tpat(trk);
-    for (int i = 0; i < tp_len(tp); i++)
-        if (!step_empty(pst(tp, i)))
+    int n = tp_len(tp), start = pickup_start() % n;
+    for (int i = 0; i < n; i++)
+        if (!step_empty(pst(tp, (start + i) % n)))
             last = i;
-    if (last >= 0 && last < tp_len(tp) - 1)
-        ui.cursor = (uint8_t)(last + 1);
-    ui.bar = (uint8_t)(ui.cursor / 16);
+    ui.cursor = (uint8_t)((start + last + 1) % n);
+    ui.bar = (uint8_t)step_page_at(ui.cursor);
 }
 /* a key while step record is armed: the first of a chord replaces the cursor step (a drum track adds its sound),
  * the others held with it join the same step; v is what the step holds (a note, a sound, an effect + 1, a
  * segment + 1) */
-static void step_rec_key(int v)
+static void step_rec_key(int v, int played)
 {
     int trk = sel_trk();
     step_t *st;
@@ -1813,17 +2053,23 @@ static void step_rec_key(int v)
         return;
     if (ui.cursor >= tp_len(tpat(trk)))
         ui.cursor = 0;
-    st = pstw(tpat(trk), ui.cursor);
+    if (!ui.srec_down) {
+        ui.srec_span = !is_aux(trk) && !is_drum(trk);
+        ui.srec_origin = ui.cursor;
+        ui.srec_trk = (uint8_t)trk;
+        ui.srec_pat = (uint8_t)cur_pat(trk);
+    }
+    st = pstw(tpat(trk), ui.srec_span && ui.srec_trk == trk && ui.srec_pat == cur_pat(trk) ? ui.srec_origin : ui.cursor);
     undo_keep();
     if (!ui.srec_down && !is_drum(trk)) {
         memset(st, 0, sizeof *st);                    /* (the step's components and locks go with it: a new note) */
-        st->vel = 100;
+        st->vel = (uint8_t)entry_velocity(played);
     }
     if (is_drum(trk)) {
         if (kit_add(st, v))                           /* (a sound new on the step: none of an old one's settings) */
             hit_sound_off(trk, cur_pat(trk), ui.cursor, v - 1);
-        if (!st->vel)
-            st->vel = 100;
+        if (v <= NDRUM)
+            kit_velocity(trk, ui.cursor, v - 1, entry_velocity(played));
     } else {
         int has = 0, k;
         for (k = 0; k < SN; k++)
@@ -1834,7 +2080,7 @@ static void step_rec_key(int v)
                 break;
             }
         if (!st->vel)
-            st->vel = 100;
+            st->vel = (uint8_t)entry_velocity(played);
     }
     ui.srec_down++;
     mark_dirty();
@@ -1846,12 +2092,31 @@ static void step_rec_move(int d)                  /* the cursor a step on (a res
     if (!is_seqt(trk))
         return;
     len = tp_len(tpat(trk)) ? tp_len(tpat(trk)) : 1;
+    ui.srec_span = 0;
     ui.cursor = (uint8_t)((ui.cursor + d + len) % len);
-    ui.bar = (uint8_t)(ui.cursor / 16);
+    ui.bar = (uint8_t)step_page_at(ui.cursor);
     if (ann_on()) {
-        s_num(t, "step ", (uint32_t)ui.cursor + 1u);
+        s_num(t, "step ", step_label(ui.cursor));
         ann_later(t, 0, 150u, plat_ms());
     }
+}
+static int step_rec_tie(int trk)
+{
+    unsigned span = ui.srec_span, len = tp_len(tpat(trk));
+    char t[16];
+    if (!ui.srec_down || !span || !len || ui.srec_trk != trk || ui.srec_pat != cur_pat(trk) ||
+        ui.cursor != (ui.srec_origin + span - 1) % len)
+        return 0;
+    if (span < len) {
+        undo_keep();
+        pstw(tpat(trk), ui.srec_origin)->len = (uint8_t)step_len_code((int)++span * 4);
+        step_rec_move(1);
+        ui.srec_span = (uint16_t)span;
+        mark_dirty();
+    }
+    s_num_s(t, span, " steps");
+    say("TIE", t);
+    return 1;
 }
 static void step_rec_clear(void)                  /* REC held + OCT: the cursor's step emptied (a kit's: its sounds' own settings too) */
 {
@@ -1876,7 +2141,7 @@ static void step_rec_key_up(void)
  * is melodic tracks only) - on, even past the step's own release, until SEQ turns it off. A fresh group of keys
  * (none of this chord's still down) replaces the notes the steps held (not their length, tricks, nudge or
  * locks: this edits an existing step, unlike step record's brand-new one); held together, they all land on it */
-static void step_chord_key(int v)
+static void step_chord_key(int v, int played)
 {
     int trk = sel_trk();
     if (!is_seqt(trk) || is_drum(trk) || v <= 0 || v > 127)
@@ -1886,10 +2151,11 @@ static void step_chord_key(int v)
         if (ui.chord_held >> i & 1u) {
             step_t *st = chord_step(trk, i);
             int has = 0, k;
-            if (!ui.chord_down)
+            if (!ui.chord_down) {
+                if (played || proj.entry_mode == ENTRY_FIXED || step_empty(st) || !st->vel)
+                    st->vel = (uint8_t)entry_velocity(played);
                 memset(st->note, 0, sizeof st->note);
-            if (!st->vel)
-                st->vel = 100;
+            }
             for (k = 0; k < SN; k++)
                 has |= st->note[k] == v;
             for (k = 0; !has && k < SN; k++)
@@ -1931,8 +2197,10 @@ static void chord_add(int note)
     if (ui.nchord < 8)
         ui.chord[ui.nchord++] = (uint8_t)note;
 }
-static void chord_remember(int note)   /* the key's note into the chord down, and the chord is what a step writes next */
+static void chord_remember(int note, int played)   /* remember the raw first strike; choose Played/Fixed at entry */
 {
+    if (!ui.nchord)
+        ui.rem_vel = (uint8_t)played;
     chord_add(note);
     for (int i = 0; i < SN && i < ui.nchord; i++)
         ui.rem[i] = ui.chord[i];
@@ -1948,38 +2216,58 @@ static void chord_del(int note)
             return;
         }
 }
-/* a punch-in key: on the PUNCH track's page the octave's group; from an instrument track (HOME + key) the lower
- * octave aims at the selected track, the upper at its group */
+/* the throws on the keys (Throws, the THROW track): the lower octave the drums', the upper the melodic tracks'. White
+ * 16 throws at both: held, for the throws under the hand (one held already gets the other group too); tapped, until it
+ * is tapped again. ui.px_held: the keys down, as their throws' bits */
+static uint32_t px_both(uint32_t m) { return ui.px_mode & (PXB_ON | PXB_HELD) ? m | (m & 0xFFFu) << 16 | m >> 16 : m; }
+static void punch_sync(uint32_t was)             /* the keys' throws from WAS to what is held now (a latched one stays) */
+{
+    const uint32_t now = px_both(ui.px_held), d = (was ^ now) & ~ui.punch_latched;
+    for (int fx = 0; fx < 32; fx++)
+        if (d >> fx & 1u)
+            engine_punch(fx, now >> fx & 1u, -1);
+}
 static void punch_key(int k, int on)
 {
-    int fx = punch_of_key(k), trk = sel_trk(), target = -1, glob = trk == AUX_PUNCH || ui.page == P_THROWS;
-    int latch = proj.trk[AUX_PUNCH].par[TP_E1] && glob;
+    const int fx = punch_of_key(k);
+    const uint32_t was = px_both(ui.px_held);
+    if (k == PXB_KEY) {
+        if (on) {
+            ui.px_mode = (uint8_t)((ui.px_mode & PXB_ON) | PXB_HELD | (ui.px_held ? PXB_USED : 0));
+            ui.px_ms = plat_ms();
+        } else {
+            if (!(ui.px_mode & PXB_USED) && plat_ms() - ui.px_ms < 400u) {
+                ui.px_mode ^= PXB_ON;
+                say("BOTH GROUPS", ui.px_mode & PXB_ON ? "on" : "off");
+            }
+            ui.px_mode &= PXB_ON;
+        }
+        punch_sync(was);
+        return;
+    }
     if (fx < 0)
         return;
-    if (!glob) {
-        if (k < 12)
-            target = trk;
-        else
-            fx = (fx & 15) + (punch_group_of(&seq, trk) ? PX_MEL : 0);
-    }
-    if (on && glob)
-        ui.rem_fx = (uint8_t)(fx + 1);
-    if (latch) {
-        if (!on)
-            return;
-        if (ui.punch_latched >> fx & 1u) {
-            ui.punch_latched &= ~(1u << fx);
-            engine_punch(fx, 0, -1);
-        } else {
-            ui.punch_latched |= 1u << fx;
-            engine_punch(fx, 1, -1);
-        }
+    if (!on) {
+        ui.px_held &= ~(1u << fx);
+        punch_sync(was);
         return;
     }
-    engine_punch(fx, on, target);
+    ui.rem_fx = (uint8_t)(fx + 1);
+    ui.px_mode |= ui.px_mode & PXB_HELD ? PXB_USED : 0;
+    if (proj.trk[AUX_PUNCH].par[TP_E1]) {            /* latch: a press starts it, the next ends it (both groups': one of
+                                                      * them off yet, both on) */
+        const uint32_t m = px_both(1u << fx), off = (ui.punch_latched & m) == m;
+        for (int i = 0; i < 32; i++)
+            if (m >> i & 1u && (ui.punch_latched >> i & 1u) == off)
+                engine_punch(i, !off, -1);
+        ui.punch_latched = off ? ui.punch_latched & ~m : ui.punch_latched | m;
+        return;
+    }
+    ui.px_held |= 1u << fx;
+    punch_sync(was);
 }
 /* a song slot inserted at (added) or deleted from AT while the song plays: the slot playing keeps playing (a deleted
- * one: the slot now in its place comes at the bar line, for all its bars; bar_end stays put while song_rep > 1) */
+ * one: the slot now in its place starts at the next bar or short-slot boundary) */
 static void song_edited(int at, int added)
 {
     const song_t *sg = &pats.song;
@@ -1990,7 +2278,7 @@ static void song_edited(int at, int added)
     if (added ? at <= seq.song_pos : at < seq.song_pos)
         seq.song_pos = (uint8_t)(seq.song_pos + (added ? 1 : -1));
     else if (!added && at == seq.song_pos && at < sg->len)
-        seq.song_rep = (uint8_t)((sg->slot[at].rep ? sg->slot[at].rep : 1) + 1);
+        seq.song_replace = 1;
 }
 /* a scene: stopped, at once; playing, cued (SCENE_BAR / SCENE_END; the scene playing while another waits:
  * the cue is off) */
@@ -2010,9 +2298,9 @@ static void scene_go(int n, int when)
     engine_scene(n, playing() ? when : SCENE_NOW);
     proj.scene = (uint8_t)n;
 }
-static int scene_when(void)                      /* SWITCH SCENES AT: next bar, or T1's pattern's end (PRESETS too: #54) */
+static int scene_when(void)                      /* SWITCH SCENES AT (PRESETS too: #54) */
 {
-    return proj.rsv[2] & SCENES_AT_END ? SCENE_END : SCENE_BAR;
+    return SCENE_AT[scene_at()];
 }
 static int scene_aim(void) { return seq.cue < NSCENE ? seq.cue : cur_scene(); }   /* the knob steps from the cue */
 static int scene_next(int d)                     /* PRESETS (HOME held anywhere, Arrange alone): the next scene in use
@@ -2037,7 +2325,7 @@ static void scene_key(int k, int w, int when)    /* a white key on Arrange; agai
         when = SCENE_NOW;
     else if (playing() && w != cur_scene()) {
         s_num(t, "S", (uint32_t)w + 1u);
-        { char wb[16]; sp_msg(t, bpe_str(when == SCENE_END ? S_AT_T1_END : S_NEXT_BAR, wb), 0); }
+        { char wb[16]; sp_msg(t, bpe_str(scene_at_name(when), wb), 0); }
     }
     scene_go(w, when);
 }
@@ -2062,8 +2350,11 @@ static int scene_hold(int w)
 }
 static void track_select(int t)
 {
-    const int was_mod = mod_sel();
-    if (t != AUX_MOD)
+#if LOOM_SKETCH
+    clips.bus = 0;
+#endif
+    const int was_mod = mod_sel(), was_thr = proj.trk_sel == AUX_PUNCH, on_edit = page_group(ui.page) == G_EDIT;
+    if (t != AUX_MOD && t != AUX_CLIPS)
         t = (t % NALLTRK + NALLTRK) % NALLTRK;
     if (t == proj.trk_sel)
         return;
@@ -2080,6 +2371,16 @@ static void track_select(int t)
     if (t == AUX_MOD)                            /* LEARN stays armed off the MOD track (a knob on another track's page,
                                                   * #105); back on it with none turned, it ends */
         ui.mod_learn = 0;
+#if LOOM_SKETCH
+    if (clips_page()) ui.page = ui.mod_from;
+    if (t == AUX_CLIPS) {
+        if (ui.page != P_MOD) ui.mod_from = ui.page;
+        int b = PAGE_BTN[page_group(ui.mod_from)].btn;
+        if (b == B_FX) clips.rack = ui.mod_from == P_SENDS ? 4 : ui.mod_from == P_INSERT;
+        if (ui.page != P_ARRANGE)
+            ui.page = b == B_FX ? P_CLIP_FX : b == B_EDIT ? P_CLIP_EDIT : P_CLIPS;
+    } else
+#endif
     if (t == AUX_MOD) {                          /* the MOD track: its page (Arrange, Song and GLO's stay) */
         int b = PAGE_BTN[page_group(ui.page)].btn;
         if (b != B_HOME && b != B_GLO && ui.page != P_MOD) {
@@ -2091,9 +2392,20 @@ static void track_select(int t)
         if (was_mod && ui.page == P_MOD)         /* off the MOD track: the page it was reached from (#54: LFO, past
                                                   * MOD with ALGORITHM, came out on Steps) */
             ui.page = ui.mod_from > P_SONG && ui.mod_from != P_MOD ? ui.mod_from : P_STEPS;
+        if ((ui.page == P_THROWS || ui.page == P_NOFX) && ui.alg_from)   /* the last track had no such page: the one turned from (#129) */
+            ui.page = ui.alg_from;
+        else if (was_thr && ui.page == P_THROWS && ui.thr_edit)   /* off the THROW track: EDIT's pages again */
+            ui.page = P_ENGINE;
+        ui.alg_from = 0;
+        if (t == AUX_PUNCH)
+            ui.thr_edit = (uint8_t)on_edit;
         g = page_group(ui.page);
-        if (grp_index(ui.page) < 0)
-            ui.page = (uint8_t)grp_page(g, 0);
+        if (grp_index(ui.page) < 0) {
+            const uint8_t pg = (uint8_t)grp_page(g, 0);
+            if (pg == P_THROWS || pg == P_NOFX)
+                ui.alg_from = ui.page;
+            ui.page = pg;
+        }
     }
     ui.touched = -1;
     if (ui.bar != ui.bar_cut)                    /* the bar shown inside the new track's pattern: past its end, a tap
@@ -2104,21 +2416,42 @@ static void track_select(int t)
         ui.bar_want = ui.bar;
     ui.bar_cut = 0xFF;
     ui.bar = ui.bar_want;
-    if (is_seqt(t) && ui.bar * 16 >= tp_len(tpat(t)))
+    if (is_seqt(t) && step_base() >= tp_len(tpat(t)))
         ui.bar = ui.bar_cut = (uint8_t)((tp_len(tpat(t)) - 1) / 16);
     if (ui.rec_armed)
         step_rec_start();
     if (ui.dsound >= DL_NSOUND)
         ui.dsound = 0;
 }
+#if LOOM_SKETCH
+/* Mixer and Arrange selection must never finish a recording or hand it to another lane. */
+static void clip_mix_select(int i)
+{
+    mix_fx = i >= CLIP_LANES ? i - CLIP_LANES + 1 : 0;
+    if (!mix_fx && !clips_recording() && !clips.handoff && i != clips.slot)
+        clip_select(i);
+}
+#endif
 /* ALGORITHM (and PRESETS on Mix) through the tracks the page has: Mix its strips (T1-T8, FX I, FX II), every other
- * page the tracks that play (T1-T8, the conductor, the throws, the weave) */
+ * page the tracks that play (T1-T8, the conductor, USB clips, throws, weave and MOD) */
 static void track_step(int e)
 {
     static const uint8_t MIXT[10] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_FX1, AUX_FX2};
-    static const uint8_t SEQT[12] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_BRAIN, AUX_PUNCH, AUX_WEAVE, AUX_MOD};
+    static const uint8_t SEQT[] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_BRAIN,
+#if LOOM_SKETCH
+        AUX_CLIPS,
+#endif
+        AUX_PUNCH, AUX_WEAVE, AUX_MOD};
     const uint8_t *L = ui.page == P_MIX ? MIXT : SEQT;
-    int N = ui.page == P_MIX ? 10 : 12, cur = mod_sel() && ui.page != P_MIX ? AUX_MOD : sel_trk(), i, d = e > 0 ? 1 : -1,
+    int N = ui.page == P_MIX ? 10 : (int)sizeof SEQT;
+#if LOOM_SKETCH
+    /* One stop per clip on Arrange, including multi-detent turns. No WEAVE row. */
+    enum { FIRST_CLIP = NTRK + 1 };
+    static const uint8_t ARR[] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_BRAIN,
+        [FIRST_CLIP ... FIRST_CLIP + CLIP_LANES - 1] = AUX_CLIPS, AUX_PUNCH, AUX_MOD};
+    if (ui.page == P_ARRANGE) { L = ARR; N = sizeof ARR; }
+#endif
+    int cur = clips_page() || arrange_clips() ? AUX_CLIPS : mod_sel() && ui.page != P_MIX ? AUX_MOD : sel_trk(), i, d = e > 0 ? 1 : -1,
         n = e > 0 ? e : -e;
     if (ui.page == P_MOD && mod_sel()) {         /* the MOD page: ALGORITHM through its lanes, then on to the tracks */
         uint8_t ix[NMODL];
@@ -2140,15 +2473,36 @@ static void track_step(int e)
         if (d > 0)
             n--;
     }
+#if LOOM_SKETCH
+    if (arrange_clips()) i += clips.focus ? clips.focus - 1 : clips.slot;
+#endif
     i = ((i + d * n) % N + N) % N;
+#if LOOM_SKETCH
+    if (L[i] == AUX_CLIPS) {
+        if (L == ARR) {
+            if (!clips_recording() && !clips.handoff) clip_select(i - FIRST_CLIP);
+        } else if (cur != AUX_CLIPS) clip_select(clips.focus ? clips.focus - 1 : clips.slot);
+    }
+#endif
     if (L[i] == AUX_WEAVE && ui.page == P_ARRANGE)   /* (Arrange has no WEAVE row: past it) */
+        i = ((i + d) % N + N) % N;
+    if (L[i] == AUX_MOD && page_group(ui.page) == G_GLO)   /* (nor GLO's pages anything of MOD's: its keys play T1 there) */
         i = ((i + d) % N + N) % N;
     if (L[i] == AUX_MOD)
         ui.mod_lane = (uint8_t)(d > 0 ? 0 : NMODL - 1);   /* (its first lane from below, its last from above) */
     track_select(L[i]);
 }
-static void solo_begin(int trk) { ui.solo |= (uint16_t)(1u << trk); }   /* a track joins the solo (Mix: the others
+static void solo_begin(int trk) { ui.solo |= 1u << trk; }   /* a track joins the solo (Mix: the others
                                                   * muted at the mixer while it lasts, mix_send) */
+static void mix_toggle_solo(int t)
+{
+    ui.solo ^= 1u << t;
+    ui.solo_lat = ui.solo;
+    if (ui.solo >> t & 1u)
+        say("SOLO", TRACK_NAME[t]);
+    else
+        say_b(S_SOLO_OFF);
+}
 static void solo_end(void)
 {
     ui.solo_lat = 0;
@@ -2168,16 +2522,16 @@ static int free_keys(void)   /* free play on Steps, SEQ not held and not recordi
     return ui.freeplay && ui.page == P_STEPS && !is_aux(sel_trk()) && !(ui.btn >> B_SEQ & 1u) && !ui.rec_armed &&
            !seq.rec && !seq.rec_wait;
 }
-static void keyboard_down(int k)
+static void keyboard_down(int k, int played)
 {
     int trk = sel_trk(), b = ordinal(BLACK_K, 11, k), srec = ui.rec_armed && !playing();
     if (trk == AUX_BRAIN) {
         ui.kmode[k] = KM_BRAIN;
         ui.knote[k] = (uint8_t)key_note(k);
         engine_brain_key(key_note(k), 1);
-        chord_remember(key_note(k));
+        chord_remember(key_note(k), played);
         if (srec)
-            step_rec_key(key_note(k));
+            step_rec_key(key_note(k), played);
         return;
     }
     if (trk == AUX_WEAVE) {                      /* the WEAVE track: white keys 1-10 weave T1-T8, COND, THROW */
@@ -2188,8 +2542,16 @@ static void keyboard_down(int k)
     if (trk == AUX_PUNCH) {
         ui.kmode[k] = KM_PUNCH;
         punch_key(k, 1);
-        if (srec && punch_of_key(k) >= 0)
-            step_rec_key(punch_of_key(k) + 1);
+        if (srec) {                              /* (both groups': the other's too, on the step the keys write; white 16
+                                                  * pressed after them, theirs) */
+            const uint32_t m = px_both(k == PXB_KEY ? ui.px_held : punch_of_key(k) >= 0 ? 1u << punch_of_key(k) : 0);
+            int down = ui.srec_down + (k != PXB_KEY);
+            for (int i = 0; i < 32; i++)
+                if (m >> i & 1u)
+                    step_rec_key(i + 1, played);
+            if (m)
+                ui.srec_down = (uint8_t)down;    /* (the keys down, not the throws) */
+        }
         return;
     }
     if (is_aux(trk))
@@ -2208,7 +2570,8 @@ static void keyboard_down(int k)
         ui.knote[k] = (uint8_t)note;
         if (!tk_take(k, trk, note))              /* (the tick played it at its press: app_tick) */
             engine_key(trk, note, 1, 127);
-        chord_add(note);
+        if (is_drum(trk) || is_aux(sel_trk()))
+            chord_add(note);
         if (is_drum(trk)) {                      /* a drum key: its sound is the one shown (Steps with SEQ held; a
                                                   * black key on the sound pages picks the key the knobs edit) */
             if ((steps_page(ui.page) || b >= 0) && ui.dsound != note - 1) {   /* (a black key on a kit's page picks
@@ -2218,12 +2581,12 @@ static void keyboard_down(int k)
                     say("KEY", DL_SOUND_NAME[ui.dsound]);
             }
         } else if (!is_aux(sel_trk())) {
-            chord_remember(note);
+            chord_remember(note, played);
             if (ui.page == P_EUC && eu_get(trk, EU_PULSES))   /* (Euclid's note: the key played on its page) */
                 eu_put(trk, EU_NOTE, note);
         }
         if (srec && !is_aux(sel_trk()))
-            step_rec_key(note);
+            step_rec_key(note, played);
         else if (sl_page() && !lst.open && !(ui.btn >> B_SEQ & 1u)) {   /* Slices: its slice is selected (sl_tick) */
             ui.sl_keys |= 1u << k;
             ui.sl_new = (uint8_t)(k + 1);
@@ -2241,6 +2604,26 @@ static int len_turn(int n, int e, int clicks)
     for (; e < 0; e++)
         n -= n > 64 ? (n % b ? n % b : b) : 1;
     return clampi(n, 1, NSTEP);
+}
+/* The normal scale stops retain their saved ID order through TS_16. Fine turns
+ * use musical order instead, with half a sixteenth just below one. */
+static int scale_turn(int sc, int e, int clicks, int mod)
+{
+    int lo = mod ? TS_1 : TS_HALF;
+    int h = scale_halves(sc);
+    if (home_held()) {
+        int n = clampi(h / 2 + clicks, mod ? 1 : 0, 16);
+        for (int i = lo; i < NTS; i++)
+            if (scale_halves(i) / 2 == n)
+                return i;
+    } else {
+        int d = e > 0 ? 1 : -1;
+        for (int i = d > 0 ? lo : TS_16; i >= lo && i <= TS_16; i += d)
+            if ((scale_halves(i) - h) * d > 0)
+                return clampi(i + (mod ? 0 : e - d), lo, TS_16);
+        return d > 0 ? TS_16 : lo;
+    }
+    return sc;
 }
 /* the last bar OCT reaches: the first four bars always, else one past the pattern's (to write one more), 16 at most */
 static int bar_last(void)
@@ -2273,7 +2656,10 @@ static void pattern_octave(int t, int d);          /* (below) */
 #define TK_PACK(t, n) ((uint16_t)(((unsigned)(t) << 8 | (unsigned)(n)) + 1u))
 static volatile uint16_t tk_route[NKEYS];   /* (main loop -> tick) what each key's press plays now, packed; 0 none */
 static volatile uint16_t tk_on[NKEYS];      /* (tick -> main loop) what the tick played at the key's last press; 0 none */
+static volatile uint32_t kids_hits;           /* collect even a tap shorter than a UI frame */
 static volatile uint32_t tk_keys;           /* (tick -> main loop) the keys down, as the tick last read them */
+#define BLACK_MASK 0x0252A52Au                   /* bits of BLACK_K[0..10] */
+static uint32_t smc_keys;                        /* Bank C and the panel share one logical black-key state */
 static uint32_t tk_mine;                    /* (main loop) the keys held whose note the tick plays (KM_PLAY's) */
 static uint32_t tk_miss, tk_fast;           /* (host) presses the tick played wrongly / played at once */
 static int key_plays(int k, int *tr, int *nt);
@@ -2282,6 +2668,11 @@ void app_tick(void)
     static uint32_t was;
     uint32_t now = plat_keys(), ch = now ^ was;
     was = now;
+    if (kids_mode) {
+        kids_hits |= now & ch;
+        tk_keys = now;
+        return;
+    }
     for (int k = 0; ch; k++, ch >>= 1) {
         uint16_t r;
         if (!(ch & 1u))
@@ -2299,7 +2690,7 @@ void app_tick(void)
 /* keyboard_down's own note: the tick's if it played exactly this one (the main loop then sends nothing) */
 static int tk_take(int k, int trk, int note)
 {
-    if (tk_on[k] != TK_PACK(trk, note))
+    if (!(tk_keys >> k & 1u) || tk_on[k] != TK_PACK(trk, note))
         return 0;
     tk_mine |= 1u << k;
     tk_fast++;
@@ -2320,7 +2711,8 @@ static void tk_predict(void)
 {
     for (int k = 0; k < NKEYS; k++) {
         int t, n;
-        tk_route[k] = key_plays(k, &t, &n) ? TK_PACK(t, n) : 0;
+        /* With two sources, only the merged release should stop a black key. */
+        tk_route[k] = !(smc_link && (BLACK_MASK >> k & 1u)) && key_plays(k, &t, &n) ? TK_PACK(t, n) : 0;
     }
 }
 /* Mix's keys, on Mix or with GLO held: 1 when k is one of them (FX I and II's, and the track picked, on Mix alone) */
@@ -2328,6 +2720,29 @@ static int mix_key(int k, int b, int w)
 {
     static const uint8_t T[11] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_FX1, AUX_FX2, 0xFF};
     const int on_mix = ui.page == P_MIX, kh = mix_kit_hold();
+#if LOOM_SKETCH
+    if (on_mix && b == 10) {
+        clips.bus = 1;
+        ui.touched = -1;
+        return 1;
+    }
+    /* A held kit still owns its white keys. Clip mix without GLO uses all eleven. */
+    int held = ui.btn >> B_GLO & 1u;
+    if (held && kh < 0) w -= 8;
+    if (w >= 0 && w < CLIP_LANES && kh < 0 && (!on_mix || home_held() || held)) {
+        uint32_t bit = 1u << (NTRK + w);
+        if (home_held()) {
+            ui.btn_used |= 1u << B_HOME;
+            ui.solo ^= bit;
+            ui.solo_lat = ui.solo;
+        } else if (ui.solo) solo_end();
+        else clip_mix_change(1 << w);
+        char name[8];
+        s_num(name, "C", w + 1);
+        say(name, ui.solo & bit ? "Solo" : ui.solo || (clip_mix() >> w & 1) ? "Muted" : "On");
+        return 1;
+    }
+#endif
     if (b >= 0) {
         if (T[b] == 0xFF || (!on_mix && T[b] >= NTRK))
             return on_mix;
@@ -2339,12 +2754,7 @@ static int mix_key(int k, int b, int w)
         if (T[b] < NTRK && home_held()) {         /* HOME held: its solo on or off (it stays: SOLO; several: together) */
             ui.kmode[k] = KM_IDLE;
             ui.btn_used |= 1u << B_HOME;          /* (HOME's own release: nothing) */
-            ui.solo ^= (uint16_t)(1u << T[b]);
-            ui.solo_lat = ui.solo;
-            if (ui.solo >> T[b] & 1u)
-                say("SOLO", TRACK_NAME[T[b]]);
-            else
-                say_b(S_SOLO_OFF);
+            mix_toggle_solo(T[b]);
             return 1;
         }
         if (T[b] < NTRK && (ui.btn >> B_SEL & 1u)) {   /* SEL held: wet only (again: on), at once */
@@ -2359,7 +2769,7 @@ static int mix_key(int k, int b, int w)
         const int t = ui.knote[kh] & 0x7F;
         ui.knote[kh] |= 0x80;                    /* (its release then leaves the track as it is, and no solo) */
         if ((ui.solo & ~ui.solo_lat) >> t & 1u)
-            ui.solo &= (uint16_t)~(1u << t);
+            ui.solo &= ~(1u << t);
         if (w < NDRUM)
             mix_sound(t, w);
         return 1;
@@ -2386,6 +2796,7 @@ static __attribute__((noinline)) void step_hold_add(int k, int w)
     ui.touched = -1;
     if (!ui.held) {
         ui.held_first = (uint8_t)w;
+        ui.held_vel = 0;
         ui.held_used = 0;
         ui.held_multi = 0;
     } else
@@ -2400,7 +2811,32 @@ static __attribute__((noinline)) void held_first_fix(void)
             break;
         }
 }
-static void key_down(int k)
+/* Both step surfaces use the same gesture, without faking panel key bits or timestamps. */
+static void step_key_down(int w, int played)
+{
+    ui.touched = -1;
+    smv.keys = 0;
+    if (ui.held) {                       /* another step: held with the others (an edit now is on them
+                                          * all). The one held alone, a later key let go with nothing
+                                          * edited meanwhile was its length instead (key_up): len_key */
+        int alone = !(ui.held & (ui.held - 1u));
+        ui.len_key = (uint8_t)(alone && !ui.len_key && w > ui.held_first ? w + 1 : 0);
+        if (ui.len_key)
+            ui.held_used = 0;            /* (what is edited from here decides it) */
+        ui.held |= (uint16_t)(1u << w);
+        ui.held_multi = 1;
+        return;
+    }
+    smc_edit = 0;
+    ui.held = (uint16_t)(1u << w);
+    ui.held_first = (uint8_t)w;
+    ui.held_vel = (uint8_t)played;
+    ui.held_used = 0;
+    ui.held_multi = 0;
+    ui.held_pg = 0;
+    ui.len_key = 0;
+}
+static __attribute__((noinline)) void key_down(int k, int played)
 {
     int trk = sel_trk(), w = ordinal(WHITE_K, 16, k), b = ordinal(BLACK_K, 11, k), p = ui.page;
     ui.kmode[k] = KM_NONE;
@@ -2411,6 +2847,9 @@ static void key_down(int k)
             ask_end(0);
         return;
     }
+#if LOOM_SKETCH
+    if (clip_comparing()) { clip_compare_key(w, b); return; }
+#endif
     if (ui.btn >> B_SAVE & 1u) {
         ui.kmode[k] = KM_SAVE;
         ui.knote[k] = (uint8_t)(w < 0 ? 255 : w);
@@ -2422,12 +2861,31 @@ static void key_down(int k)
         return;
     }
     if (lst.open) {                              /* (the keys play under a list: a preset auditioned as it is picked) */
-        keyboard_down(k);
+#if LOOM_SKETCH
+        if (clips_page() || arrange_clips() || p == P_CLIP_MIX) {
+            if (ui.page == P_CLIP_EDIT && w >= 0 && !clip_live()) clip_key(w, b);
+            return;
+        }
+#endif
+        keyboard_down(k, played);
         return;
     }
-    if (home_held()) {                           /* (HOME shifts the knobs and buttons, not the keys; on Mix, HOME +
-                                                  * a black key solos: mix_key) */
-        if (p == P_MIX && b >= 0)
+#if LOOM_SKETCH
+    if (p == P_CLIP_MIX) {
+        if (b >= 0) clip_mix_select(b);
+        else if (w == CLIP_LANES || w == CLIP_LANES + 1) clip_mix_select(w);
+        else mix_key(k, b, w);
+        return;
+    }
+#endif
+    if (home_held()) {
+        if (w >= 0 && panel_seek_shift()) {       /* no KM_STEP: either release order leaves the step intact */
+#if LOOM_SKETCH
+            if (clips_page()) scrub_pick(clips.page * 16 + w, 0);
+            else
+#endif
+            if (step_mask() >> w & 1u) scrub_pick(step_base() + w, 0);
+        } else if (p == P_MIX)
             mix_key(k, b, w);
         return;
     }
@@ -2443,6 +2901,12 @@ static void key_down(int k)
         say_bs(proj.trk[AUX_BRAIN].par[q] & bit ? S_LFO_ON : S_LFO_OFF_2, TRACK_NAME[b]);
         return;
     }
+#if LOOM_SKETCH
+    if (arrange_clips() && b >= 0) {
+        clip_scene_toggle(b);
+        return;
+    }
+#endif
     if (p == P_ARRANGE || p == P_SONG) {
         if (w >= 0) {
             if (p == P_SONG) {
@@ -2489,6 +2953,12 @@ static void key_down(int k)
             toggle_mute(MOD_BIT);
         return;
     }
+#if LOOM_SKETCH
+    if (clips_page()) {
+        clip_key(w, b);
+        return;
+    }
+#endif
     if (p == P_MOD) {                            /* the MOD page: white keys its steps (held: KNOB 4 their value) */
         if (w >= 0)
             step_hold_add(k, w);
@@ -2529,7 +2999,7 @@ static void key_down(int k)
         if (!is_seqt(trk))
             return;
         if (free_keys()) {                       /* free play: a keyboard (SEQ held: as without it, below) */
-            keyboard_down(k);
+            keyboard_down(k, played);
             return;
         }
         if (pat_none(trk) && (w >= 0 || (ui.btn >> B_SEQ & 1u) || ui.rec_armed || seq.rec)) {   /* "-": no steps to write */
@@ -2545,7 +3015,7 @@ static void key_down(int k)
             if (ui.chord_pool)
                 pool_toggle(trk, ui.chord_pat % NPATT, note % 12);
             else
-                step_chord_key(note);
+                step_chord_key(note, played);
             return;
         }
         if (b >= 0 && is_drum(trk) && !ui.held && (ui.btn >> B_SEQ & 1u) && !ui.rec_armed && !seq.rec && !seq.rec_wait) {
@@ -2556,34 +3026,16 @@ static void key_down(int k)
             return;
         }
         if ((ui.btn >> B_SEQ & 1u) || ui.rec_armed || seq.rec || seq.rec_wait) {   /* a keyboard: SEQ held, recording */
-            keyboard_down(k);
+            keyboard_down(k, played);
             return;
         }
         if (w >= 0) {
+            if (ui.smc_page || (ui.held && smv.keys) || !(step_mask() >> w & 1u)) {
+                ui.kmode[k] = KM_IDLE;           /* one step surface owns a gesture until release */
+                return;
+            }
             ui.kmode[k] = KM_STEP;
-            ui.touched = -1;
-            if (ui.held && smv.keys) {            /* (steps moved: their keys are elsewhere) */
-                ui.kmode[k] = KM_IDLE;
-                return;
-            }
-            smv.keys = 0;
-            if (ui.held) {                       /* another step: held with the others (an edit now is on them
-                                                  * all). The one held alone, a later key let go with nothing
-                                                  * edited meanwhile was its length instead (key_up): len_key */
-                int alone = !(ui.held & (ui.held - 1u));
-                ui.len_key = (uint8_t)(alone && !ui.len_key && w > ui.held_first ? w + 1 : 0);
-                if (ui.len_key)
-                    ui.held_used = 0;            /* (what is edited from here decides it) */
-                ui.held |= (uint16_t)(1u << w);
-                ui.held_multi = 1;
-                return;
-            }
-            ui.held = (uint16_t)(1u << w);
-            ui.held_first = (uint8_t)w;
-            ui.held_used = 0;
-            ui.held_multi = 0;
-            ui.held_pg = 0;
-            ui.len_key = 0;
+            step_key_down(w, played);
             return;
         }
         if (b >= 0 && ui.held && is_drum(trk)) {   /* the sound on the held steps, or off them (as on the first) */
@@ -2591,12 +3043,9 @@ static void key_down(int k)
             undo_keep();
             for (int i = 0; i < 16; i++)
                 if (ui.held >> i & 1u) {
-                    step_t *st = pstw(tpat(trk), step_shown(i));
-                    if (kit_has(st, b + 1) != on) {
-                        kit_toggle(st, b + 1);
-                        if (!on)
-                            hit_sound_off(trk, cur_pat(trk), step_shown(i), b);
-                    }
+                    int s = step_shown(i);
+                    if (kit_has(pst(tpat(trk), s), b + 1) != on)
+                        kit_entry_toggle(trk, s, b, played);
                 }
             ui.kmode[k] = KM_STEPSOUND;
             ui.held_used = 1;
@@ -2619,7 +3068,7 @@ static void key_down(int k)
     if (p == P_MIX) {
         if (mix_key(k, b, w))
             return;
-        keyboard_down(k);                        /* (the white keys play: the keys play wherever a page gives them no
+        keyboard_down(k, played);                        /* (the white keys play: the keys play wherever a page gives them no
                                                   * job of their own) */
         return;
     }
@@ -2639,13 +3088,14 @@ static void key_down(int k)
             say_bs(S_WEAVE_OFF, TRACK_NAME[trk]);
         return;
     }
-    if (p == P_THROWS) {                         /* the throws' page: the keys fire them (punch_key) */
+    if (p == P_THROWS && trk != AUX_PUNCH) {     /* the throws' page: the keys fire them (punch_key; the THROW track's
+                                                  * keys, below, write steps too) */
         ui.kmode[k] = KM_PUNCH;
         punch_key(k, 1);
         return;
     }
     if (p >= P_MASTER) {                         /* (the master pages, Setup: the keys play) */
-        keyboard_down(k);
+        keyboard_down(k, played);
         return;
     }
     if (trk == AUX_BRAIN && p == P_PLAY) {       /* the brain's routing page: black keys toggle the followers */
@@ -2674,16 +3124,16 @@ static void key_down(int k)
         ui.trickpg = 0;
         return;
     }
-    keyboard_down(k);
+    keyboard_down(k, played);
 }
-/* what key_down(k) would play now: 1, the track and the note, when the press goes to keyboard_down's own note (KM_PLAY).
+/* what key_down(k, played) would play now: 1, the track and the note, when the press goes to keyboard_down's own note (KM_PLAY).
  * key_down's order and conditions, nothing else (no side effects): the tick plays it at once (app_tick). Keep in step
  * with key_down and keyboard_down: the host counts a press predicted wrongly (tk_miss) and the scenarios expect none */
 static int key_plays(int k, int *tr, int *nt)
 {
     int trk = sel_trk(), w = ordinal(WHITE_K, 16, k), b = ordinal(BLACK_K, 11, k), p = ui.page;
     const int recording = (ui.btn >> B_SEQ & 1u) || ui.rec_armed || seq.rec || seq.rec_wait;
-    if (ui.ask || (ui.btn & (1u << B_SAVE | 1u << B_GLO)))   /* (GLO held: Mix's mutes, silent) */
+    if (ui.ask || clips_page() || p == P_CLIP_MIX || (ui.btn & (1u << B_SAVE | 1u << B_GLO)))   /* no instrument notes */
         return 0;
     if (!lst.open) {
         if (home_held())
@@ -2725,12 +3175,64 @@ static int key_plays(int k, int *tr, int *nt)
     *nt = is_drum(trk) ? key_sound(k) : key_note(k);
     return 1;
 }
+/* End the gesture without committing a tap or length. Also used on pad link loss. */
+static void step_hold_end(void)
+{
+    ui.held = smv.keys = 0;
+    smv.on &= smv.rot;                           /* ROTATE stays active */
+    ui.smc_page = ui.len_key = ui.lockpg = ui.trickpg = 0;
+    ui.touched = -1;
+    lst.open = 0;                               /* a held step owns its SEL list */
+}
 #define STEP_TAP_MS 700u                         /* a step's key let go sooner: a tap (toggles the step) */
+static void step_key_up(int w, uint32_t pressed)
+{
+    if (smv.keys) {                           /* a step moved: its key is not where it is now */
+        smv.keys &= (uint16_t)~(1u << w);
+        if (!smv.keys)
+            step_hold_end();
+        return;
+    }
+    if (ui.len_key && (ui.held >> (ui.len_key - 1) & 1u) && (w == ui.len_key - 1 || w == ui.held_first)) {
+        if (!ui.held_used)                   /* a later step let go (or the first) with nothing edited: the
+                                              * first's length to it; else both were edited, as a pair */
+            step_length_to(ui.len_key - 1);
+        ui.held_used = 1;
+        ui.len_key = 0;
+    }
+    if (!ui.held_used && !ui.held_multi && plat_ms() - pressed < STEP_TAP_MS)
+        step_toggle(w);                      /* a tap; a longer hold only looked at the step */
+    ui.held &= (uint16_t)~(1u << w);
+    if (!ui.held)                            /* chord mode stays on past the step's own release */
+        step_hold_end();
+    else {
+        held_first_fix();
+        ui.touched = -1;
+    }
+}
 static void key_up(int k)
 {
     int trk = sel_trk(), m = ui.kmode[k];
     ui.kmode[k] = KM_NONE;
     switch (m) {
+#if LOOM_SKETCH
+    case KM_TAKE:
+    case KM_CLIP:
+        if (clips.held_scene == cur_scene() && clips.held_slot == clips.slot &&
+            plat_ms() - ui.key_t[k] < STEP_TAP_MS && !clips_recording()) {
+            if (m == KM_TAKE) {
+                if (clip_trimming()) clip_pick((ui.knote[k] & 15) + 1);
+            } else if (ui.page == P_CLIPS) {
+                undo_arr();
+                clip_place(cur_scene(), ui.knote[k]);
+            }
+        }
+        break;
+    case KM_CLIP_USED:
+    case KM_CLIP_LOCK:
+        ui.touched = -1;                          /* the held knob is gone; resume page follow */
+        break;
+#endif
     case KM_MUTE: {                               /* a kit track's black key on Arrange: its mute, if no sound was */
         int b = ui.knote[k] & 0x7F;
         if (!(ui.knote[k] & 0x80) && b < NSEQT && is_drum(b))
@@ -2780,34 +3282,8 @@ static void key_up(int k)
                 ui.wv_step = 0xFF;
             break;
         }
-        if (smv.keys) {                           /* a step moved: its key is not where it is now */
-            smv.keys &= (uint16_t)~(1u << w);
-            if (!smv.keys) {
-                ui.held = 0;
-                ui.lockpg = ui.trickpg = 0;
-                lst.open = 0;
-                ui.touched = -1;
-                smv.on &= smv.rot;               /* (ROTATE's goes on) */
-            }
-            break;
-        }
-        if (ui.len_key && (ui.held >> (ui.len_key - 1) & 1u) && (w == ui.len_key - 1 || w == ui.held_first)) {
-            if (!ui.held_used)                   /* a later step let go (or the first) with nothing edited: the
-                                                  * first's length to it; else both were edited, as a pair */
-                step_length_to(ui.len_key - 1);
-            ui.held_used = 1;
-            ui.len_key = 0;
-        }
-        if (!ui.held_used && !ui.held_multi && plat_ms() - ui.key_t[k] < STEP_TAP_MS)
-            step_toggle(w);                      /* a tap; a longer hold only looked at the step */
-        ui.held &= (uint16_t)~(1u << w);
-        if (!ui.held) {                          /* (chord mode stays on past the step's own release) */
-            smv.on &= smv.rot;
-            ui.lockpg = ui.trickpg = 0;
-            lst.open = 0;                        /* its SEL list is the held step's: let go, and it goes */
-        } else
-            held_first_fix();
-        ui.touched = -1;
+        if (!ui.smc_page)
+            step_key_up(w, ui.key_t[k]);
         break;
     }
     case KM_WEAVE:
@@ -2815,7 +3291,7 @@ static void key_up(int k)
         break;
     case KM_PUNCH:
         punch_key(k, 0);
-        if (ui.rec_armed && !playing() && trk == AUX_PUNCH && !home_held())
+        if (ui.rec_armed && !playing() && trk == AUX_PUNCH && !home_held() && k != PXB_KEY)
             step_rec_key_up();
         break;
     case KM_BRAIN:
@@ -2852,14 +3328,54 @@ static uint8_t met_from = 0xFF;                  /* the signature then (0xFF: no
 static void fb_enter(void);
 static void fb_back(void);
 #endif
-static void bt_audio_set(int on);
 static void bt_midi_set(int on);
 static void list_sel(void);
 static void list_back(void);
 static int save_project(int slot);
 static void save_user_preset(int slot);
+#if LOOM_SKETCH
+static void clip_page_turn(int d)
+{
+    if (ui.page == P_CLIPS) clips.feel ^= 1;
+    else {
+        if (clip_held() >= 0) return;
+        int n = clip_edit_pages(), index = seq.clip_click ? n - 1 : clips.edit;
+        int next = (index + d + n) % n;
+        clip_compare_leave();
+        clip_leave();
+        seq.clip_click = next && next == n - 1;
+        clips.edit = seq.clip_click ? CL_TRIM : next;
+        if (clips.edit == CL_COMP) clip_compare_open();
+    }
+    ui.touched = -1;
+}
+#endif
 static void page_button(int b)
 {
+#if LOOM_SKETCH
+    if (ui.page == P_CLIP_MIX && (b == B_SEQ || b == B_EDIT || b == B_FX)) {
+        track_select(AUX_CLIPS);
+        ui.mod_from = P_STEPS;
+        if (b == B_SEQ) { clips.feel = 0; return; }
+    }
+    if (clips_page() || arrange_clips()) {
+        if (b == B_EDIT || b == B_SEQ || b == B_FX) {
+            if ((ui.page == P_CLIPS && b == B_SEQ) || (ui.page == P_CLIP_EDIT && b == B_EDIT)) {
+                clip_page_turn(1);
+                return;
+            }
+            clip_compare_leave();
+            if (b == B_SEQ) clip_leave();
+            seq.clip_click = clips.edit = clips.rack = clips.feel = 0;
+            ui.page = b == B_FX ? P_CLIP_FX : b == B_EDIT ? P_CLIP_EDIT : P_CLIPS;
+            ui.mod_from = b == B_FX ? P_CHARACTER : b == B_EDIT ? P_ENGINE : P_STEPS;
+            ui.touched = -1;
+            return;
+        }
+        track_select(ui.last_inst);
+        if (b == B_GLO) ui.pg_last[G_GLO] = P_CLIP_MIX;
+    }
+#endif
     if (mod_sel() && (b == B_SEQ || b == B_EDIT)) {   /* the MOD track: its one page (no sound to edit); leaving it
                                                        * with ALGORITHM, the button's page */
         ui.mod_from = b == B_EDIT ? P_ENGINE : P_STEPS;
@@ -2885,12 +3401,18 @@ static void page_button(int b)
         say_no_bb(S_NO_ENVELOPE, S_ON_A_MIDI_TRACK);
     for (uint32_t i = 0; i < NPAGE_BTN; i++)
         if (PAGE_BTN[i].btn == b) {
-            const int on_glo = page_group(ui.page) == G_GLO;
-            ui.page = (uint8_t)(b == B_HOME && ui.page == P_ARRANGE ? P_SONG : grp_page((int)i, 0));
-            if (b == B_GLO && !on_glo && page_group(ui.glo_pg) == G_GLO && grp_index(ui.glo_pg) >= 0)
-                ui.page = ui.glo_pg;                 /* GLO: the page last visited (on a GLO page: Mix) */
-            if (b == B_GLO)
-                ui.glo_pg = ui.page;
+            const int on = page_group(ui.page) == (int)i, last = ui.pg_last[i & 7u];
+            ui.alg_from = 0;                         /* (Throws, if it comes, by hand: ALGORITHM stays on it) */
+            if (sel_trk() == AUX_PUNCH)
+                ui.thr_edit = b == B_EDIT;
+            if (b != B_HOME && !on && last && page_group(last) == (int)i && grp_index(last) >= 0) {
+                ui.page = (uint8_t)last;             /* the button's page last turned to, if the track has it; on one of
+                                                      * its pages, its first. HOME: always Arrange, then Song */
+            } else {
+                ui.page = (uint8_t)(grp_page((int)i, b == B_HOME && on ? (grp_index(ui.page) + 1) % group_n(i) : 0));
+                if (on)
+                    ui.pg_last[i & 7u] = ui.page;
+            }
             ui.touched = -1;
             ui.held = 0;
             ui.trickpg = 0;
@@ -2901,6 +3423,16 @@ static void page_button(int b)
 }
 static void page_turn(int d)
 {
+#if LOOM_SKETCH
+    if (ui.page == P_CLIP_FX) {
+        rack_turn(d, ui.btn >> B_SEL & 1u);
+        return;
+    }
+    if (ui.page == P_CLIPS || ui.page == P_CLIP_EDIT) {
+        clip_page_turn(d);
+        return;
+    }
+#endif
     if (ui.trickpg)                              /* (its tricks: one page) */
         return;
     if (step_held()) {                           /* a step held: its other page of knobs */
@@ -2909,10 +3441,12 @@ static void page_turn(int d)
         ui.touched = -1;
         return;
     }
+    if (arrange_clips()) track_select(ui.last_inst);
     int g = page_group(ui.page), n = group_n(g), i = grp_index(ui.page);
+    ui.alg_from = 0;
     ui.page = (uint8_t)grp_page(g, ((i < 0 ? 0 : i + d) % n + n) % n);
-    if (g == G_GLO)
-        ui.glo_pg = ui.page;
+    if (g < 8)
+        ui.pg_last[g] = ui.page;
     ui.touched = -1;
 }
 static void button_down(int b)
@@ -2935,6 +3469,13 @@ static void button_up(int b)
     }
     switch (b) {
     case B_REC:
+#if LOOM_SKETCH
+        if (clip_comparing()) break;
+        if (clips_page()) {
+            if (!ui.ask && !lst.open && plat_ms() - ui.btn_t[B_REC] < REC_TAP_MS) clip_record(0);
+            break;
+        }
+#endif
         rec_tap();
         break;
     case B_SEL:
@@ -2946,6 +3487,11 @@ static void button_up(int b)
 #endif
         else if (lst.open)
             list_sel();
+#if LOOM_SKETCH
+        else if (clip_comparing()) clip_compare_use();
+        else if (seq.clip_click) clip_shift_set(0);
+        else if (ui.page == P_REFERENCE) ref_send(REF_RETRY, 64);
+#endif
         else if (ui.page == P_MOD && ui.held)    /* the MOD page, steps held: their values gone */
             mod_clear_held();
         else
@@ -2960,6 +3506,9 @@ static void button_up(int b)
 #endif
         else if (lst.open)
             list_back();
+#if LOOM_SKETCH
+        else if (clip_comparing()) clip_compare_leave();
+#endif
         else
             page_button(B_HOME);
         break;
@@ -2974,6 +3523,13 @@ static void button_up(int b)
             say_b(S_SAVED);
         break;
     case B_OCTDN: case B_OCTUP: {
+#if LOOM_SKETCH
+        if (clip_comparing()) {
+            int step = clip_marker();
+            clip_compare_steps(step, step);
+            break;
+        }
+#endif
         int d = b == B_OCTUP ? 1 : -1;
         char t[12];
         if (!(ui.chordmode && ui.page == P_STEPS)) {   /* chord mode: fall through to keyboard octave */
@@ -2987,13 +3543,15 @@ static void button_up(int b)
                     ui.btn_used |= 1u << B_REC;
                     if (d < 0)
                         step_rec_move(-1);
-                    s_num(t, "step ", (uint32_t)ui.cursor + 1u);
+                    s_num(t, "step ", step_label(ui.cursor));
                     step_rec_clear();
                     if (d > 0)
                         step_rec_move(1);
                     say_bs(S_CLEARED, t);
                     break;
                 }
+                if (d > 0 && step_rec_tie(sel_trk()))
+                    break;
                 step_rec_move(d);
                 num_s((uint32_t)ui.cursor + 1u, t);
                 say(d > 0 ? "SKIP" : "BACK", t);
@@ -3011,7 +3569,7 @@ static void button_up(int b)
             if ((steps_page(ui.page) && !(ui.btn >> B_SEQ & 1u) && !ui.freeplay) || (ui.page == P_WEAVE && wv_from(sel_trk())) ||
                 ui.page == P_MOD) {
                 ui.bar_cut = 0xFF;
-                ui.bar = (uint8_t)clampi(ui.bar + d, 0, ui.page == P_MOD ? (md_len(&pats.mod[mod_pat_now()]) - 1) / 16 :
+                ui.bar = (uint8_t)clampi(ui.bar + d, 0, ui.page == P_MOD ? (md_len(mod_timing(mod_lane_now())) - 1) / 16 :
                                        ui.page == P_WEAVE ? NBAR - 1 : bar_last());
                 num_s((uint32_t)ui.bar + 1u, t);
                 say("BAR", t);
@@ -3037,8 +3595,9 @@ static void holds(void)
     for (int b = 0; b < NB; b++)
         if (ui.btn == 1u << b && !ui.keys && b != B_HOME && !(ui.btn_used >> b & 1u) &&
             now - ui.btn_t[b] >= CARD_MS) {
-            ui.card = (uint8_t)(b + 1);
-            ui.btn_used |= 1u << b;
+            if (help_cards() && !(b == B_REC && ui.page == P_CLIPS))
+                ui.card = (uint8_t)(b + 1);
+            ui.btn_used |= 1u << b;                   /* even without a card, releasing a hold isn't a tap */
         }
     if (home_held() && now - ui.btn_t[B_HOME] >= CARD_MS)
         ui.btn_used |= 1u << B_HOME;
@@ -3071,6 +3630,23 @@ static void pattern_step(int trk, int d);
 static void arrange_knob(int k, int32_t e)
 {
     int trk = sel_trk();
+#if LOOM_SKETCH
+    if (arrange_clips() && !home_held() && k >= 2) {
+        int one = e > 0 ? 1 : -1;
+        if (k == 2) clip_mix_select(clampi(clips.slot + one, 0, CLIP_LANES - 1));
+        else clip_pattern_knob(0, 0, one);
+        return;
+    }
+#endif
+    if (home_held() && k >= 2) {
+        scene_t *sc = &pats.scene[cur_scene()];
+        int bar = (int)seq_bar_six(&pats);
+        undo_arr();
+        if (k == 2) sc->lead = (uint8_t)clampi(sc->lead + e, 0, bar - 1);
+        else sc->trim = (uint8_t)clampi(sc->trim + e, 0, bar);
+        mark_dirty();
+        return;
+    }
     if (mod_sel() && k >= 2) {                   /* the MOD track: KNOB 4 its pattern in this scene (none: "-") */
         int m = clampi(pats.scene_mod[cur_scene()] + (e > 0 ? 1 : -1), 0, NPATT);
         if (k == 3 && m != pats.scene_mod[cur_scene()]) {
@@ -3102,19 +3678,37 @@ static void song_knob(int k, int32_t e)
         ui.name_slot = (uint8_t)clampi(cur + e, 0, sg->len);
         return;
     }
-    if (k == 3) {
-        undo_arr();
-        sg->loop = (uint8_t)(e > 0);
-        mark_dirty();
+    if (cur >= sg->len) {
+        if (k == 3 && sg->loop != (e > 0)) {
+            undo_arr();
+            sg->loop = (uint8_t)(e > 0);
+            mark_dirty();
+        }
         return;
     }
-    if (cur >= sg->len)
+    if (k == 3) {
+        song_slot_t *sl = &sg->slot[cur];
+        if ((sl->rep == SONG_AUTO) != (e > 0)) {
+            const int bar = (int)seq_bar_six(&pats), len = scene_longest(&pats, sl->scene, bar);
+            undo_arr();
+            sl->rep = (uint8_t)(e > 0 ? SONG_AUTO : len < bar ? SONG_BARS + len :
+                                clampi((len + bar - 1) / bar, 1, SONG_BARS));
+            mark_dirty();
+        }
+        return;
+    }
+    if (k == 2 && sg->slot[cur].rep == SONG_AUTO)
         return;
     undo_arr();
     if (k == 1)
         sg->slot[cur].scene = (uint8_t)clampi(sg->slot[cur].scene + e, 0, NSCENE - 1);
-    else
-        sg->slot[cur].rep = (uint8_t)clampi(sg->slot[cur].rep + e, 1, SONG_BARS);
+    else {
+        const int bar = (int)seq_bar_six(&pats), rep = sg->slot[cur].rep;
+        /* The dial goes from one sixteenth up to one bar, then counts whole bars. */
+        const int pos = slot_short(rep) ? slot_six(rep, bar) : bar + (rep ? rep : 1) - 1;
+        const int n = clampi(pos + e, 1, bar + SONG_BARS - 1);
+        sg->slot[cur].rep = (uint8_t)(n < bar ? SONG_BARS + n : n - bar + 1);
+    }
     mark_dirty();
 }
 static int cued_pat(int trk)                     /* the pattern cued to come next, or the one playing */
@@ -3224,12 +3818,12 @@ static void steps_knob(int k, int32_t e, int32_t clicks)
     undo_keep();
     if (k == 1) {
         tp_len_set(tp, len_turn(tp_len(tp), e, clicks));
-        if (ui.bar * 16 >= tp_len(tp))
+        if (step_base() >= tp_len(tp))
             ui.bar = (uint8_t)((tp_len(tp) - 1) / 16);
     } else if (k == 2)
-        tp->scale = (uint8_t)(clampi((int)TP_SC(tp) + e, 0, NTS - 1) | (int)TP_DIR(tp) << 4);
+        tp->scale = scale_pack(scale_turn(TP_SC(tp), e, clicks, 0), TP_DIR(tp));
     else                                         /* the play direction (#76; GROOVE is Feel's KNOB 1) */
-        tp->scale = (uint8_t)(TP_SC(tp) | (uint32_t)clampi((int)TP_DIR(tp) + (e > 0 ? 1 : -1), 0, NDIR - 1) << 4);
+        tp->scale = scale_pack(TP_SC(tp), clampi((int)TP_DIR(tp) + (e > 0 ? 1 : -1), 0, NDIR - 1));
     mark_dirty();
 }
 /* the Euclid page's knobs: PULSES (0 off, up to the length), LENGTH (0: the pattern's loop, else its own 1..EU_MAX),
@@ -3357,13 +3951,16 @@ static int tp_centred(int trk, int p)
 static void master_knob(int k, int32_t e)
 {
     int m = mst_m(ui.page, k), v = clampi(proj.master[m] + e, 0, master_max(m));
-    if (ui.page == P_MFILT && mfilt_k(m) >= 0)   /* (the three filters: off in the middle) */
+    if (mfilt_k(m) >= 0)                         /* (the three filters: off in the middle) */
         v = centre_catch(k, proj.master[m], v, MS_FILT_OFF);
     master_to(m, v);
 }
 /* a slot page's value j (synth.h SL_*) set: the track's, or the master's (pages.c MS_SLOT) */
 static void slot_put(int pg, int j, int v)
 {
+#if LOOM_SKETCH
+    if (clip_rack(pg)) { rack_put(j, v); return; }
+#endif
     int trk, q = slot_page(pg, &trk);
     if (trk < 0)
         master_to(MS_SLOT[j], v);
@@ -3388,6 +3985,22 @@ static __attribute__((noinline)) void slot_effect(int pg, int ef, int d)
     int trk, q;
     const uint8_t *par = slot_vals(pg, mp, &trk, &q);
     const uint8_t was = cc_hand;
+#if LOOM_SKETCH
+    if (clip_rack(pg)) {
+        int cur = par[TP_SLOT[q][SL_EF]];
+        if (d) {
+            int at = 0;
+            while (rack_order(at) != cur) at++;
+            if ((unsigned)(at + d) >= NRACK) return;
+            ef = rack_order(at + d);
+        }
+        if (ef != cur && (unsigned)ef < NRACK) {
+            rack_put(SL_EF, ef);
+            if (rack_current() == ef) say_bs(S_EFFECT, rack_name(ef));
+        }
+        return;
+    }
+#endif
     if (d) {
         int at = 0;
         while (at < NEF - 1 && EFX_ORDER[at] != par[TP_SLOT[q][SL_EF]])
@@ -3411,9 +4024,22 @@ static __attribute__((noinline)) void slot_effect(int pg, int ef, int d)
     if (trk < 0)
         par = slot_vals(pg, mp, &trk, &q);
     if (!par[TP_SLOT[q][SL_MIX]] && ef && (trk < 0 || !is_fx(trk)))
-        slot_put(pg, SL_MIX, q ? 127 : 100);
+        slot_put(pg, SL_MIX, 127);
     cc_hand = was;
-    say_bs(S_EFFECT, EFX[ef].name);
+    {                                                /* "3/19 fold": where it is in the list (#113), as a kit's */
+        char t[24], *e = t;
+        int at = 0;
+        while (at < NEF - 1 && EFX_ORDER[at] != ef)
+            at++;
+        if (ef != EF_OFF) {
+            e = num_s((uint32_t)at, e);
+            *e++ = '/';
+            e = num_s(NEF - 1u, e);
+            *e++ = ' ';
+        }
+        s_cat(e, EFX[ef].name);
+        say_bs(S_EFFECT, t);
+    }
 }
 /* a slot page's value j turned by e: in its range; a list's (juno's mode, the reverb's type), a synced rate's and the
  * delay's time (a division of the tempo, 13 d + 6: fx.h) a step a click; the reverb's type at its defaults */
@@ -3443,6 +4069,13 @@ static void slot_turn(int pg, int j, int32_t e)
     const tp_info_t *in = tp_info_par(trk >= 0 && is_fx(trk) && j == SL_MIX ? TP_LEVEL : p, par);   /* (a send's
                                                   * return: a level) */
     v = par[p];
+#if LOOM_SKETCH
+    if (clip_rack(pg) && ef >= NEF && j != SL_MIX) {
+        n = clampi(v + e, 0, 127);
+        if (v != n) rack_put(j, n);
+        return;
+    }
+#endif
     if (in->name[0] == '-')                      /* (no such knob) */
         return;
     if ((j == SL_K1 && ef == EF_DELAY) || (j == SL_K2 && ef == EF_GATE)) {
@@ -3480,7 +4113,7 @@ static void slot_turn(int pg, int j, int32_t e)
     if (n == v)
         return;
     slot_put(pg, j, n);
-    if (j == SL_K1 && ef == EF_DELAY && n > v)
+    if (!clip_rack(pg) && j == SL_K1 && ef == EF_DELAY && n > v)
         dl_cap_say(trk, q, n, par[TP_SLOT[q][SL_X1]]);
     if (j == SL_X1 && ef == EF_REVERB)
         rv_defaults(pg, n);
@@ -3529,9 +4162,10 @@ static int mod_row_lane(void)                    /* the SEL list's row picked: w
         i += lst.row[r].id == A_MOD_LANE;
     return i;
 }
-static void mod_edited(void)                     /* a lane's values or kind, the pattern's length or scale changed */
+static void mod_edited(int l)                    /* a lane's values, shape or timing changed */
 {
-    seq.mod_edit = 1;                            /* (the engine plans the lanes again from where they are) */
+    if (l >= 0)
+        seq_mod_edit(&seq, l);
     mark_dirty();
 }
 static void mod_set_shape(int l, int sh)         /* lane l (a pool index): its shape (LS_*) */
@@ -3543,7 +4177,7 @@ static void mod_set_shape(int l, int sh)         /* lane l (a pool index): its s
     pats.lane[l].pat = (uint8_t)((pats.lane[l].pat & ~(LANE_GLIDE | LANE_SHAPE)) | lane_shape_bits(sh));
     mod_tgt_name(lane_mod_tgt(&pats.lane[l]), pats.lane[l].param, t);
     say(SAY[sh], t);
-    mod_edited();
+    mod_edited(l);
 }
 /* lane l (a pool index) to target (tg, p): its steps and values kept, clamped to the target's range; the old target
  * let go (its knob's value back). 0: the pattern has a lane on it already */
@@ -3559,7 +4193,7 @@ static int mod_retarget(int l, int tg, int p)
             if (pats.lane[j].val[i] != LOCK_NONE)
                 pats.lane[j].val[i] = (uint8_t)clampi(pats.lane[j].val[i], lo, hi);
     }
-    mod_edited();
+    mod_edited(l);
     mod_tgt_name(tg, p, t);
     say_bs(S_TARGET, t);
     return 1;
@@ -3627,15 +4261,15 @@ static int mod_step_nudge(int l, int st, int32_t e)
 static void mod_knob(int k, int32_t e, int32_t clicks)
 {
     const int l = mod_lane_now(), pt = mod_pat_now();
-    modpat_t *mp = &pats.mod[pt];
+    modpat_t *mp = mod_timing(l);
     if (ui.held) {                               /* a step held: KNOB 4 its value (none yet: from the knob's) */
         if (k != 3 || l < 0)
             return;
         for (int i = 0; i < 16; i++)
-            if ((ui.held >> i & 1u) && !mod_step_nudge(l, step_shown(i), e))
+            if ((ui.held >> i & 1u) && step_shown(i) < md_len(mp) && !mod_step_nudge(l, step_shown(i), e))
                 break;
         ui.held_used = 1;
-        mod_edited();
+        mod_edited(l);
         return;
     }
     if (mod_none() && k)                         /* (the scene plays none: KNOB 1 picks one) */
@@ -3652,16 +4286,14 @@ static void mod_knob(int k, int32_t e, int32_t clicks)
         ui.bar = 0;
         break;
     }
-    case 1:
-        md_len_set(mp, len_turn(md_len(mp), e, clicks));
-        if (ui.bar * 16 >= md_len(mp))
-            ui.bar = (uint8_t)((md_len(mp) - 1) / 16);
-        seq.mod_edit = 1;
-        break;
-    case 2:
-        mp->scale = (uint8_t)clampi(mp->scale + (e > 0 ? 1 : -1), TS_1, NTS - 1);
-        seq.mod_edit = 1;
-        break;
+    case 1: case 2:
+        if (k == 1)
+            md_len_set(mp, len_turn(md_len(mp), e, clicks));
+        else
+            mp->scale = (uint8_t)scale_turn(mp->scale, e, clicks, 1);
+        pats.mod[pt] = *mp;                        /* new lanes start with the last timing dialled in */
+        mod_edited(l);
+        return;
     default: {                                   /* the lane's value on the step last tapped; REC while playing:
                                                   * the target's own knob, its moves written into the lane */
         lane_t *L;
@@ -3674,7 +4306,7 @@ static void mod_knob(int k, int32_t e, int32_t clicks)
                 return;
             }
             if (mod_step_nudge(l, st, e))
-                mod_edited();
+                mod_edited(l);
             return;
         }
         L = &pats.lane[l];
@@ -3687,13 +4319,15 @@ static void mod_knob(int k, int32_t e, int32_t clicks)
             master_to(p, n);
         else
             set_tp(tg, p, n);
-        if (seq.rec && playing() && seq.mod_pat == pt && mlpgw(l, seq.mod_pos) >= 0) {   /* REC:
-                                                  * written as it turns */
-            pats.lane[mlpgw(l, seq.mod_pos)].val[LV(seq.mod_pos)] = (uint8_t)n;
-            seq.mod_edit = 1;
-        } else
+        if (seq.mod_pat != pt)
             return;
-        break;
+        st = mod_step_at(seq.mod_ticks, mp);       /* snapshot once: the page and its offset must agree */
+        const int j = mlpgw(l, st);
+        if (j < 0)
+            return;
+        pats.lane[j].val[LV(st)] = (uint8_t)n;
+        mod_edited(l);
+        return;
     }
     }
     mark_dirty();
@@ -3708,7 +4342,7 @@ static void mod_step_tap(int w)
         say_no_bb(S_NO_LANE, S_PRESS_SEL_TO_ADD_ONE_2);
         return;
     }
-    if (st >= md_len(&pats.mod[mod_pat_now()]))
+    if (st >= md_len(&pats.mod_time[l]))
         return;
     L = &pats.lane[l];
     ui.mod_tap = (uint16_t)(st + 1);             /* (KNOB 4 sets its value from here: mod_knob) */
@@ -3730,7 +4364,7 @@ static void mod_step_tap(int w)
         s_cat2(s_cat(t, kv0.name ? kv0.name : ""), " ", kv0.val);
         say(a, t);
     }
-    mod_edited();
+    mod_edited(l);
 }
 static void mod_clear_held(void)                 /* SEL with steps held: their values gone */
 {
@@ -3738,10 +4372,10 @@ static void mod_clear_held(void)                 /* SEL with steps held: their v
     if (l < 0)
         return;
     for (int i = 0; i < 16; i++)
-        if (ui.held >> i & 1u && mval(l, step_shown(i)) != LOCK_NONE)
+        if (ui.held >> i & 1u && step_shown(i) < md_len(&pats.mod_time[l]) && mval(l, step_shown(i)) != LOCK_NONE)
             pats.lane[mlpg(l, step_shown(i))].val[LV(step_shown(i))] = LOCK_NONE;
     ui.held_used = 1;
-    mod_edited();
+    mod_edited(l);
     say_bb(S_CLEARED, S_STEP_VALUES);
 }
 static void mod_select_lane(int l)               /* lane l (a pool index) the one picked */
@@ -3755,7 +4389,7 @@ static void mod_select_lane(int l)               /* lane l (a pool index) the on
 /* a lane on the pattern edited for target (tg, p): ADD LANE's, or LEARN's; 1 = added */
 static int mod_add(int tg, int p)
 {
-    const int l = mod_lane_add(pats.lane, mod_pat_now(), tg, p, LS_SMOOTH);   /* (a new lane: smooth) */
+    const int l = mod_lane_add(&pats, mod_pat_now(), tg, p, LS_SMOOTH);   /* (a new lane: smooth) */
     char t[24];
     if (l == -2) {
         say_no_bb(S_EIGHT_LANES, S_THE_MOST_PER_PATTERN);
@@ -3779,6 +4413,7 @@ static void mod_learned(int tg, int p)           /* LEARN armed, a knob turned b
     ui.mod_learn = 0;
     if (!mod_target_ok(tg, p))
         return;
+
     if (re ? l >= 0 && (mod_retarget(l, tg, p) || (say_no_bb(S_ALREADY_A_LANE, S_ON_THAT_KNOB), 0)) : mod_add(tg, p)) {   /* (back to the Lanes page, the lane picked) */
         uint8_t keep = ui.mod_lane;
         track_select(AUX_MOD);
@@ -3786,6 +4421,23 @@ static void mod_learned(int tg, int p)           /* LEARN armed, a knob turned b
         ui.held = 0;
         ui.mod_lane = keep;
     }
+}
+/* the LFO's target cleared at step s (its control's lock): its module's lock goes with it; its start cleared: the target's
+ * module stays while the target is locked there */
+static void lfo_unlock(int trk, int pt, int p, int s)
+{
+    const uint8_t *par = proj.trk[trk].par;
+    const int lx = lfind(trk, pt, TP_LX, s), lm = lfind(trk, pt, TP_LDEST, s);
+    uint8_t *m;
+    if (lm < 0 || par[TP_ENGINE] == EG_MIDI || !lfo_aims(par))
+        return;
+    m = &pats.lane[lm].val[LV(s)];
+    if (*m == LOCK_NONE)
+        return;
+    if (p == TP_LX)
+        *m = (*m ^ par[TP_LDEST]) & LD_FREE ? (uint8_t)((*m & LD_FREE) | (par[TP_LDEST] & 3)) : LOCK_NONE;
+    else if (p == TP_LDEST)
+        *m = lx >= 0 && pats.lane[lx].val[LV(s)] != LOCK_NONE ? (uint8_t)((*m & 3) | (par[TP_LDEST] & LD_FREE)) : LOCK_NONE;
 }
 /* SEL held, a knob turned: that knob's automation (its motion and locks) cleared, from the pattern, or from the steps
  * held (the lock editor's knob) */
@@ -3810,11 +4462,17 @@ static void knob_clear(int k)
         for (int i = 0; i < 16; i++)
             if (ui.held >> i & 1u) {
                 n += pats.lane[ln].val[LV(step_shown(i))] != LOCK_NONE;
-                pats.lane[ln].val[LV(step_shown(i))] = LOCK_NONE;
+                if (p == TP_LX || p == TP_LDEST)
+                    lfo_unlock(trk, pt, p, step_shown(i));
+                if (p != TP_LDEST || is_midi(trk) || !lfo_aims(proj.trk[trk].par))
+                    pats.lane[ln].val[LV(step_shown(i))] = LOCK_NONE;
             }
         ui.held_used = 1;
     } else {
-        for (int q = 0; q < NQUART; q++)          /* (its lane on every page) */
+        const int aim = !is_midi(trk) && lfo_aims(proj.trk[trk].par);
+        for (int s = 0; aim && (p == TP_LX || p == TP_LDEST) && s < NQUART * PAGE_STEPS; s++)
+            lfo_unlock(trk, pt, p, s);
+        for (int q = 0; !(aim && p == TP_LDEST) && q < NQUART; q++)   /* (its lane on every page) */
             if ((ln = lfind(trk, pt, p, q * PAGE_STEPS)) >= 0)
                 lclear(ln);
         n = 1;
@@ -4270,6 +4928,17 @@ static __attribute__((noinline)) int knob_reset(int k)
     if (sl_page()) {
         if (!sl_reset(k))
             return 1;
+#if LOOM_SKETCH
+    } else if (clip_rack(pg) || pg == P_CLIP_MIX) {
+        if (bus_fx(pg) || (pg == P_CLIP_FX && clips.rack < 4)) {
+            int ef = rack_current();
+            if (k != 3 && ef < NEF && !EFX[ef].word[k]) return 1;
+            rack_put(SL_K1 + k, rack_default(ef, k));
+        } else {
+            clip_sound_t s = clip_sound(clips.slot);
+            clip_knob(k, k < 2 ? -100 : k == 2 ? 64 - s.pan : 100 - s.level, 0);
+        }
+#endif
     } else if (slot_pg(pg) >= 0 || (pg == P_ENGINE && is_fx(trk))) {   /* a slot's three knobs and its mix */
         uint8_t mp[NTP];
         int st, q, v;
@@ -4279,9 +4948,10 @@ static __attribute__((noinline)) int knob_reset(int k)
         if (j != SL_MIX && tp_info_par(TP_SLOT[q][j], par)->name[0] == '-')
             return 1;                            /* (no such knob) */
         v = j != SL_MIX ? EFX[ef].def[k] : st < 0 ? project_master_def(MS_CMIX)
-                                         : is_fx(st) ? tp_info_par(TP_LEVEL, par)->def : q ? 127 : 100;
+                                         : is_fx(st) ? tp_info_par(TP_LEVEL, par)->def : 127;   /* (100 %, as a
+                                                                  * new track's: insert 1 went to 79 %, #112) */
         slot_put(sp, j, v);
-    } else if (pg == P_MASTER || pg == P_MFILT || pg == P_MASTER3) {
+    } else if (pg == P_MASTER || pg == P_MFILT || pg == P_MASTER3 || (pg == P_THROWS && k > 0)) {
         const int m = mst_m(pg, k);
         master_to(m, project_master_def(m));
     } else if (pg == P_SENDS || (pg >= P_ENGINE && pg <= P_MIX && pg != P_THROWS && pg != P_WEAVE &&
@@ -4291,7 +4961,11 @@ static __attribute__((noinline)) int knob_reset(int k)
         p = tp_page_param(pg, k, trk);
         if (p < 0)
             return 1;
-        set_tp(trk, p, tp_info_par(p, proj.trk[trk].par)->def);
+        if (!is_aux(trk) && !is_midi(trk) && (p == TP_LX || p == TP_LDEST) && lfo_aims(proj.trk[trk].par)) {
+            const int o = proj.trk[trk].par[TP_LDEST];   /* (the target: the cutoff; the start: on each note) */
+            lfo_put(trk, p == TP_LX ? LD_FILTER | (o & LD_FREE) : o & 3, p == TP_LX ? 0 : proj.trk[trk].par[TP_LX]);
+        } else
+            set_tp(trk, p, tp_info_par(p, proj.trk[trk].par)->def);
     } else
         return 0;
     memset(kk, 0, sizeof kk);
@@ -4301,12 +4975,42 @@ static __attribute__((noinline)) int knob_reset(int k)
 }
 static void knob_do(int k, int32_t e)
 {
+#if LOOM_SKETCH
+    if (clip_comparing()) { touch(k); clip_knob(k, e, e); return; }
+#endif
     int trk = sel_trk(), p;
     const int32_t one = e;
+    if (k == 0 && panel_seek_shift()) {          /* input already consumed HOME; no acceleration or pattern edit */
+        if (!ui.chordmode)
+            step_jog(one, 0);
+        return;
+    }
     e = accel(EN_K1 + k, e);
     touch(k);
     if (home_held())                             /* (HOME as shift: its release opens no page) */
         ui.btn_used |= 1u << B_HOME;
+#if LOOM_SKETCH
+    if (ui.page == P_REFERENCE) {
+        if (rec_settings()) rec_knob(k, e);
+        else if (k < 2) ref_turn(k ? REF_END : REF_START, one);
+        else if (k == 2) ref_send(REF_SET_LOOP, one > 0);
+        return;
+    }
+    if (clip_bus() && !rec_settings()) {
+        if (k == 3) {
+            int old = 100 - clip_gain_pct();
+            clip_mix_edit(CL_ATTEN, old, home_held() ? 0 : clampi(old - e, 0, 100), 0);
+        }
+        return;
+    }
+    if (clips_page() || ui.page == P_CLIP_MIX) {
+        if (rec_settings()) rec_knob(k, e);
+        else if ((ui.page == P_CLIP_FX || ui.page == P_CLIP_MIX) && home_held() && !lst.open) knob_reset(k);
+        else if (bus_fx(ui.page) || (ui.page == P_CLIP_FX && clips.rack < 4)) slot_turn(ui.page, SL_K1 + k, e);
+        else clip_knob(k, e, one);
+        return;
+    }
+#endif
     if ((ui.btn >> B_SEL & 1u) && !lst.open && !ui.ask && ui.page != P_MOD) {   /* SEL held: the knob's automation
                                                                                 * cleared */
         knob_clear(k);
@@ -4319,7 +5023,7 @@ static void knob_do(int k, int32_t e)
         rec_knob(k, e);
         return;
     }
-    if (ui.lockpg) {
+    if (ui.lockpg || cursor_locks()) {
         lock_knob(k, e);
         return;
     }
@@ -4364,6 +5068,8 @@ static void knob_do(int k, int32_t e)
     case P_THROWS:
         if (k == 0)
             set_tp(AUX_PUNCH, TP_E1, clampi(proj.trk[AUX_PUNCH].par[TP_E1] + (e > 0 ? 1 : -1), 0, 1));
+        else
+            master_knob(k, e);
         return;
     case P_WEAVE:
         weave_set(trk, k == 0 ? clampi(wv_from(trk) + (e > 0 ? 1 : -1), 0, NSEQT) : -1,
@@ -4412,14 +5118,22 @@ static void knob_do(int k, int32_t e)
         }
     }
 #endif
-    set_tp(trk, p, tp_turn(trk, p, k, e));
+    if (!is_aux(trk) && (p == TP_LX || p == TP_LDEST) && lfo_aims(proj.trk[trk].par)) {
+        int m = proj.trk[trk].par[TP_LDEST], x = proj.trk[trk].par[TP_LX];
+        lfo_turn(proj.trk[trk].par, p, e, &m, &x);
+        lfo_put(trk, m, x);
+        if (p == TP_LX && seq.rec && playing() && !is_aux(sel_trk()))
+            seq_rec_knob(&seq, trk, TP_LDEST, proj.trk[trk].par[TP_LDEST]);
+    } else
+        set_tp(trk, p, tp_turn(trk, p, k, e));
     if (seq.rec && playing() && !is_aux(sel_trk()))
         seq_rec_knob(&seq, trk, p, proj.trk[trk].par[p]);
 }
 static void knob(int k, int32_t e)               /* a knob turned by hand: what it changes goes out as its CC */
 {
     uint8_t was = cc_hand;
-    int tg, p = seq.mod_own && !home_held() && !(ui.btn >> B_SEL & 1u) ? knob_target(k, &tg) : -1, v;
+
+    int tg, p = !clip_comparing() && seq.mod_own && !home_held() && !(ui.btn >> B_SEL & 1u) ? knob_target(k, &tg) : -1, v;
     if (p >= 0 && (v = seq_mod_value(&seq, tg, p)) >= 0) {   /* a MOD lane holds it: the knob takes over from the
                                                   * value playing (its own value, turned, what MOD gives back to) */
         if (tg == MODT_MST)
@@ -4443,6 +5157,14 @@ static void presets(int32_t e)
         return;
     }
     switch (ui.page) {
+#if LOOM_SKETCH
+    case P_CLIPS: case P_CLIP_EDIT: case P_CLIP_FX:
+        if (ui.page == P_CLIP_FX) {
+            if (clips.rack < 4) slot_effect(P_CLIP_FX, 0, d);
+        }
+        else if (!clips.op) clip_request(d > 0 ? CL_NEXT : CL_PREV);
+        break;
+#endif
     case P_ARRANGE:
         scene_go(scene_next(d), scene_when());
         break;
@@ -4477,6 +5199,10 @@ static void presets(int32_t e)
     case P_MIX:
         track_step(d);
         break;
+    case P_CLIP_MIX:
+        if (!mix_fx) break;
+        /* fall through */
+    case P_BUS1: case P_BUS2:
     case P_FX1: case P_FX2: case P_MASTER2: case P_CHARACTER: case P_INSERT:   /* a slot's effect: the catalog in
                                                   * its groups, the next at its defaults */
         slot_effect(ui.page, 0, d);
@@ -4551,7 +5277,7 @@ static const char *list_sec;                    /* the reader: the section it na
                                                  * another) */
 static int list_key(void)                         /* -1: not kept (a held step's list, a submenu, a Bluetooth list) */
 {
-    if (lst.bt || lst.sub || (steps_page(ui.page) && ui.held && is_seqt(sel_trk())))
+    if (lst.bt || lst.sub || clips_page() || (steps_page(ui.page) && ui.held && is_seqt(sel_trk())))
         return -1;
     return page_group(ui.page);
 }
@@ -4589,6 +5315,7 @@ static void list_enter(int sm)                    /* SEL on a submenu's row: it 
 static void list_back(void)
 {
     const int bt_was = lst.bt, sub_was = lst.sub;
+
     if (bt_was)
         lst.bt = 0;
     else if (sub_was)
@@ -4602,8 +5329,9 @@ static void list_back(void)
     list_build();
     list_first();
     for (int r = 0; r < lst.n; r++)
-        if (bt_was ? lst.row[r].kind == LK_ACTION && lst.row[r].id == (bt_was == 1 ? A_BT_ADEV : A_BT_DEVICE)
-                   : lst.row[r].kind == LK_MENU && lst.row[r].id == sub_was) {
+        if (bt_was ? lst.row[r].kind == LK_ACTION && lst.row[r].id == A_BT_DEVICE
+                   : sub_was == SM_LFOT ? lst.row[r].kind == LK_KNOB && lst.row[r].id == (P_LFO << 2 | 3)
+                                        : lst.row[r].kind == LK_MENU && lst.row[r].id == sub_was) {
             lst.sel = (uint8_t)r;
             break;
         }
@@ -4629,7 +5357,15 @@ static int eg_step(int e, int d)
 static void list_open(void)
 {
     met_from = 0xFF;
+
     int a = -1, k;
+#if LOOM_SKETCH
+    if (clips_page()) {
+        clip_leave();   /* stop a stopped preview, never the backing */
+        int held = clip_held();
+        if (held >= 0) clip_consume_key(held);
+    }
+#endif
     lst.open = 1;
     lst.bt = 0;
     lst.sub = SM_TOP;
@@ -4722,6 +5458,7 @@ static int list_reset(int id)
     set_tp(t, q, tp_info_par(q, proj.trk[t].par)->def);
     return 1;
 }
+
 static void list_change_do(int32_t e)
 {
     int d = e > 0 ? 1 : -1, id;
@@ -4752,6 +5489,17 @@ static void list_change_do(int32_t e)
         if (list_reset(id))
             return;
     }
+    if (id >= A_NEW_TEMPO && id <= A_NEW_LENGTH) {
+        unsigned bit = NEW_STOCK_TEMPO << (id - A_NEW_TEMPO);
+        unsigned value = d > 0 ? proj.new_stock | bit : proj.new_stock & ~bit;
+        if (value != proj.new_stock) {
+            proj.new_stock = (uint8_t)value;
+            proj.rsv[9] |= NEW_PREFS_VALID;
+            mark_dirty();
+            if (!playing() && proj_slot < NPROJ) save_project(proj_slot);
+        }
+        return;
+    }
     for (uint32_t i = 0; i < sizeof BIT_SET / sizeof BIT_SET[0]; i++)
         if (BIT_SET[i].id == id) {
             const bit_set_t *b = &BIT_SET[i];
@@ -4762,7 +5510,7 @@ static void list_change_do(int32_t e)
             if (id == A_LOOP_FREE)
                 seq.loop_free = (uint8_t)((proj.rsv[2] & LOOP_FREE) != 0);
             mark_dirty();
-            if (id == A_AUTOSAVE && !playing() && proj_slot < NPROJ)
+            if ((id == A_AUTOSAVE || id == A_NEW_BOOT || id == A_NEW_COUNT) && !playing() && proj_slot < NPROJ)
                 save_project(proj_slot);
             return;
         }
@@ -4774,8 +5522,18 @@ static void list_change_do(int32_t e)
             {&ui.pick_slot,   A_SAVE_PRESET, NUSER_PRESETS, 1},
             {&ui.pick_kslot,  A_SAVE_KIT,    NUSER_KITS,    1},
             {&ui.pick_save,   A_SAVE_TO,     NPROJ,         1},
-            {&proj.usb_full,  A_USB_AUDIO,   3,             2},
         };
+        if (id == A_USB_AUDIO) {                  /* keep the mode that reconnects USB at the end */
+            const int old = proj.usb_full;
+            int i = old == 3 ? USB_PHONE_CAPTURE : old == USB_PHONE_CAPTURE ? 3 : old;
+            i = clampi((i < USB_AUDIO_MODES ? i : 0) + d, 0, USB_AUDIO_MODES - 1);
+            const int mode = i == 3 ? USB_PHONE_CAPTURE : i == USB_PHONE_CAPTURE ? 3 : i;
+            if (mode != old) {
+                proj.usb_full = (uint8_t)mode;
+                mark_dirty();
+            }
+            return;
+        }
         if (id == A_KIT) {                        /* KIT: the kits, custom first when edited; heard when the knob
                                                    * rests (#78) */
             const int t = sel_trk();
@@ -4798,7 +5556,7 @@ static void list_change_do(int32_t e)
                 if (fl & 4)
                     v = v < n ? v : (id == A_CLEAR ? v % n : 0);
                 v = fl & 1 ? (v + d + n) % n : clampi(v + d, 0, n - 1);
-                if ((fl & 2) && (id != A_USB_AUDIO || v != *UPICK[i].p))
+                if (fl & 2)
                     mark_dirty();
                 *UPICK[i].p = (uint8_t)v;
                 return;
@@ -4847,21 +5605,10 @@ static void list_change_do(int32_t e)
         break;
     }
     case A_PRESET: ui.pick_preset = (uint16_t)((ui.pick_preset + d + NPRESETS) % (NPRESETS ? NPRESETS : 1)); break;
-    case A_BT_AUDIO:
-        if (bt.want != (uint8_t)(d > 0))
-            bt_audio_set(d > 0);
-        break;
     case A_BT_MIDI:
         if (bt.midi != (uint8_t)(d > 0))
             bt_midi_set(d > 0);
         break;
-    case A_BT_FORGET: {
-        int n = 0;
-        while (n < 4 && BTA(known)(n, 0))
-            n++;
-        ui.pick_bt = (uint8_t)(n ? (ui.pick_bt + d + n) % n : 0);
-        break;
-    }
 #if FM1B_USB_DRIVE
     case A_USB_HOST:                             /* USB PORT: the FM-1's setting, saved (every start the computer's
                                                   * first all the same: app.c drive_poll); standard: CARD the m-card */
@@ -4880,14 +5627,31 @@ static void list_change_do(int32_t e)
         plat_usb_host(d > 0);
         break;
 #endif
+    case A_ENTRY_VEL:
+        proj.entry_mode = d > 0 ? ENTRY_FIXED : ENTRY_PLAYED;
+        mark_dirty();
+        break;
+    case A_FIXED_VEL:
+        proj.fixed_vel = (uint8_t)clampi(proj.fixed_vel + e, 1, 127);
+        mark_dirty();
+        break;
     case A_COUNT_IN:
-        proj.rsv[0] = (uint8_t)((proj.rsv[0] & 0xF0u) | (uint32_t)clampi(count_in() + d, 0, NCIN - 1));
+        set_count_in(clampi(count_in() + d, 0, NCIN - 1));
         mark_dirty();
         break;
-    case A_SYNC:                                 /* (rsv[9]'s high four bits: SYNC_MS's index, 0 auto) */
-        proj.rsv[9] = (uint8_t)((proj.rsv[9] & (SYNC_AT - 1u)) | (uint32_t)clampi((int)(proj.rsv[9] / SYNC_AT) + d, 0, 15) * SYNC_AT);
+    case A_SYNC:                                 /* high nibble: SYNC_MS index, 0 auto */
+        proj.new_stock = (uint8_t)((proj.new_stock & (SYNC_AT - 1u)) |
+                                   (uint32_t)clampi((int)(proj.new_stock / SYNC_AT) + d, 0, 15) * SYNC_AT);
+        proj.rsv[9] |= NEW_PREFS_VALID;
         mark_dirty();
         break;
+    case A_SCENE_AT: {
+        const int k = clampi(scene_at() + d, 0, 3);
+        proj.rsv[2] = (uint8_t)((proj.rsv[2] & ~SCENES_AT_END) | (k == 3 ? SCENES_AT_END : 0u));
+        proj.rsv[3] = (uint8_t)((proj.rsv[3] & ~(SCENES_AT_2 | SCENES_AT_4)) | (k == 1 ? SCENES_AT_2 : k == 2 ? SCENES_AT_4 : 0u));
+        mark_dirty();
+        break;
+    }
     case A_AUDITION:
         proj.rsv[9] = (uint8_t)((proj.rsv[9] & ~(AUD_ALWAYS | AUD_NEVER)) |
                                 (uint32_t)((clampi(audition() + d, 0, 2) + 2) % 3) * AUD_ALWAYS);
@@ -4944,6 +5708,19 @@ static void list_change_do(int32_t e)
         set_tp(t, q, v);
         break;
     }
+#if LOOM_SKETCH
+    case A_CLIP_DEFAULT:
+        if (!clips.op && clips.count) clip_pick(clampi(clips.take + d, 1, clips.count));
+        break;
+    case A_CLIP_NOISE: {
+        int i = clips.slot, old = clip_noise(clip_row(CLIP_MIX_ROW, 0), i);
+        clip_mix_edit(CL_NOISE + clip_col(i), old, clampi(old + (int)accel(EN_ALGO, e), 0, 100), CL_NOISE_DEFAULT);
+        break;
+    }
+    case A_CLIP_TIME: case A_CLIP_SPACE:
+        clip_knob(4 + id - A_CLIP_TIME, d, d);
+        break;
+#endif
     case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
         slot_turn(list_slot_pg(), SL_X1 + id - A_SLOT_X1, accel(EN_ALGO, e));
         break;
@@ -5007,6 +5784,7 @@ static void list_change_do(int32_t e)
         }
         pats.song.meter = (uint8_t)clampi(pats.song.meter + d, 0, NMETER - 1);
         meter_fit(&pats, &met_lens, met_from, pats.song.meter, 1);
+        seq.mod_edit = 1;
         if (ui.bar)
             ui.bar = ui.bar_cut = 0;
         mark_dirty();
@@ -5135,9 +5913,10 @@ static void act_paste(int locks_only)
         ui.held_used = 1;
     } else if (clip_kind == CK_BAR) {
         tpat_t *tp = tpat(trk);
-        ok = paste_steps(trk, pt, ui.bar * 16, clip_from, 16, locks_only);
-        if (!locks_only && tp_len(tp) < (ui.bar + 1) * 16)
-            tp_len_set(tp, ((ui.bar + 1) * 16));
+        int base = step_base();
+        ok = paste_steps(trk, pt, base, clip_from, 16, locks_only);
+        if (!locks_only && tp_len(tp) < base + 16)
+            tp_len_set(tp, base + 16);
     } else
         ok = paste_steps(trk, pt, 0, 0, NSTEP, 1);
     mark_dirty();
@@ -5234,7 +6013,7 @@ static void act_copy_empty(void)
 /* CLEAR BAR: the bar shown, its notes and locks (the pattern keeps its length) */
 static void act_clear_bar(void)
 {
-    int trk = sel_trk(), pt = cur_pat(trk), b = ui.bar % (NSTEP / 16);
+    int trk = sel_trk(), pt = cur_pat(trk), b = step_base() / 16 % (NSTEP / 16);
     tpat_t *tp = tpat(trk);
     char t[8];
     undo_keep();
@@ -5317,6 +6096,9 @@ static void act_paste_scene(void)
     if (src < 0 || src >= NSCENE || src == n || !pats.scene[src].used)
         return;
     undo_arr();
+#if LOOM_SKETCH
+    if (!clip_copy(n, src)) return;
+#endif
     pats.scene[n] = pats.scene[src];
     pats.scene[n].used = 1;
     pats.scene_mod[n] = pats.scene_mod[src];
@@ -5328,7 +6110,7 @@ static void act_paste_scene(void)
 static void act_dup_bar(void)
 {
     tpat_t *tp = tpat(sel_trk());
-    int b = ui.bar;
+    int b = step_base() / 16;
     if (b >= NSTEP / 16 - 1) {
         say_no_bb(S_NO_ROOM, S_N_16_BARS_AT_MOST);
         return;
@@ -5472,6 +6254,17 @@ static __attribute__((noinline)) void act_scramble(void)   /* a random sound: th
     mark_dirty();
 }
 static void do_save_preset(void) { save_user_preset(ui.ask_arg); }
+static void current_preset(int trk, user_preset_t *up)
+{
+    memset(up, 0, sizeof *up);
+    up->engine = proj.trk[trk].par[TP_ENGINE];
+    memcpy(up->par, proj.trk[trk].par, NTP_SOUND);
+    for (int k = 0; k < PS_N - NTP_SOUND; k++)   /* (the sound past par[0..NTP_SOUND): PS_X's order) */
+        (&up->o2fine)[k] = proj.trk[trk].par[PS_X[k]];
+    memcpy(up->name, proj.trk[trk].name, NAME_LEN);
+    if (!up->name[0])
+        s_cat(up->name, EG_NAME[proj.trk[trk].par[TP_ENGINE] % NENGINE]);
+}
 static void save_user_preset(int slot)
 {
     int trk = sel_trk();
@@ -5479,14 +6272,7 @@ static void save_user_preset(int slot)
     if (is_aux(trk))
         return;
     user_preset_t up;
-    memset(&up, 0, sizeof up);
-    up.engine = proj.trk[trk].par[TP_ENGINE];
-    memcpy(up.par, proj.trk[trk].par, NTP_SOUND);
-    for (int k = 0; k < PS_N - NTP_SOUND; k++)   /* (the sound past par[0..NTP_SOUND): PS_X's order) */
-        (&up.o2fine)[k] = proj.trk[trk].par[PS_X[k]];
-    memcpy(up.name, proj.trk[trk].name, NAME_LEN);
-    if (!up.name[0])
-        s_cat(up.name, EG_NAME[proj.trk[trk].par[TP_ENGINE] % NENGINE]);
+    current_preset(trk, &up);
     if (user_preset_set(slot, &up) != 0) {
         say_not_saved();
         return;
@@ -5748,11 +6534,9 @@ static void act_save_kit(int slot)
 static void do_clear_song(void)
 {
     undo_arr();
-    {
-        const uint8_t m = pats.song.meter;       /* (the project's time signature stays) */
-        memset(&pats.song, 0, sizeof pats.song);
-        pats.song.meter = m;
-    }
+    /* Keep the project's meter and CLIPS bank format. */
+    pats.song.len = pats.song.loop = 0;
+    memset(pats.song.slot, 0, sizeof pats.song.slot);
     ui.name_slot = 0;
     mark_dirty();
     say_bb(S_CLEARED, S_SONG);
@@ -5764,6 +6548,9 @@ static void act_clear_scene(void)
     int n = ui.ask_arg % NSCENE, to = -1;
     char t[16];
     undo_arr();
+#if LOOM_SKETCH
+    clip_drop(n);
+#endif
     if (seq.cue == n)
         engine_scene(cur_scene(), SCENE_BAR);    /* (cued: the cue is off) */
     if (n == cur_scene()) {
@@ -5778,6 +6565,7 @@ static void act_clear_scene(void)
             memset(pats.scene[n].pat, 0, sizeof pats.scene[n].pat);   /* (the brain's key stays) */
             pats.scene[n].mute = 0;
             pats.scene[n].weave = 0;
+            pats.scene[n].lead = pats.scene[n].trim = 0;
             pats.scene_mod[n] = 0;
             to = n;
         } else {
@@ -5811,8 +6599,12 @@ static int save_project(int slot)
         say_no_bb(S_STOP_RECORDING, S_TO_SAVE);
         return -1;
     }
+    uint8_t previous = proj_slot;
     rc = project_save(slot);
     if (rc != 0) {
+        /* project_save selects its destination before checking storage. A
+         * failed SAVE TO must not enable autosave on an unslotted sketch. */
+        if (previous >= NPROJ) proj_slot = previous;
         say_not_saved();
         return rc;
     }
@@ -5843,7 +6635,18 @@ static void act_save_slot(int slot)
 }
 static void after_load(void)
 {
-    bt_keep(bt.want);                            /* (Bluetooth stays as it is, whichever project) */
+#if LOOM_SKETCH
+    /* A different working project cannot inherit an unsaved audition. */
+    smp_tracks &= sk_pinned();
+    clip_reset();
+    if (clips_page()) ui.page = P_STEPS;
+    rolling.session++;
+    sketch_baselines();
+    rolling.played = 0;
+    rolling.pending = 1;
+#endif
+    scrub_clear();
+    bt_keep();                                  /* (Bluetooth MIDI stays as it is, whichever project) */
     project_apply();
     apply_brain();
     for (int t = 0; t < NSEQT; t++)
@@ -5861,16 +6664,45 @@ static void after_load(void)
     ui.chordmode = 0;
     ui.bar = 0;
 }
-static void do_load_proj(void)
+#if LOOM_CARD
+/* a project just opened (or the FM-1 started) whose slice starts are not in the flash yet: the header says so until they
+ * are. PLAY works meanwhile, but a slice's first hits then start late, from the card (fm1-base cstore.c cse_tick) */
+static uint8_t prep_on = 1;                      /* (1 just opened, 2 followed since) */
+static void prep_tick(void)
 {
-    int slot = ui.ask_arg % NPROJ;
+    const uint32_t now = plat_ms();
+    const int shown = now < ui.msg_until, ours = shown && bpe_has_prefix(ui.msg[0], S_PREPARING_SAMPLES);
+    static uint32_t busy_t;                      /* (when some were last to come: a file just loaded has its slice starts
+                                                  * looked at up to 250 ms later) */
+    if (!prep_on)
+        return;
+    if (cse_slices_due() || cse_loading(-1) || prep_on == 1) {
+        busy_t = now;
+        prep_on = 2;
+    }
+    if (shown && !ours)                          /* (the message before it, "LOADED slot 7", its time first) */
+        return;
+    if (playing() || now - busy_t > 600u) {
+        prep_on = 0;
+        if (ours)
+            ui.msg_until = now;
+    } else if (ours) {
+        if (ui.msg_until - now < 300u)
+            ui.msg_until = now + 1300u;              /* (not every pass: the header is drawn again at each change) */
+    } else if (cse_slices_due())
+        say_b(S_PREPARING_SAMPLES);
+}
+#endif
+static int load_proj_slot(int slot)
+{
     char t[16];
     engine_transport(0);
     engine_panic();
     project_device_get();                        /* (Setup's settings and the theme are the FM-1's, not the project's:
                                                   * they stay, and the touch below keeps them in the slot that opens
                                                   * at power-on) */
-    if (project_load(slot) != 0) {
+    int rc = project_load(slot);
+    if (rc != 0) {
         project_device_put();
         say_no_bb(proj_slot >= NPROJ ? S_OLD_FORMAT : S_EMPTY_SLOT, S_DEFAULTS_LOADED);
     } else {
@@ -5884,9 +6716,138 @@ static void do_load_proj(void)
     after_load();
 #if LOOM_CARD
     lcard_project(slot);                          /* (its card samples' starts into the flash, the others' freed) */
+    prep_on = 1;
 #endif
     ui.dirty = 0;
+    return rc;
 }
+static void do_load_proj(void) { (void)load_proj_slot(ui.ask_arg % NPROJ); }
+#if FM1B_MAPPS
+/* RECORD SAMPLE: the Sampler (app/sampler: m-apps' apps/sampler, a pre-release that m-apps' own takes the place of) opened for
+ * a sample knob in this project's colors, and what it saved put there (fm1-base lib/mapp.h). The project is kept on the
+ * card (project_leave), the FM-1 restarts into the Sampler and back;
+ * where the sample goes is in the URL it gives back: loom8://sample?track=7&sound=0&knob=65&engine=10 (sound: a kit's
+ * drum; knob: the parameter, by its number in this build; engine: the track's then, checked). The file is in the list by
+ * then, and taken as the browser takes one (fb_enter), once nothing else loads */
+static struct { uint8_t on, trk; uint16_t p, pos; } sback;
+static const char SAMPLER_APP[] = "SAMPLER";
+static const char SAMPLER_URL[] = "loom8://sample?track=";
+static uint32_t url_num(const char *s, const char *name)   /* "name=N" in s: N (0: none) */
+{
+    for (; *s; s++) {
+        uint32_t k = 0, v = 0;
+        while (name[k] && s[k] == name[k])
+            k++;
+        if (!name[k]) {
+            for (s += k; *s >= '0' && *s <= '9' && v < 100000u; s++)
+                v = v * 10u + (uint32_t)(*s - '0');
+            return v;
+        }
+    }
+    return 0;
+}
+static char *hex4_s(uint32_t v, char *e)
+{
+    for (int k = 12; k >= 0; k -= 4)
+        *e++ = "0123456789abcdef"[v >> k & 15u];
+    *e++ = ' ';
+    return e;
+}
+static void sampler_open(void)
+{
+    char url[MAPP_BACK], tag[8], look[9 * 5], *e;
+    const int trk = sel_trk(), p = tp_page_param(P_ENGINE, 0, trk);
+    if (p < 0 || is_aux(trk))
+        return;
+    engine_transport(0);
+    engine_panic();
+    if (project_leave(ui.dirty)) {                 /* (the project as it is, back after the restart: project.c) */
+        say_not_saved();
+        return;
+    }
+    e = s_cat(num_s((uint32_t)trk + 1u, s_cat(url, SAMPLER_URL)), "&sound=");
+    e = s_cat(num_s(is_drum(trk) ? ui.dsound % DL_NSOUND : 0u, e), "&knob=");
+    e = s_cat(num_s((uint32_t)p, e), "&engine=");
+    num_s(proj.trk[trk].par[TP_ENGINE], e);
+    num_s((uint32_t)trk + 1u, s_cat(tag, "T"));
+    const uint16_t colours[9] = {K_BG, K_PANEL, K_PANEL2, K_LINE, K_FAINT, K_DIM, K_TEXT, K_REC, trk_ink(trk)};
+    e = look;                                      /* (the sampler in this project's theme: base/docs/MAPPS.md) */
+    for (int k = 0; k < 9; k++)
+        e = hex4_s(colours[k], e);
+    e[-1] = 0;
+    const mapp_call_t call = {.from = APP_NAME, .tag = tag, .page = "EDIT", .look = look, .back = url,
+        .what = is_drum(trk) ? DL_SOUND_NAME[ui.dsound % DL_NSOUND] : EG_NAME[proj.trk[trk].par[TP_ENGINE] % NENGINE]};
+    if (mapp_call(SAMPLER_APP, &call) < 0) {
+        project_away_drop();
+        say_no_bb(S_NO_SAMPLER, S_PUT_THE_SAMPLER_ON_THE_CARD);
+    }
+}
+static void act_rec_sample(void)
+{
+    if (plat_sd_state() != 1 || !mapp_there(SAMPLER_APP))
+        say_no_bb(plat_sd_state() != 1 ? S_NO_CARD : S_NO_SAMPLER,
+                  plat_sd_state() != 1 ? S_PUT_THE_M_CARD_IN : S_PUT_THE_SAMPLER_ON_THE_CARD);
+#if FM1B_USB_DRIVE
+    else if (plat_drive() == PLAT_DRIVE_USB)       /* (the sampler needs the USB port and the m-card) */
+        say_no_bb(S_NO_SAMPLER, S_SET_CARD_TO_M_CARD);
+#endif
+    else if (cse_loading(-1))
+        say_no_bb(S_WAIT, S_A_SAMPLE_IS_LOADING);
+    else if (seq.rec || seq.rec_wait)
+        say_no_bb(S_STOP_RECORDING, S_TO_SAVE);
+    else {
+        lst.open = 0;
+        sampler_open();
+    }
+}
+static void sampler_back(void)                     /* at the start, the card read: the sampler's answer, if there is one */
+{
+    mapp_reply_t r;
+    const int got = plat_sd_state() == 1 ? mapp_reply(SAMPLER_APP, &r) : MAPP_NONE;
+    if (got == MAPP_NONE)
+        return;
+    const uint32_t trk = url_num(r.back, "track=") - 1u, p = url_num(r.back, "knob="), k = url_num(r.back, "sound=");
+    if (memcmp(r.back, SAMPLER_URL, sizeof SAMPLER_URL - 1u) || trk >= NTRK || p >= NTP)
+        return;                                    /* (another firmware's) */
+    track_select((int)trk);
+    ui.dsound = (uint8_t)(k % DL_NSOUND);
+    ui.page = P_ENGINE;
+    if (got == MAPP_SILENT)
+        say_no_bb(S_SAMPLER, S_IT_DIDN_T_START);
+    if (!s_eq(r.result, "saved") || memcmp(r.file, CS_SAMPLES "/", sizeof CS_SAMPLES))
+        return;
+    const char *const file = r.file + sizeof CS_SAMPLES;
+    const int at = clib_find(file);
+    if (at < 0) {
+        say_no_bs(S_CAN_T_READ, file);
+        return;
+    }
+    if (url_num(r.back, "engine=") != proj.trk[trk].par[TP_ENGINE] || tp_info_par((int)p, proj.trk[trk].par)->kind != PK_SAMPLE) {
+        say(file, "in /samples");                  /* (the track is another sound's now: the file is there to pick) */
+        return;
+    }
+    sback.on = 1;
+    sback.trk = (uint8_t)trk;
+    sback.p = (uint16_t)p;
+    sback.pos = (uint16_t)at;
+}
+static void sampler_take(void)                     /* (ui_frame) */
+{
+    char nm[CLIB_PATH];
+    if (!sback.on || cse_loading(-1))
+        return;
+    sback.on = 0;
+    if (clib_name(sback.pos, nm))
+        nm[0] = 0;
+    const int v = lcard_take(sback.pos);
+    if (v < 0) {
+        say_no_bs(v == -12 ? S_NO_SLOT_LEFT : v == -8 ? S_FLASH_FULL : S_CAN_T_READ, nm);
+        return;
+    }
+    set_tp(sback.trk, sback.p, v);
+    say("SAMPLE", nm);
+}
+#endif
 static uint32_t proj_seed = 1;
 static void do_random_sounds(void)               /* HOME's RANDOMIZE PRESETS: T2-T8 a new band, the patterns kept */
 {
@@ -5901,8 +6862,7 @@ static void new_proj(int slot)                   /* slot < 0: the first free one
 {
     engine_transport(0);
     engine_panic();
-    project_defaults();
-    project_random_sounds(plat_ms() * 2654435761u ^ proj_seed++);   /* a band of its own each time */
+    project_new(plat_ms() * 2654435761u ^ proj_seed++);
     after_load();
 #if LOOM_CARD
     lcard_project(-1);                            /* (no card samples: their starts freed) */
@@ -5911,7 +6871,7 @@ static void new_proj(int slot)                   /* slot < 0: the first free one
     proj_slot = PROJ_NOSLOT;
     if (slot >= 0 && slot < NPROJ)
         proj_slot = (uint8_t)slot;
-    else
+    else if (slot < 0)  /* NPROJ explicitly leaves the workspace unslotted after an unload. */
         for (int s = NPROJ - 1; s >= 0; s--)
             if (!project_exists(s) && !project_away(s))
                 proj_slot = (uint8_t)s;
@@ -5920,7 +6880,7 @@ static void new_proj(int slot)                   /* slot < 0: the first free one
         s_num(t, "slot ", (uint32_t)proj_slot + 1u);
         say_bs(S_NEW_PROJECT, t);
     } else
-        say_bb(S_NEW_PROJECT, S_NO_FREE_SLOT);
+        say_bb(S_NEW_PROJECT, slot == NPROJ ? S_REMOVED : S_NO_FREE_SLOT);
 }
 static void do_new_proj(void) { new_proj(-1); }
 static void do_new_proj_here(void) { new_proj(ui.ask_arg % NPROJ); }
@@ -5973,50 +6933,28 @@ static void act_remove_note(int row)             /* a step held: the row's note 
     mark_dirty();
     say_b(S_REMOVED);
 }
-/* ---- Bluetooth (bt.c): audio on or off, the lists' rows, and every frame what changed */
-static void bt_audio_set(int on)                 /* GLO's BT AUDIO: on connects the last device */
-{
-    bt_keep(on);
-    mark_dirty();
-    BTA(on)(on);
-    if (on && BTA(known)(0, 0) && !bt_linking(BTA(state)()) && BTA(state)() != PLAT_BTA_STREAMING) {
-        bt.cur = 0;
-        BTA(reconnect)(0);
-    }
-}
-static void bt_midi_set(int on)                  /* GLO's BT MIDI: off ends its links and stops advertising (the audio
-                                                  * goes on: the radio stays up for it) */
+/* ---- Bluetooth MIDI (bt.c): settings, device picker and link events */
+static void bt_midi_set(int on)
 {
     bt.midi = (uint8_t)(on != 0);
-    bt_keep(bt.want);
+    bt_keep();
     mark_dirty();
-    if (!on && lst.bt == 2)
+    if (!on && lst.bt)
         lst.open = 0;
+    midi_boot_search = on && plat_ble_last_match(-1);
+    midi_search_started = plat_ms();
     plat_ble_enable(on);
 }
-static void bt_list(int which)                   /* GLO's AUDIO DEVICE or MIDI DEVICE, SEL: its list */
+static void bt_list(void)
 {
-    if (which == 2 && plat_ble_linked() && !btdev_busy()) {   /* (one Bluetooth MIDI link at a time) */
+    if (plat_ble_linked() && !btdev_busy()) {     /* (one Bluetooth MIDI link at a time) */
         say_no_bb(S_NO_DEVICE, S_COMPUTER_CONNECTED);
         return;
     }
-    lst.bt = (uint8_t)which;
+    lst.bt = 1;
     lst.sel = lst.top = 0;
-    ui.pick_bt = 0;
     bt.t0 = plat_ms();
-    list_build();                                /* (on the first row past the note) */
-}
-static void do_bt_forget(void)
-{
-    int i = ui.ask_arg;
-    char nm[17];
-    if (!BTA(known)(i, nm))
-        return;
-    if (i == bt.cur && BTA(state)() != PLAT_BTA_OFF)
-        BTA(hangup)();                           /* (the device forgotten plays no more) */
-    BTA(forget)(i);
-    bt.cur = (uint8_t)(i < bt.cur ? bt.cur - 1 : i == bt.cur ? 0 : bt.cur);
-    say_bs(S_FORGOTTEN, nm);
+    list_build();
 }
 static void bt_row(void)                         /* a device's row, SEL (or SAVE): connect it */
 {
@@ -6026,81 +6964,56 @@ static void bt_row(void)                         /* a device's row, SEL (or SAVE
     int j = (int)((nm - bt_nm[0]) / (int)sizeof bt_nm[0]);
     if (j < 0 || j >= BT_ROWS)
         return;
-    if (lst.bt == 2) {
-        btdev_choose(j);
-        if (btdev_save() == BTDEV_CONNECTING)
-            say_bs(S_CONNECTING_3, btdev_name());
-        else
-            say_no_bb(S_NO_DEVICE, S_SEARCH_AGAIN);
-        return;
-    }
-    bt_keep(1);
-    mark_dirty();
-    BTA(on)(1);
-    if (bt_ix[j] & 0x80) {
-        bt.cur = (uint8_t)(bt_ix[j] & 0x7F);
-        BTA(reconnect)(bt.cur);
-    } else {
-        bt.cur = 0;                              /* (a new one becomes the last one) */
-        BTA(pick)(bt_ix[j]);
-    }
-    say_bs(S_CONNECTING_3, bt_nm[j]);
+    btdev_choose(j);
+    if (btdev_save() == BTDEV_CONNECTING)
+        say_bs(S_CONNECTING_3, btdev_name());
+    else
+        say_no_bb(S_NO_DEVICE, S_SEARCH_AGAIN);
 }
 static void bt_poll(void)
 {
-    int st, pk, up, ev;
+    int ev;
     if (!lst.open)
         lst.bt = 0;
-    up = lst.open ? lst.bt : 0;
-    if (bt.boot && plat_ble_state() == BLE_READY) {   /* power-on: the last device again, if audio was on */
+    int up = lst.bt;
+    if (bt.boot && plat_ble_state() == BLE_READY) {
         bt.boot = 0;
-        if (bt.want) {
-            BTA(on)(1);
-            if (BTA(known)(0, 0)) {
-                bt.cur = 0;
-                BTA(reconnect)(0);
-            }
-        }
-        if (!bt.midi)                            /* Bluetooth MIDI was off: off again (fm1-base starts it at every
-                                                  * power-on; the radio stays up for the audio) */
+        midi_boot_search = bt.midi && plat_ble_last_match(-1);
+        midi_search_started = plat_ms();
+        if (!bt.midi)
             plat_ble_enable(0);
     }
-    if (up == 1 && bt.list != 1) {               /* the audio list opened: look (not while a device is linked) */
-        BTA(on)(1);
-        st = BTA(state)();
-        if (!bt_linking(st) && st != PLAT_BTA_STREAMING)
-            BTA(scan)(1);
-    } else if (up != 1 && bt.list == 1) {        /* and closed: stop looking; off again if it was off */
-        if (BTA(state)() == PLAT_BTA_SCANNING)
-            BTA(scan)(0);
-        if (!bt.want)
-            BTA(on)(0);
+    /* The picker, an incoming computer link or BT OFF takes precedence. */
+    int auto_scan = midi_boot_search && !up && bt.midi && !plat_ble_linked() && !btdev_busy();
+    uint32_t elapsed = plat_ms() - midi_search_started;
+    if (elapsed >= 15000u) {
+        midi_search_started = plat_ms();
+        elapsed = 0;
     }
-    bt.list = (uint8_t)up;
-    st = BTA(state)();
-    if (st != bt.was) {
-        char nm[17];
-        if (!BTA(known)(bt.cur, nm))
-            nm[0] = 0;
-        if (st == PLAT_BTA_STREAMING)
-            say_bs(S_BT_AUDIO, nm);
-        else if (st == PLAT_BTA_REFUSED)
-            say_no_bb(S_BT_AUDIO, S_REFUSED);
-        else if (st == PLAT_BTA_FAILED && (bt_linking(bt.was) || bt.was == PLAT_BTA_STREAMING))
-            say_no_bb(S_BT_AUDIO, bt.was == PLAT_BTA_STREAMING ? S_CONNECTION_LOST : S_NO_ANSWER);
-        bt.was = (uint8_t)st;
+    auto_scan = auto_scan && elapsed < 5000u;  /* five seconds scanning, ten seconds idle */
+    btdev_page(up || auto_scan);
+    if (auto_scan) {
+        for (int i = 0; i < btdev_count(); i++) {
+            if (!plat_ble_last_match(i))
+                continue;
+            btdev_choose(i);
+            btdev_save();
+            midi_search_started = plat_ms() - 5000u; /* back off even if the attempt fails */
+            break;
+        }
     }
-    btdev_page(up == 2);                         /* the MIDI devices: looked for while their list is up */
     while ((ev = btdev_event()) != BTDEV_NONE)
-        if (ev == BTDEV_CONNECTED)
+        if (ev == BTDEV_CONNECTED) {
+            plat_ble_keep_last();
+            midi_boot_search = plat_ble_last_match(-1);
             say_bs(S_CONNECTED_2, btdev_name());
-        else if (ev == BTDEV_NO_ANSWER || ev == BTDEV_LOST)
+        } else if (ev == BTDEV_NO_ANSWER || ev == BTDEV_LOST)
             say_no(btdev_word(ev), btdev_name());
-    if (up == 2 && plat_ble_linked() && !btdev_busy()) {   /* a computer connected meanwhile: no devices */
+    if (up && plat_ble_linked() && !btdev_busy()) {        /* a computer connected meanwhile */
         lst.open = 0;
         say_no_bb(S_NO_DEVICE, S_COMPUTER_CONNECTED);
     }
-    pk = BT_PASSKEY();
+    int pk = BT_PASSKEY();
     if (pk != bt.pin) {                          /* the pairing code, said digit by digit (the header shows it) */
         bt.pin = pk;
         if (pk >= 0) {
@@ -6171,7 +7084,7 @@ static void action_run(int a)
         mod_lane_drop(pats.lane, l, a == A_MOD_CLEAR);   /* (every page's lane of it) */
         if (a == A_MOD_REMOVE && ui.mod_lane)
             ui.mod_lane--;
-        mod_edited();
+        mod_edited(l);
         say_bs(a == A_MOD_REMOVE ? S_REMOVED : S_CLEARED, t);
         break;
     }
@@ -6197,7 +7110,7 @@ static void action_run(int a)
     }
     case A_GO_FX1: case A_GO_FX2:                /* Sends: FX I's or FX II's page, GLO's */
         lst.open = 0;
-        ui.page = ui.glo_pg = (uint8_t)(a == A_GO_FX1 ? P_FX1 : P_FX2);
+        ui.page = ui.pg_last[G_GLO] = (uint8_t)(a == A_GO_FX1 ? P_FX1 : P_FX2);
         ui.touched = -1;
         break;
     case A_MOD_LEARN: case A_MOD_TLEARN:          /* the next knob turned by hand: a new lane's target, or the
@@ -6245,13 +7158,16 @@ static void action_run(int a)
         clip_trk = (uint8_t)sel_trk();
         clip_pat = (uint8_t)cur_pat(sel_trk());
         clip_kind = a == A_COPY_PAT ? CK_PAT : a == A_COPY_BAR ? CK_BAR : CK_STEP;
-        clip_from = (uint8_t)(a == A_COPY_BAR ? ui.bar * 16 : a == A_COPY_STEP ? step_shown(ui.held_first) : 0);
+        clip_from = (uint8_t)(a == A_COPY_BAR ? step_base() : a == A_COPY_STEP ? step_shown(ui.held_first) : 0);
         clip_ok = 1;
         ui.held_used = 1;
         say_bb(S_COPIED, a == A_COPY_PAT ? S_PATTERN_2 : a == A_COPY_BAR ? S_BAR_3 : S_STEP_2);
         break;
     case A_PASTE_PAT: act_paste_pat(); break;
     case A_SL_ADD: case A_SL_REMOVE: sl_edit(a == A_SL_ADD ? CE_ADD : CE_REMOVE, 0); break;
+#if FM1B_MAPPS
+    case A_REC_SAMPLE: act_rec_sample(); return;
+#endif
     case A_SL_START: case A_SL_SAMPLE: sl_edit(a == A_SL_START ? CE_START : CE_CLEAR, 4 << ui.sl_start); break;
     case A_CLEAR_STEP_LOCKS: step_clear_locks_held(); break;
     case A_CLEAR_STEP: step_clear_held(); break;
@@ -6334,6 +7250,13 @@ static void action_run(int a)
             say_no_bs(S_NO_MEMORY_2, EFX[ef].name);
             return;
         }
+#if LOOM_SKETCH
+        if (clip_rack(ui.page)) {
+            while (ef < NRACK && lst.row[lst.sel].u.name != rack_name(ef)) ef++;
+            slot_effect(ui.page, ef, 0);
+            break;
+        }
+#endif
         slot_effect(list_slot_pg(), ef, 0);
         break;
     }
@@ -6379,12 +7302,11 @@ static void action_run(int a)
     case A_RANDOM_SOUNDS: ask_b(S_NEW_SOUNDS_ON_T2_TO_T8, do_random_sounds); return;
     case A_SAVE_TO: act_save_slot(ui.pick_save % NPROJ); break;
     case A_CLEAR_SCENE: act_clear_scene_ask(); return;
+#if LOOM_SKETCH
+    case A_CLIP_REMOVE: clip_edit_ask(1); return;
+    case A_CLIP_CLEAR: clip_edit_ask(0); return;
+#endif
     case A_PANIC: engine_panic(); say_b(S_ALL_NOTES_OFF); break;
-    case A_BT_AUDIO:                             /* (ALGORITHM or SEL: on or off) */
-        bt_audio_set(!bt.want);
-        say_bb(S_BT_AUDIO, bt.want ? S_ON_2 : S_OFF);
-        return;
-    case A_BT_ADEV: bt_list(1); return;
     case A_BT_MIDI:                              /* (ALGORITHM or SEL: on or off) */
         bt_midi_set(!bt.midi);
         say_bb(S_BT_MIDI, bt.midi ? S_ON_2 : S_OFF);
@@ -6394,28 +7316,14 @@ static void action_run(int a)
             say_no_bb(S_BT_MIDI_OFF, S_TURN_IT_ON_FIRST);
             return;
         }
-        bt_list(2);
+        bt_list();
         return;
     case A_BT_DEV: bt_row(); break;
-    case A_BT_LOOK:
-        if (bt_linking(BTA(state)()) || BTA(state)() == PLAT_BTA_STREAMING)
-            BTA(hangup)();                       /* (looking ends the link: the radio does one or the other) */
-        BTA(on)(1);
-        BTA(scan)(1);
-        say_bb(S_LOOKING_2, S_FOR_HEADPHONES_OR_SPEAKERS);
-        return;
-    case A_BT_FORGET: {
-        char q[32], nm[17];
-        if (!BTA(known)(ui.pick_bt, nm))
-            return;
-        ui.ask_arg = ui.pick_bt;
-        s_cat2(bpe_cat(q, S_FORGET), nm, "?");
-        ask(q, do_bt_forget);
-        return;
-    }
     case A_BT_DISCONNECT:
-        if (btdev_save() == BTDEV_LET_GO)
+        if (btdev_save() == BTDEV_LET_GO) {
+            midi_boot_search = 0;  /* respect an intentional disconnect */
             say_bs(S_DISCONNECTED, btdev_name());
+        }
         break;
     default: break;
     }
@@ -6445,6 +7353,29 @@ static void list_sel(void)
         list_enter(lst.row[lst.sel].id);
         return;
     }
+    if (lst.row[lst.sel].kind == LK_KNOB && lst.row[lst.sel].id == (P_LFO << 2 | 3) && lfo_aims(proj.trk[sel_trk()].par)) {
+        list_enter(SM_LFOT);                         /* the LFO's TARGET: all of them, on the one in use */
+        for (int r = 0; r < lst.n; r++)
+            if (lst.row[r].val[0] == 'i')
+                lst.sel = (uint8_t)r;
+        list_scroll(1);
+        return;
+    }
+    if (lst.sub == SM_LFOT) {                        /* one picked: the LFO moves it */
+        const uint8_t *par = proj.trk[sel_trk()].par;
+        int m, x, r = -1, nth = 0;
+        for (int i = 0; i < lst.sel; i++)        /* (the row's place among them: two may have one name) */
+            nth += lst.row[i].kind == LK_ACTION;
+        for (int i = 0; i < NLFO_TARGET; i++)
+            if (lfo_target_at(par, i, &m, &x) && !nth--) {
+                r = i;
+                break;
+            }
+        if (r >= 0)
+            lfo_put(sel_trk(), is_midi(sel_trk()) ? par[TP_LDEST] : m | (par[TP_LDEST] & LD_FREE), x);
+        list_back();
+        return;
+    }
     if (lst.row[lst.sel].kind == LK_KNOB || (lst.row[lst.sel].kind == LK_PICK && pick_sets(lst.row[lst.sel].id))) {
         if (lst.sub)                                 /* (in a submenu: SEL goes back up, as HOME) */
             list_back();
@@ -6452,7 +7383,8 @@ static void list_sel(void)
             lst.open = 0;                            /* (a setting or a knob: ALGORITHM changed it; SEL is back) */
         return;
     }
-    if (lst.row[lst.sel].kind == LK_ACTION && list_key() < 0 && !lst.bt && lst.row[lst.sel].id != A_REMOVE_NOTE)
+    if (lst.row[lst.sel].kind == LK_ACTION && list_key() < 0 && !lst.bt &&
+        lst.row[lst.sel].id != A_REMOVE_NOTE && lst.row[lst.sel].id != A_EFFECT)
         held_act = lst.row[lst.sel].id;
     if (lst.row[lst.sel].kind == LK_ACTION || lst.row[lst.sel].kind == LK_PICK)
         action_run(lst.row[lst.sel].id);
@@ -6474,13 +7406,28 @@ static void save_key(int k)
     }
     act_save_slot(w);
 }
-static void input(void)
+/* Both sources update ui.keys before dispatch. Only panel presses (no strike
+ * velocity) can have a speculative note from the 1 kHz tick to settle. */
+static void key_edge(int k, int played)
 {
-    uint32_t btn = plat_buttons(), keys = tk_keys, ch, i;   /* (the keys as the tick saw them: app_tick) */
-    int32_t e, ev[NE];
-    ch = btn ^ ui.btn;
+    if (ui.keys >> k & 1u) {
+        ui.card = 0;
+        ui.btn_used |= ui.btn;
+        key_down(k, played);
+        if (!played) tk_settle(k);
+    } else if (ui.kmode[k] == KM_SAVE) {
+        ui.kmode[k] = KM_NONE;
+        save_key(k);
+    } else
+        key_up(k);
+}
+
+static uint32_t smc_buttons;
+static void button_edges(uint32_t btn)
+{
+    uint32_t i, ch = btn ^ ui.btn;
     ui.btn = btn;
-    if (ch || keys != ui.keys)
+    if (ch)
         sp_in_t = plat_ms();
     for (i = 0; i < NB; i++) {
         uint32_t m = 1u << i;
@@ -6493,9 +7440,38 @@ static void input(void)
             ui.btn_used |= btn & ~m;
             ui.btn_used &= ~m;
             ui.btn_t[i] = plat_ms();
+#if LOOM_SKETCH
+            if (clip_comparing()) {
+                if (i == B_PLAY && btn == m) clip_compare_play();
+                if (i == B_OCTDN && btn == m) clip_compare_clear();
+                /* A key press consumes OCT+; only a clean release loops one step. */
+                if (i == B_OCTUP) clip_cmp.anchor = -1;
+                if ((i != B_OCTUP && i != B_SEL && i != B_HOME && i != B_SEQ && i != B_EDIT && i != B_FX) || btn != m) ui.btn_used |= m;
+                continue;
+            }
+            if (btn == (1u << B_HOME | 1u << B_SAVE)) {
+                ui.btn_used |= btn;                /* never fall through to SAVE, even if offline */
+                if (i == B_SAVE || !(ch & (1u << B_SAVE)))  /* both down in one scan: send once */
+                    sketch_capture();
+                continue;
+            }
+#endif
             if (i == B_HOME && ui.ask) {
                 ask_end(0);
                 ui.btn_used |= m;
+                continue;
+            }
+            if (i == B_SEL && btn == (m | 1u << B_HOME) && (steps_page(ui.page) || clips_page()) &&
+                !ui.ask && !lst.open && !ui.held && can_seek()) {
+                ui.btn_used |= btn;
+                if (playing()) seek_pause(0);
+                else seek_resume(0);
+                continue;
+            }
+            if (i == B_SEQ && btn == (m | 1u << B_HOME) && (steps_page(ui.page) || clips_page()) && !ui.held &&
+                !ui.ask && !lst.open && !ui.chordmode && scrub_cursor() >= 0) {
+                scrub_clear();
+                ui.btn_used |= btn;
                 continue;
             }
             if ((i == B_REC || i == B_PLAY) && home_held() && !ui.ask) {
@@ -6506,6 +7482,9 @@ static void input(void)
             if (i == B_PLAY && (ui.btn >> B_SEL & 1u) && !ui.ask) {   /* SEL held + PLAY: every sound stops at once
                                                   * (the song plays on) */
                 engine_panic();
+#if LOOM_SKETCH
+                clip_stop();
+#endif
                 say_b(S_ALL_NOTES_OFF);
                 ui.btn_used |= m | 1u << B_SEL;
                 continue;
@@ -6540,7 +7519,7 @@ static void input(void)
                                                * release too, until a tap turns it off again */
                 if (!ui.chordmode) {
                     ui.chord_held = ui.held;
-                    ui.chord_bar = ui.bar;
+                    ui.chord_bar = (uint8_t)(step_shown(0) / 16);
                     ui.chord_pat = (uint8_t)cur_pat(sel_trk());
                     ui.chord_pool = (uint8_t)(pl_type(sel_trk()) == PL_RAND);
                 }
@@ -6560,6 +7539,24 @@ static void input(void)
             }
             if (i == B_REC)
                 rec_cin_auto = 0;
+#if LOOM_SKETCH
+            if (i == B_REC && !ui.ask && (clips_page() || clips_recording())) {
+                /* On either CLIPS page an unused short release toggles capture.
+                 * Holding for settings, a knob turn or PLAY consumes the tap. */
+                if (!clips_page() || (btn & (1u << B_PLAY))) {
+                    ui.btn_used |= m;
+                    if (!clips_page() && !(btn & (1u << B_PLAY))) clip_record(0);
+                }
+                continue;
+            }
+            if (clips_page() && (i == B_OCTDN || i == B_OCTUP)) {
+                ui.btn_used |= m;
+                int d = i == B_OCTUP ? 1 : -1;
+                if (!clip_move_take(d))
+                    clips.page = (uint8_t)clampi(clips.page + d, 0, NSTEP / 16 - 1);
+                continue;
+            }
+#endif
             if (i == B_REC && playing() && !ui.ask) {
                 rec_down();
                 continue;
@@ -6581,24 +7578,23 @@ static void input(void)
     }
     if ((btn & (1u << B_OCTDN | 1u << B_OCTUP)) == (1u << B_OCTDN | 1u << B_OCTUP))
         ui.btn_used |= 1u << B_OCTDN | 1u << B_OCTUP;
+}
+
+static void input(void)
+{
+    uint32_t btn = plat_buttons() | smc_buttons, keys = tk_keys | smc_keys, i, ch;
+    int32_t e, ev[NE];
+    button_edges(btn);
+    if (LOOM_KIDS && (btn & KIDS_PAIR) == KIDS_PAIR)
+        ui.btn_used |= KIDS_PAIR;                 /* don't open a page or a help card on an aborted hold */
     holds();
     ch = keys ^ ui.keys;
+    if (ch)
+        sp_in_t = plat_ms();
     ui.keys = keys;
     for (i = 0; i < NKEYS; i++)
-        if (ch >> i & 1u) {
-            if (keys >> i & 1u) {
-                ui.card = 0;
-                ui.btn_used |= btn;
-                key_down((int)i);
-                tk_settle((int)i);
-            } else {
-                if (ui.kmode[i] == KM_SAVE) {
-                    ui.kmode[i] = KM_NONE;
-                    save_key((int)i);
-                } else
-                    key_up((int)i);
-            }
-        }
+        if (ch >> i & 1u)
+            key_edge((int)i, 0);
     for (i = 0; i < NE; i++)
         if ((ev[i] = plat_enc((int)i)) != 0) {
             sp_in_t = plat_ms();
@@ -6647,7 +7643,7 @@ static void input(void)
         }
         e = 0;
     }
-    if (e) {
+    if (e && (!clip_comparing() || !btn)) {
         if (home_held())
             set_tempo_x10((int)proj.tempo_x10 + accel(EN_SELECT, e) * 10);
 #if LOOM_CARD
@@ -6659,7 +7655,7 @@ static void input(void)
         else
             page_turn(e > 0 ? 1 : -1);
     }
-    if ((e = ev[EN_ALGO]) != 0) {
+    if ((e = ev[EN_ALGO]) != 0 && !clip_comparing()) {
 #if LOOM_CARD
         if (cfb.on)
             fb_move((int)e * FB_ROWS);             /* (a screen at a time) */
@@ -6667,14 +7663,20 @@ static void input(void)
 #endif
         if (lst.open)
             list_change(e);
-        else if (page_btn_held(B_EDIT) && !is_aux(sel_trk())) {   /* EDIT held: ALGORITHM picks the engine */
+#if LOOM_SKETCH
+        else if (ui.page == P_REFERENCE)
+            ref_turn(REF_SEEK, e);
+        else if (ui.page == P_CLIP_MIX)
+            clip_mix_select(clampi(mix_focus() + e, 0, CLIP_LANES + 1));
+#endif
+        else if (page_btn_held(B_EDIT) && !clips_page() && !is_aux(sel_trk())) {   /* EDIT held: ALGORITHM picks the engine */
             ui.pick_engine = (uint8_t)eg_step(proj.trk[sel_trk()].par[TP_ENGINE], e > 0 ? 1 : -1);
             if (ui.pick_engine != proj.trk[sel_trk()].par[TP_ENGINE])
                 action_run(A_ENGINE);
         } else
             track_step((int)e);
     }
-    if ((e = ev[EN_PRESET]) != 0) {
+    if ((e = ev[EN_PRESET]) != 0 && !clip_comparing()) {
         if (home_held())
             scene_go(scene_next(e > 0 ? 1 : -1), scene_when());
         else
@@ -6706,6 +7708,33 @@ static uint32_t kit_held_keys(uint32_t off)
             m |= 1u << WHITE_K[i];
     return m;
 }
+
+/* Intersect a half-open pattern interval with the sixteen visible steps. */
+static uint16_t step_span(int from, int end, int first)
+{
+    int lo = clampi(from - first, 0, 16), hi = clampi(end - first, 0, 16);
+    return (uint16_t)((1u << hi) - (1u << lo));
+}
+static void step_lights(int t, int first, int len, uint16_t *on, uint16_t *tails, uint8_t *velocity)
+{
+    const tpat_t *tp = tpat(t);
+    *on = *tails = 0;
+    for (int s = 0; s < len; s++) {
+        const step_t *st = pst(tp, s);
+        if (!step_on(st, t))
+            continue;
+        if (s >= first && s < first + 16) {
+            *on |= 1u << (s - first);
+            if (velocity) velocity[s - first] = shown_step_velocity(t, s, st);
+        }
+        int end = s + clampi(st->len ? (step_len_q(st->len) + 3) / 4 : 1, 1, len);
+        if (end > s + 1) {
+            *tails |= step_span(s + 1, end < len ? end : len, first);
+            if (end > len)
+                *tails |= step_span(0, end - len, first);
+        }
+    }
+}
 static void leds(void)
 {
     uint32_t b = 0, k = 0, dim = 0, mid = 0, i;
@@ -6716,6 +7745,9 @@ static void leds(void)
     drum_fade();
     if (playing())
         b |= 1u << B_PLAY;
+#if LOOM_SKETCH
+    if (clips_recording()) rec = 1;
+#endif
     if (rec)
         b |= 1u << B_REC;
     if (ui.dirty)
@@ -6725,13 +7757,18 @@ static void leds(void)
         b &= ~(1u << B_SEQ);                     /* free play: SEQ blinks */
     if (proj.lights) {
         if ((steps_page(ui.page) || kit_edit_steps()) && is_seqt(trk)) {   /* (a kit's EDIT pages: its steps too) */
-            const tpat_t *tp = tpat(trk);
-            int ph = shown_pos(trk), slen = shown_len(trk);
+            uint16_t on, tails;
+            int first = step_base(), pos = step_marker(trk), ph = pos - first;
+            if (pos >= 0 && play_page(pos) != ui.bar) ph = -1;
+            uint16_t mask = step_mask();
+            step_lights(trk, first, shown_len(trk), &on, &tails, NULL);
             for (i = 0; i < 16; i++) {
-                int s = ui.bar * 16 + (int)i;
-                if ((steps_page(ui.page) ? step_on(pst(tp, s), trk) : kit_has(pst(tp, s), ui.dsound + 1)) && s < slen)
+                if (!(mask >> i & 1u)) continue;
+                if (on >> i & 1u)
                     mid |= 1u << WHITE_K[i];
-                if (playing() && s == ph)
+                else if (tails >> i & 1u)
+                    dim |= 1u << WHITE_K[i];
+                if ((int)i == ph)
                     k |= 1u << WHITE_K[i];
             }
             for (i = 0; is_drum(trk) && i < NDRUM; i++) {   /* a kit's keys: the glow, dark when muted; a flash as each
@@ -6743,13 +7780,46 @@ static void leds(void)
                     dim |= 1u << BLACK_K[i];
             }
             k |= ui.keys;
+#if LOOM_SKETCH
+        } else if (clips_page()) {
+            const int scene = cur_scene();
+            const uint8_t *row = clip_row(scene, 0);
+            const int ph = clip_marker();
+            dim |= BLACK_MASK;
+            k |= 1u << BLACK_K[clips.slot];
+            if (clip_show_takes()) {
+                int take = clip_selected(), other = clip_alternate();
+                uint32_t numbers = 0;
+                for (i = 0; i < clips.count; i++) numbers |= 1u << WHITE_K[i];
+                if (clip_comparing()) dim |= numbers;
+                else {
+                    mid |= numbers;
+                    if (other && other <= clips.count) take = other;
+                }
+                if (take && take <= clips.count) k |= 1u << WHITE_K[take - 1];
+            } else if (ui.page != P_CLIPS) {
+                if (clip_replayable()) k |= 1u << WHITE_K[0];
+            } else {
+                clip_grid_t grid = clip_grid(scene, row);
+                for (i = 0; i < 16; i++) {
+                    int step = 16 * clips.page + (int)i;
+                    if (grid.starts >> i & 1u) mid |= 1u << WHITE_K[i];
+                    else if ((grid.span & ~grid.past) >> i & 1u) dim |= 1u << WHITE_K[i];
+                    if (ph == step || (grid.held >> i & 1u)) k |= 1u << WHITE_K[i];
+                }
+            }
+        } else if (ui.page == P_CLIP_MIX) {
+            k |= 1u << (mix_fx ? WHITE_K[mix_focus()] : BLACK_K[page_trk(ui.page)]);
+#endif
         } else if (ui.page == P_MOD) {           /* the MOD page: the steps the lane picked has a value on, the playhead */
-            const int l = mod_lane_now(), pt = mod_pat_now(), len = md_len(&pats.mod[pt]);
+            const int l = mod_lane_now(), pt = mod_pat_now();
+            const modpat_t *mp = mod_timing(l);
+            const int len = md_len(mp), pos = mod_step_at(seq.mod_ticks, mp);
             for (i = 0; i < 16; i++) {
                 int st = ui.bar * 16 + (int)i;
                 if (l >= 0 && st < len && mval(l, st) != LOCK_NONE)
                     mid |= 1u << WHITE_K[i];
-                if (playing() && seq.mod_pat == pt && st == seq.mod_pos)
+                if (playing() && seq.mod_pat == pt && st == pos)
                     k |= 1u << WHITE_K[i];
             }
             k |= ui.keys;
@@ -6782,6 +7852,15 @@ static void leds(void)
             if (playing() && seq.cue < NSCENE && seq.cue / 16 == ui.scene_pg && seq.cue != cur_scene() &&
                 (seq.step_tick & 3u) < 2u)
                 k |= 1u << WHITE_K[seq.cue % 16];        /* the scene cued blinks on the beat */
+#if LOOM_SKETCH
+            if (arrange_clips()) {
+                for (i = 0; i < CLIP_LANES; i++) {
+                    if (clips.scene_mutes >> i & 1u) continue;
+                    if (i == clips.slot) k |= 1u << BLACK_K[i];
+                    else mid |= 1u << BLACK_K[i];
+                }
+            } else
+#endif
             for (i = 0; i <= MOD_BIT; i++)           /* a track's black key: off muted, full the selected, mid the rest
                                                       * (11: the MOD track) */
                 if (i < NTRK && kit_slot((int)i) >= 0 && part_dark((int)i, seq.kmute[kit_slot((int)i)]))
@@ -6852,6 +7931,18 @@ static void leds(void)
                 k |= kit_held_keys(mix_keys(ui.knote[gkh] & 0x7F));
             }
         }
+#if LOOM_SKETCH
+        if (gkh < 0 && (ui.page == P_CLIP_MIX || (mixk && (ui.btn >> B_GLO & 1u || home_held())))) {
+            int offset = ui.btn >> B_GLO & 1u ? 8 : 0;
+            for (int c = 0; c < CLIP_LANES && c + offset < 16; c++) {
+                unsigned bit = 1u << WHITE_K[c + offset];
+                k &= ~bit; mid &= ~bit; dim &= ~bit;
+                if (ui.solo >> (NTRK + c) & 1u) k |= bit;
+                else if (!(clips.mix_mutes >> c & 1u)) mid |= bit;
+            }
+        }
+        if (clip_bus()) k |= 1u << BLACK_K[10];
+#endif
         if (mixk && mkh < 0) {                   /* Mix's black keys: T1-T8 (and FX I/II on Mix) */
             static const uint8_t MT[10] = {0, 1, 2, 3, 4, 5, 6, 7, AUX_FX1, AUX_FX2};
             for (i = 0; i < (ui.page == P_MIX ? 10u : NTRK); i++) {
@@ -6860,7 +7951,11 @@ static void leds(void)
                     continue;
                 if (st == MIX_WET)
                     dim |= 1u << BLACK_K[i];
-                else if (st == MIX_ON && MT[i] == trk)
+                else if (st == MIX_ON && MT[i] == trk
+#if LOOM_SKETCH
+                         && !clip_bus()
+#endif
+                        )
                     k |= 1u << BLACK_K[i];
                 else if (st == MIX_ON)
                     mid |= 1u << BLACK_K[i];
@@ -6874,7 +7969,20 @@ static void leds(void)
                 else if (fx >= 0 && !steps_page(ui.page))   /* (a key that throws: the glow) */
                     dim |= 1u << i;
             }
+            if (!steps_page(ui.page)) {          /* (the top key: both groups; lit while held, blinking while tapped on;
+                                                  * on Steps it is step 16) */
+                if (ui.px_mode & PXB_HELD || (ui.px_mode && (plat_ms() / 250u & 1u)))
+                    k |= 1u << PXB_KEY;
+                else
+                    dim |= 1u << PXB_KEY;
+            }
         }
+    }
+    if (smc_link == 1) {
+        uint32_t lock = plat_lock();
+        if (proj.lights && !kids_mode) k |= (smc_blue | smc_strikes) & ~BLACK_MASK;
+        smc_strikes = 0;
+        plat_unlock(lock);
     }
     loom_lights(b, k, proj.lights == 1, (dim | mid) & ~k, rec);
     plat_lights_mid(0, mid & ~k);
@@ -7147,7 +8255,7 @@ static void sp_main(void)
         sp_cat(", ");
         sp_cat(LANE_SHAPE_NAME[lane_shape(&pats.lane[l])]);
         sp_cat_b(S_VALUES_ON);
-        for (int s = 0; s < md_len(&pats.mod[mod_pat_now()]); s++)
+        for (int s = 0; s < md_len(&pats.mod_time[l]); s++)
             if (n < 16 && mval(l, s) != LOCK_NONE)
                 sp_item_i(&n, s + 1);
         if (!n)
@@ -7173,6 +8281,11 @@ static void sp_main(void)
                         sp_item(&n, DL_SOUND_NAME[i]);
                 sp_cat(". ");
             }
+#if LOOM_SKETCH
+    } else if (ui.page == P_REFERENCE) {
+        sp_cat("Bar ");
+        sp_of(reference.bar, reference.total);
+#endif
     } else if (ui.page == P_ARRANGE) {
         int n = 0;
         sp_cat_b(S_MUTED_2);
@@ -7355,7 +8468,13 @@ static uint32_t sp_page_sig(void)
                       (uint32_t)(ui.held != 0) << 16 | (uint32_t)(ui.trickpg != 0) << 17 | (uint32_t)lst.bt << 18);
     return ui.ask ? hash_s(h, ui.ask_q) : h;
 }
-static uint32_t sp_trk_sig(void) { return ui.page >= P_STEPS && ui.page <= P_MIX ? hash_u(2166136261u, (uint32_t)sel_trk()) : 0u; }
+static uint32_t sp_trk_sig(void)
+{
+#if LOOM_SKETCH
+    if (clips_page()) return clips.slot;
+#endif
+    return ui.page >= P_STEPS && ui.page <= P_MIX ? hash_u(2166136261u, (uint32_t)sel_trk()) : 0u;
+}
 static uint32_t sp_knob_sig(const knob_t *k)
 {
     return k->name ? hash_s(hash_s(hash_u(2166136261u, k->name == SL_NAME ? (uint32_t)k->max : 0u), k->name), k->val) : 0u;
@@ -7650,19 +8769,15 @@ static void speak_dump(void)
 
 void ui_init(void)
 {
+    scrub_clear();
     memset(&ui, 0, sizeof ui);
     ui.bar_cut = 0xFF;
     memset(&lst, 0, sizeof lst);
     ui.touched = -1;
     ui.solo_tap_trk = 0xFF;
-    bt.want = (uint8_t)((proj.rsv[2] & BT_AUDIO_ON) != 0);   /* (Bluetooth audio as it was: on, the last device) */
     bt.midi = (uint8_t)((proj.rsv[2] & BT_MIDI_OFF) == 0);   /* (Bluetooth MIDI as it was: on unless switched off) */
     bt.boot = 1;
     bt.pin = -1;
-#if !FM1B_BT_AUDIO
-    sb.on = 0;                                   /* (the stand-in's radio starts off, as the FM-1's at power-on) */
-    sb.st = PLAT_BTA_OFF;
-#endif
 #if defined(PLAT_HOST) && !defined(PLAT_WEB)
     cards_audit();
 #endif
@@ -7679,6 +8794,9 @@ void ui_init(void)
     apply_brain();
     engine_tempo(proj.tempo_x10);
     engine_groove(proj.groove);
+#if FM1B_MAPPS
+    sampler_back();
+#endif
 #if defined(PLAT_HOST) && !defined(PLAT_WEB)
     if (getenv("LOOM_THEME"))                        /* the host's screenshots in another theme */
         proj.rsv[1] = (uint8_t)(THEME_SET | (uint32_t)atoi(getenv("LOOM_THEME")) % NTHEMES);
@@ -7706,8 +8824,43 @@ static void autosave(void)
     else
         ui.act_t = plat_ms();                    /* (a failed or held write: try again later) */
 }
+/* Follow the same step as the grid, not the scene's bar. A held key, a
+ * touched control and a pinned SMC edit keep their original page. */
+static void follow_playhead(void)
+{
+    if (seq.count_in || seq.req_stop || ui.held || ui.smc_page ||
+        (ui.touched >= 0 && (int32_t)(ui.touch_until - plat_ms()) > 0)) return;
+#if LOOM_SKETCH
+    if (clips_page()) {
+        if (clip_comparing() && ui.btn == (1u << B_OCTUP)) return;  /* pin the grid between endpoints */
+        if (((playing() && clips.running) || clip_growing(clips.slot)) && !smc_clip_pinned() && clip_held() < 0)
+            clips.page = (uint8_t)(clip_pos(clip_row(cur_scene(), 0), clips.slot) / 16);
+        return;
+    }
+#endif
+    if (!playing()) return;
+    int t = sel_trk(), pos;
+    if (ui.page == P_MOD) {
+        int l = mod_lane_now();
+        if (l < 0 || seq.mod_pat != mod_pat_now()) return;
+        pos = mod_step_at(seq.mod_ticks, mod_timing(l));
+    } else if (steps_page(ui.page) && t == AUX_WEAVE) {
+        if (ui.wv_step < WV_NSTEP) return;
+        pos = weave_pos(weave_steps_len());
+    } else if (is_seqt(t) && (steps_page(ui.page) || kit_edit_steps())) {
+        pos = shown_pos(t);                       /* including a kit sound's own loop */
+    } else return;
+    int page = play_page(pos);
+    if (ui.bar != page) {
+        ui.bar = ui.bar_want = (uint8_t)page;
+        ui.bar_cut = 0xFF;
+    }
+}
 void ui_frame(void)
 {
+    if (ui.page != P_CLIP_MIX) mix_fx = 0;
+    if (kids_input(1))
+        return;
 #if LOOM_CARD
     card_pick_tick();
 #if LOOM_CARD
@@ -7716,6 +8869,12 @@ void ui_frame(void)
 #endif
 #endif
     input();
+#if FM1B_MAPPS
+    sampler_take();
+#endif
+#if LOOM_CARD
+    prep_tick();
+#endif
     hear_tick();
     kit_tick();
     sl_tick();
@@ -7745,19 +8904,23 @@ void ui_frame(void)
         ui.scene_pg = (uint8_t)(cur_scene() / 16);   /* (the keys follow the scene playing to its page) */
         proj.trk[AUX_BRAIN].par[TP_E2] = pats.scene[cur_scene()].brain_key % 12u;
         proj.trk[AUX_BRAIN].par[TP_E3] = pats.scene[cur_scene()].brain_scale % NBS;
-        if (ui.bar * 16 >= tp_len(tpat(sel_trk())))
+        if (ui.page != P_MOD && step_base() >= tp_len(tpat(sel_trk())))
             ui.bar = 0;
+    }
+    if (ui.page == P_MOD) {                      /* lane changed, shortened, removed, or a different scene */
+        uint8_t ix[NMODL];
+        const int n = mod_lanes_now(ix);
+        if (ui.mod_lane >= n)
+            ui.mod_lane = (uint8_t)(n ? n - 1 : 0);
+        const int len = md_len(mod_timing(n ? ix[ui.mod_lane] : -1));
+        if (ui.bar * 16 >= len)
+            ui.bar = (uint8_t)((len - 1) / 16);
     }
     eng_midi_trk = proj.rsv[3] & OTHER_CH_OFF ? 0xFFu : (uint8_t)inst_trk();   /* channels 12-16's track (none: OTHER
                                                  * CHANNELS ignore), for the interrupt's midi_in */
     cc_in_drain();                               /* MIDI in: the CC map, the scenes (midicc.c) */
     sl_tick();                                   /* (a Program Change may have taken the Slices page away) */
-    if (seq.rec && playing() && steps_page(ui.page) && is_seqt(sel_trk()) && !ui.held &&
-        eng_step[sel_trk()] / 16 != ui.bar) {    /* live recording: the bar shown follows the playhead (the user,
-                                                  * 2026-12-04: a take that grows the pattern shows its new bars) */
-        ui.bar = ui.bar_want = (uint8_t)(eng_step[sel_trk()] / 16);
-        ui.bar_cut = 0xFF;
-    }
+    follow_playhead();
     for (int t = 0; t < NTRK; t++) {             /* each synth track's group and its arp's KEYS */
         seq.t[t].perc = (uint8_t)(proj.trk[t].rsv[3] >> GRP_SHIFT & 3u);
         seq.player[t].arp_chords = (uint8_t)arp_chords(t);
@@ -7777,17 +8940,24 @@ void ui_frame(void)
         seq.rec_replace = (uint8_t)(rm == 2);
         seq.rec_extend = (uint8_t)(rm == 3);
     }
+    if (ui.scrub_view && scrub_cursor() < 0)
+        scrub_clear();
     smc_paint();
     ink_follow();
     if (ui.wv_latched && !proj.trk[AUX_WEAVE].par[TP_E1]) {   /* latch off: the latched weaves end */
         ui.wv_latched = 0;
         seq.wv_live = ui.wv_held;
     }
+#if LOOM_SKETCH
+    if (playing() || eng_voices) rolling.played = 1;
+    /* While the phone drains a snapshot, keep scanning keys, transport, edits
+     * and MIDI. Neither repaint nor borrow the canvas for flash compression. */
+    if (sketch_live()) return;
+#endif
     autosave();
     mod_take();                                  /* (MOD VIEW: the engine's values for this frame's pictures) */
     draw_header();
     draw_page();
-    draw_rec_strip();
     if (!(lst.open && !ui.card) && !(ui.card && LARGE)) {   /* (large type: a card over them too) */
         draw_tag();
         draw_knobs();
@@ -7802,6 +8972,8 @@ void ui_frame(void)
 uint32_t ui_input_ms(void) { return sp_in_t; }
 void ui_input_only(void)
 {
+    if (kids_input(0))
+        return;
     input();
     sl_tick();
     tk_predict();                                /* (what each key plays next: the tick's) */

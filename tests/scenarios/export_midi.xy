@@ -5,11 +5,15 @@
 # a note length of 100 %, muted in scene 2, T5 a loop of steps 3 to 7 (of 16), another pattern in scene 2 and scene 3's
 # again its first (it starts again); scene 3 is scene 1's patterns with T3's other one
 wait 300
+knob 1 engine kit
 load 0
 # slot 2: what a play may leave out, move or make more of, which the file has as it is written: a 1 % step and one on
 # pass 8 of 8, a ratchet, swing, an arp, the conductor in another key (and MIDI OUT off)
 projnew
+knob 1 engine kit
 bpm 100
+wait 50
+expect tempo 100
 groove swing
 param 2 0 0
 pat 2 1 16 1 50 99
@@ -22,6 +26,7 @@ trick 2 1 5 multiply 4
 param 2 player 1
 param 2 brain 1
 param 2 chan 0
+pat 1 1 16 1 50
 hits 1 1 1 X...............
 chance 1 1 1 1
 pat 9 1 4 4
@@ -29,6 +34,7 @@ notes 9 1 1 4 100 F#3 A#3 C#4
 projsave 2
 # slot 1
 projnew
+knob 1 engine kit
 bpm 120
 groove swing
 param 2 0 0
@@ -39,6 +45,7 @@ param 2 brain 0
 param 3 brain 0
 param 4 brain 0
 param 5 brain 0
+param 6 0 0
 hits 1 1 1 X...x...X...x...
 hits 1 1 2 ....o.......o...
 hits 1 1 5 ..x...x...x...x.

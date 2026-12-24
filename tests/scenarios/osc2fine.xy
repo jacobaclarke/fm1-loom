@@ -31,6 +31,8 @@ expect epar3.fine 40
 projsave 1
 reboot
 wait 400
+projload 1
+wait 100
 expect par3.fine 40
 expect par3.x1 72
 # a factory preset: no fine tune
@@ -62,6 +64,7 @@ expect par3.fine 64
 restore tests/fixtures/presets_v8.bkp
 expect restore_rc 0
 wait 400
+knob 1 engine kit
 preset 3 U1
 expect par3.x1 75
 expect par3.x2 90
@@ -110,6 +113,8 @@ tap SAVE
 wait 40
 reboot
 wait 400
+projload 1
+wait 100
 expect par1.d5.model 20
 preset 3 U1
 expect par3.x1 75

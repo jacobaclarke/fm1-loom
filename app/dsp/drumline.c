@@ -49,6 +49,10 @@
 #define NRESO 2                       /* strings: string sounds past two steal the older's line */
 _Static_assert((RESO_LEN & (RESO_LEN - 1)) == 0, "a string's line wraps by a mask");
 
+/* Boot-pack control tables with .data, not the hot audio loops. */
+#ifndef PLAT_HOST
+#pragma clang section rodata=".dm_data"
+#endif
 const char *const DM_NAME[NDM] = {"kick", "snare", "hat", "clap", "shaker", "tambourine", "string",
                                   "conga", "tom", "fm", "sample", "x kick", "x snare", "x hat", "x clap", "x tom",
                                   "x rim", "x fm", "x noise", "clang", "sophie", "909 kick", "909 snare", "909 tom",
@@ -170,6 +174,9 @@ static const dm_spec_t SPEC[NDM] = {
 };
 /* the 808's six metal oscillators (sc808: 205.3, 304.4, 369.6, 522.7, 540, 800 Hz) and the tambourine's
  * jingles: six inharmonic partials of a small brass disc */
+#ifndef PLAT_HOST
+#pragma clang section rodata=""
+#endif
 static const float METAL_HZ[6] = {205.3f, 304.4f, 369.6f, 522.7f, 540.0f, 800.0f};
 static const float JINGLE_HZ[6] = {4120.0f, 5230.0f, 6010.0f, 7340.0f, 8560.0f, 9870.0f};
 
@@ -325,12 +332,20 @@ static void reso_set(dvoice_t *v, float hz, float bw)
  * under -60 dB, a third of fm_sin_pi's cost: these are drums */
 static inline float sin_t(float ph)
 {
+#if FM_CX
+    return fm_sin_turns(ph);
+#else
     float x = ph + ph, y = 4.0f * x * (1.0f - fm_fabsf(x));
     return y + 0.225f * (y * fm_fabsf(y) - y);
+#endif
 }
 static inline float sin_t_any(float ph)                        /* any phase in turns */
 {
+#if FM_CX
+    return fm_sin_turns(ph);
+#else
     return sin_t(ph - fm_floorf(ph + 0.5f));
+#endif
 }
 /* a cubic soft clip: x (1.5 - 0.5 x^2) inside +-1, flat outside */
 static inline float clip3(float y)

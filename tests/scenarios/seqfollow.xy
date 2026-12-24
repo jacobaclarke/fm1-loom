@@ -1,0 +1,21 @@
+# Ordinary playback, no recording or external controller. 16 steps = 2 s at 120 BPM.
+wait 300
+turn ALGO 1
+turn K2 16
+expect plen2 32
+bpm 120
+tap PLAY
+wait 2200
+expect rec 0
+expect bar 2
+key w0 down
+wait 2000
+expect bar 2
+key w0 up
+wait 60
+expect bar 1
+tap PLAY
+expect playing 0
+tap OCT+
+wait 2200
+expect bar 2

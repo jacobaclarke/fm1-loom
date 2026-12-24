@@ -12,10 +12,16 @@ tap SAVE
 expect dirty 0
 wait 40
 shot saved.png
+# Resume this song instead of opening the default fresh project.
+tap GLO
+tap SEL
+row NEW ON BOOT
+turn ALGO -1
+wait 100
 reboot
 wait 300
-expect note 1 1 1 1
-expect note 1 1 5 1
+expect note 1 1 1 60
+expect note 1 1 5 60
 expect tempo 130
 expect dirty 0
 press SAVE
@@ -24,7 +30,7 @@ release SAVE
 wait 100
 shot save_slot.png
 tap GLO
-turn SELECT 4
+turn SELECT 7
 tap SEL
 wait 40
 shot setup_list.png

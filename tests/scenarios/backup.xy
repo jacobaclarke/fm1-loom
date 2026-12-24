@@ -2,6 +2,14 @@
 # slots and the user presets, as saved. A project saved at one tempo, backed up, saved again at another; the backup
 # put back: the first tempo, also after a restart. Refused while playing (STOP FIRST) and when the file is damaged.
 wait 300
+# Test saved-project reloads, not the default fresh project on boot.
+tap GLO
+tap SEL
+row NEW ON BOOT
+turn ALGO -1
+wait 100
+reboot
+wait 300
 bpm 120
 tap HOME
 expect page Arrange

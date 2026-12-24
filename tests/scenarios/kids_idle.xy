@@ -1,0 +1,15 @@
+# Kids Mode keeps the targets lit while waiting for the first key.
+wait 400
+press ARP
+press FX
+wait 3200
+release FX
+release ARP
+expect kids 1
+expect kidsleft 3
+wait 301000
+expect backlight 16
+expect whiteleds 1057
+tapkey w0
+expect backlight 16
+expect kidsleft 2

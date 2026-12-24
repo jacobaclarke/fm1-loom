@@ -3,6 +3,8 @@
 # as its sounds and ARP its tricks (the sound shown's); a synth track's white keys write the notes played last, a held
 # step's second white key its length
 wait 300
+knob 1 engine kit
+knob 3 engine rayon
 expect trk 1
 tap SEQ
 turn SELECT 1

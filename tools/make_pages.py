@@ -215,7 +215,8 @@ def backup_tools(conf=None):
     """fm1-base's tool pages filled in for LOOM-8 (base_site.tool_pages): one backup page for both builds (its
     identities FM-1_10 and FM-1_16, both_extras())"""
     conf = conf or base_site.read_conf(SRC / "app" / "fm1.toml")
-    note = ("\n  <li>The samples go in the file too. A restore sends them after LOOM-8 has said yes on its screen, which "
+    note = ("\n  <li>Restoring an older backup without pattern favorites keeps your current favorites.</li>"
+            "\n  <li>The samples go in the file too. A restore sends them after LOOM-8 has said yes on its screen, which "
             "takes about 20 seconds more. An older backup has no samples, so a restore from it leaves the samples as they "
             "are.</li>\n  <li>On LOOM-8 SD, your samples are files on the card, so they aren't in the file. A backup "
             "holds your three projects, your presets and your kits. To keep your samples too, copy the card's "
@@ -226,7 +227,7 @@ def backup_tools(conf=None):
             "restore to load them.</li>\n  <li>To make a WAV of a song or a scene from a backup, use "
             "<a href=\"../export/\">the export page</a>.</li>")
     terminal = ("You can also do it from a terminal, in LOOM-8's repository: <code>python3 base/tools/fm1_backup.py</code> "
-                "for the projects and presets (the same files: it leaves their samples alone), and "
+                "for projects, presets, kits and pattern favorites (the same files: it leaves their samples alone), and "
                 "<code>python3 tools/loom_samples.py backup</code> / <code>restore</code> for the samples (its restore "
                 "takes this page's files too).")
     return base_site.tool_pages(SRC / "app", dict(conf, id_prefix=conf["id_prefix"] + "|" + CARD_ID),
@@ -273,8 +274,8 @@ def web_tables():
 def files_js():
     """fm1-base's web/fm1files.js in a function of its own (its names kept from the pages' others) -> its exports"""
     body = strip_module((SRC / "base" / "web" / "fm1files.js").read_text(encoding="utf-8"))
-    return ("const { CardFiles, CardError, PortLink, findCard, DriveFiles, chooseDrive } = (() => {\n" + body +
-            "\nreturn { CardFiles, CardError, PortLink, findCard, DriveFiles, chooseDrive };\n})();\n")
+    return ("const { CardFiles, CardError, PortLink, findCard, DriveFiles, chooseDrive, cfCrc32 } = (() => {\n" + body +
+            "\nreturn { CardFiles, CardError, PortLink, findCard, DriveFiles, chooseDrive, cfCrc32 };\n})();\n")
 
 
 def card_page_lib():
@@ -283,6 +284,7 @@ def card_page_lib():
     return (base_site.ports_js() + "\n" + files_js() + "\n" +
             "".join(strip_module((SRC / "app" / "web" / "card_samples" / f).read_text(encoding="utf-8")) + "\n"
                     for f in ("csp.js", "sfz.js", "sf2.js", "instrument.js")) +
+            (SRC / "app" / "web" / "sampler_app.js").read_text(encoding="utf-8") +
             "\nconst DD4_LUT = null;\n")                 # (the old format's table: the packer needs none now)
 
 
@@ -290,7 +292,7 @@ def card_js(*parts):
     """the card build's page code: app/web/samples/loom_samples.js, fm1files.js, app/web/card_migrate.js, then parts"""
     return (strip_module((SRC / "app" / "web" / "samples" / "loom_samples.js").read_text(encoding="utf-8")) + "\n" +
             files_js() + strip_module((SRC / "app" / "web" / "card_migrate.js").read_text(encoding="utf-8")) + "\n" +
-            "\n".join((SRC / "app" / "web" / q).read_text(encoding="utf-8") for q in parts))
+            "\n".join((SRC / "app" / "web" / q).read_text(encoding="utf-8") for q in ("sampler_app.js", *parts)))
 
 
 def factory_files(out):
@@ -310,6 +312,19 @@ def factory_files(out):
     for name, b in ff.cymbals():                 # (the 909 cymbals, packed: app/lcard.c LC_909)
         (d / name).write_bytes(b)
         index.append({"name": name, "size": len(b), "crc": zlib.crc32(b)})
+    (d / "index.json").write_text(json.dumps(index), encoding="utf-8")
+
+
+def sampler_files(out):
+    """The Sampler (app/sampler) in firmware/sampler/ with index.json, as factory_files"""
+    import zlib
+    d = out / "firmware" / "sampler"
+    d.mkdir(parents=True)
+    index = []
+    for f in sorted((SRC / "app" / "sampler").iterdir()):
+        b = f.read_bytes()
+        (d / f.name).write_bytes(b)
+        index.append({"name": f.name, "size": len(b), "crc": zlib.crc32(b)})
     (d / "index.json").write_text(json.dumps(index), encoding="utf-8")
 
 
@@ -363,10 +378,11 @@ def card_install(card, version, out, page, lib, boot, boot_name):
     (out / "install" / "card" / "index.html").write_text(
         page.replace("/*LIB*/", lib).replace("/*META*/", meta).replace("/*APP*/", app_js), encoding="utf-8")
     factory_files(out)
+    sampler_files(out)
     return name
 
 
-def main(pkg, version, out, card=None):
+def main(pkg, version, out, card=None, installer_only=False):
     pkg, out = Path(pkg), Path(out)
     raw = pkg.read_bytes()
     product = product_of(raw)
@@ -475,6 +491,11 @@ def main(pkg, version, out, card=None):
     (out / "samples" / "breaks").mkdir()
     for brk, f, _, _ in gen_samples.RECORDINGS:
         shutil.copy(gen_samples.SAMPLE_DIR / f, out / "samples" / "breaks" / f"{brk}.wav")
+    if installer_only:
+        (out / "index.html").write_text('<!doctype html><title>Private LOOM-8</title>'
+                                        '<a href="install/">Open the private LOOM-8 installer</a>', encoding="utf-8")
+        print(f"installer: {out}/install/ ({product}), with factory sample bank")
+        return
     shutil.copytree(SRC / "docs" / "img", out / "img")
     threads = "".join(f'<span style="background:{c}"></span>' for c in TRACKS)
     landing = LANDING
@@ -527,6 +548,9 @@ def main(pkg, version, out, card=None):
 
 
 if __name__ == "__main__":
+    installer_only = "--installer-only" in sys.argv[1:]
+    if installer_only:
+        sys.argv.remove("--installer-only")
     if len(sys.argv) not in (4, 5):
         sys.exit(__doc__)
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:5], installer_only=installer_only)

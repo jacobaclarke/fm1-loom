@@ -1,0 +1,79 @@
+# Played: a kit keeps each strike independent, including Magenta on a held step.
+wait 300
+param 1 0 8
+wait 60
+smcpeer SMC-PAD
+wait 60
+tap REC
+midi 90 24 3C
+midi 90 25 4A
+wait 30
+midi 80 24 00
+midi 80 25 00
+wait 60
+expect smask 1 1 3
+expect stepvel 1 1 1 60
+expect kvel1.1.1.2 74
+tap REC
+key w0 down
+wait 40
+midi BLE-DEV 90 46 53
+wait 40
+midi BLE-DEV 80 46 00
+key w0 up
+wait 40
+expect smask 1 1 7
+expect kvel1.1.1.3 83
+expect kvel1.1.1.2 74
+# Remove a hit and its override, then add it back with Fixed.
+key w0 down
+tapkey b2
+key w0 up
+wait 40
+expect smask 1 1 3
+expect kvel1.1.1.3 0
+tap SEL
+row VELOCITY
+turn ALGO 1
+row FIXED VEL
+turn ALGO -10
+tap SEL
+key w0 down
+wait 40
+midi BLE-DEV 90 46 17
+wait 40
+midi BLE-DEV 80 46 00
+wait 40
+key w0 up
+wait 40
+expect smask 1 1 7
+expect kvel1.1.1.3 90
+expect kvel1.1.1.2 74
+expect stepvel 1 1 1 60
+# Edit just the hat, then switch back to Played without changing existing hits.
+tapkey b2
+key w0 down
+turn K1 4
+key w0 up
+expect kvel1.1.1.3 94
+expect kvel1.1.1.2 74
+expect stepvel 1 1 1 60
+# Cyan outside Steps commits on press rather than release.
+tap EDIT
+midi BLE-DEV 90 55 13
+wait 50
+expect stepvel 1 1 2 90
+midi BLE-DEV 80 55 00
+wait 40
+tap SEQ
+expect page Steps
+tap SEL
+row VELOCITY
+turn ALGO -1
+tap SEL
+midi BLE-DEV 90 56 22
+wait 40
+midi BLE-DEV 80 56 00
+wait 40
+expect stepvel 1 1 3 34
+expect stepvel 1 1 2 90

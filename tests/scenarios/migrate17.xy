@@ -3,6 +3,8 @@
 storeload tests/fixtures/store_v17.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect drumhits 0
 expect tempo 97
 expect comp 1 1 15

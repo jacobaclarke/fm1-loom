@@ -2,6 +2,7 @@
 # the other way round, and back to the kit before it is let go)
 wait 300
 projnew
+knob 1 engine kit
 expect trk 1
 expect par1.0 8
 tap EDIT

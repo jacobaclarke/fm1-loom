@@ -12,7 +12,7 @@ wait 300
 spin ALGO 2
 expect trk 3
 param 3 0 7
-param 3 1 17
+param 3 1 18
 expect cardval 3 1 pad
 param 3 2 4
 param 3 3 64
@@ -57,7 +57,7 @@ expect cardcuts 1 8+
 fput build/card/marked.wav /samples/marked.wav
 cardload 2 /samples/marked.wav
 wait 300
-param 3 1 18
+param 3 1 19
 expect cardval 3 1 marked
 expect cuts 3 4
 expect cutsrc 3 sample

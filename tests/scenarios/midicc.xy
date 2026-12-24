@@ -2,6 +2,7 @@
 wait 300
 # fixed channels: channel 3 is T3 whichever track is selected (T2 here); MIDI OUT on by default
 projnew
+knob 3 engine rayon
 expect par3.51 1
 expect par2.51 1
 turn ALGO 1
@@ -30,9 +31,13 @@ expect_out USB 82 3C 00
 # a track's MIDI CHANNEL: T3 on channel 13 (TP_CHAN: MIDI OUT in bit 0, channel + 1 above it: 1 | 13 << 1 = 27),
 # kept by a save; its notes go out on 13
 projnew
+knob 3 engine rayon
 param 3 51 27
 projsave 1
 reboot
+wait 300
+projload 1
+wait 100
 expect par3.51 27
 out
 play 3 60 on
@@ -85,6 +90,7 @@ expect midi_out 4
 
 # the map in: a synth (T2 on channel 2; knit, whatever the band gave it: acid has no glide for CC 5)
 projnew
+knob 1 engine kit
 param 2 engine 0
 midi B1 07 40
 midi B1 0A 00
@@ -207,6 +213,7 @@ expect lane 3 1 49 0
 # channels 12-16 reach the track playing (inst_trk()), not just the one selected: play T3, then select an aux track
 # (spin, not turn: a step at a time through T4..T8 would make T8 last_inst, not T3)
 projnew
+knob 3 engine rayon
 spin ALGO 2
 expect trk 3
 spin ALGO 6
@@ -223,6 +230,7 @@ expect par3.48 80
 
 # mutes as the Mix page's: T3 by CC 9, the kit's sound 2 by CC 17
 projnew
+knob 1 engine kit
 midi B2 09 7F
 wait 20
 expect mute 4
@@ -278,6 +286,7 @@ expect mute 0
 
 # a kit sound's mutes on the first four kits only (Arrange's): T4 is the fourth kit here, T5 the fifth, ignored
 projnew
+knob 1 engine kit
 param 2 0 8
 param 3 0 8
 param 4 0 8
@@ -333,9 +342,9 @@ wait 20
 expect ccst 177
 expect ccd1 95
 tap GLO
-# the master's pump amount (Master out: GLO's seventh page, KNOB 4; MS_LEVEL itself is the SEL list's LEVEL row,
+# the master's pump amount (Master out: GLO's Master out page, KNOB 4; MS_LEVEL itself is the SEL list's LEVEL row,
 # not a knob there) on channel 11
-turn SELECT 6
+turn SELECT 9
 expect page Master_out
 ccreset
 turn K4 1
@@ -381,7 +390,7 @@ tap GLO
 projnew
 tap GLO
 tap GLO
-turn SELECT 1
+turn SELECT 4
 expect page FX_I
 ccreset
 turn K1 1
@@ -400,6 +409,7 @@ expect ccd1 16
 
 # a kit sound's pan and level by hand: 80 + k and 102 + k (sound 2, the second black key: 81 and 103) on T1's channel
 projnew
+knob 1 engine kit
 expect trk 1
 tap EDIT
 turn SELECT 1
@@ -434,7 +444,7 @@ expect_out USB B1 07 63
 # past its end: no re-send (the mix at 127)
 projnew
 tap GLO
-turn SELECT 4
+turn SELECT 7
 expect page Master_FX
 turn PRESET 17
 wait 20

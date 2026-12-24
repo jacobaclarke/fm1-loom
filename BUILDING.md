@@ -66,12 +66,13 @@ On Linux x86-64 the toolchain runs natively and Docker is not needed.
 `./build.sh --release 0.1` makes a release build: the package is `app/build/loom-0.1.fwsc`, its identity
 FM-1_10XXYYZZ (a dev build's is FM-1_1000).
 
-A release build leaves the diagnostics out (`app/diag.h`: `LOOM_DIAG` 0): the render's profiler, the SysEx commands
-`PROF` and `SOUND`, the card build's test commands and GLO's Debug page. That saves about 3.5 KB of flash and 1.5 KB of
-SRAM. `tools/perf_read.py`, `tools/preset_prof.py`, `tools/card_stat.py` and `tools/demos/device_load.py` need a
-development build (`./build.sh`). The simulator always has them.
-The crash history and the logs that "Report a problem" reads are in every build. To measure a release with the
-diagnostics in, run `base/tools/build.py app --release X.Y` with `LOOM_RELEASE=0` (`build.sh` sets it from `--release`).
+Standard device builds (`./build.sh`, with or without `--release`) leave optional diagnostics out to fit the FM-1's
+flash and SRAM budgets: the render profiler, the SysEx commands `PROF` and `SOUND`, the card build's test commands,
+and GLO's Debug page. Crash history and the logs used by "Report a problem" stay enabled.
+For `tools/perf_read.py`, `tools/preset_prof.py`, `tools/card_stat.py` or `tools/demos/device_load.py`, use
+`./build.sh --dev` (diagnostics and USB screen mirroring, no Bluetooth). The simulator keeps diagnostics.
+`--release DEVTEST` also requests diagnostics; if building with Bluetooth, the normal size checks still apply.
+For custom builds, `LOOM_RELEASE=0` explicitly enables diagnostics and `LOOM_RELEASE=1` omits them on device.
 
 The build generates `app/build/gen/` (fm1-base's fonts for its own screens, LOOM-8's fonts, the wavetables, the
 factory samples, the screen reader's words link, this build's number). It runs LOOM-8's size pass
@@ -79,6 +80,45 @@ factory samples, the screen reader's words link, this build's number). It runs L
 soft-double routine (a `double` crept in), no register access outside felucca-bsp (LOOM-8's own second core,
 `app/cpu1/`, aside), nothing in RAM code calling the flash (the second core's loop aside), no 64-bit multiply
 inlined beside a load, and the image, RAM and pool sizes.
+
+Kids Mode is omitted by default. Prefix a build command with `LOOM_KIDS=1` to include the game, its audio and its persistent panel lock, e.g. `LOOM_KIDS=1 ./build.sh --release 0.37-t3`. Install the resulting package normally. An ordinary build ignores any saved game lock. Use a separate copy of the package if keeping both variants; their filenames are the same.
+
+## Optional upstream A2DP output
+
+Use this **separate firmware** to listen through Bluetooth headphones or speakers. The default build stays on the
+fork, with Bluetooth MIDI and no Bluetooth audio. Enabling the A2DP stack alone with the fork's features exceeded
+FM-1 SRAM by 30,592 bytes before adding the pairing UI. The selector builds the entire upstream tree instead.
+
+**Back up the device before switching.** Don't assume that projects, presets, kits or favorites round-trip between
+editions. Upstream keeps Bluetooth MIDI (including controller pairing) and ten USB recording channels, but not the
+fork's USB playback, Sketchbook extensions, SMC-PAD integration, MIDI controller auto-reconnect or other fork-only
+changes. This is not an SD, Kids Mode or development build.
+
+Put `--upstream-a2dp` first. With the normal build tools, Python 3.12+ and pi32v2 LLVM 23.1.8-4
+(`FM1B_OPEN_TC` points to its `bin` directory), run:
+
+```sh
+./build.sh --upstream-a2dp --release 0.37-t3 && ./build.sh --upstream-a2dp --host
+```
+
+The selector uses `git archive` on these local commits, never the checked-out files. It doesn't fetch or change
+branches. For a source snapshot or shallow clone, set `LOOM_A2DP_REPO` to the absolute path of a full LOOM-8
+repository with both submodules initialized and these objects available. Missing objects stop the build.
+
+- [fm1-loom](https://github.com/charlesvestal/fm1-loom) `68b855fbd844fe1d308ca1afea5926a2be8ba007`
+- [base](https://github.com/charlesvestal/fm1-base) `b38f0492c91aed6a43e5172a44e4ce0c5085af0a`
+- [base/bsp](https://github.com/hugelton/felucca-bsp) `7b1d4cb99dbc1570870c827359c53f8c47fe743d`
+
+Find `loom-upstream-a2dp-0.37-t3.fwsc`, the matching resource and app binaries, `sizes.json` and `firmware.json`
+in `build/upstream-a2dp/`. Keep them separate: the same numeric release has the same package identity as the fork.
+The host build runs upstream's `tests/scenarios/bluetooth.xy` automatically, including discovery, playback state,
+reconnection after reboot and Bluetooth MIDI pairing. Screenshots go in `build/upstream-a2dp/bluetooth/`.
+The simulator uses a stand-in speaker. Verify sound, latency and radio performance on hardware.
+
+To pair, put the headphones in pairing mode. Press **GLO → SEL → SETTINGS → BLUETOOTH → AUDIO DEVICE**,
+choose the device and press **SEL**. Save to reconnect on startup. **BT AUDIO** switches playback independently
+of **BT MIDI**. Use **FORGET** in the device list to remove a pairing. While streaming, the internal speaker
+and headphone jack are silent. For live playing, use the jack instead to avoid Bluetooth latency.
 
 ## Tests
 

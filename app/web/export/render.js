@@ -164,7 +164,7 @@ function midiOf(pick, tempo) {
     const v = ex.loom_x_midi_slot(k), six = v >>> 8 & 255, den = 16 / (v & 255), num = six * den / 16;
     const was = meters[meters.length - 1];
     if (!was || was.num !== num || was.den !== den) meters.push({ at: end, num, den });
-    end += (v >>> 16) * six * PPQ / 4;
+    end += (v >>> 16) * PPQ / 4;
   }
   for (let t = 0; t < 8; t++) {
     const notes = [];
@@ -224,8 +224,8 @@ export async function exportRender(pick, progress = () => {}) {
   const B = stems ? shape & 0xFFFF : BLOCK, CH = shape >>> 16;   // (stems: a render block at a time, the taps beside it)
   const tempo = (ex.loom_x_slot(pick.slot) & 0xFFFF) / 10, mid = stems ? midiOf(pick, tempo) : null;   // (as written: nothing plays)
   if (stems) ex.loom_x_taps(1);
-  const bars = ex.loom_x_start(pick.scene, pick.loops || 1);
-  const expect = Math.max(1, bars * 4 * 60 / tempo * RATE);
+  const six = ex.loom_x_start(pick.scene, pick.loops || 1);
+  const expect = Math.max(1, six / 4 * 60 / tempo * RATE);
   const chunks = [], trk = stems ? Array.from({ length: 8 }, () => []) : null;
   let frames = 0, quiet = 0, tail = 0, ended = false;
   for (;;) {

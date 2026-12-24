@@ -1,13 +1,14 @@
 # the shared LFO's pump (GLO > LFO, KNOB 1 "pump"): it ducks the tracks it moves on its source's hits, as a track's
 # pump; KNOB 2 source (kick at first), 3 depth, 4 release; out of pump the knobs are a shape's again
 wait 200
+knob 1 engine kit
 master 0
 tapkey w0
 tapkey w4
 tapkey w8
 tapkey w12
 tap GLO
-turn SELECT 7
+turn SELECT 10
 expect page LFO
 turn K1 7
 wait 40

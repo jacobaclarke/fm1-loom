@@ -1,0 +1,63 @@
+# Probe only the named direct peer. Stay legacy until a complete v1 reply.
+wait 300
+smcpeer SMC-PAD
+wait 100
+expect_out BLE-DEV F0 7D 01
+expect_out BLE-DEV 42 F7 00
+expect_out BLE-DEV 90 54 00
+expect_no_out USB F0 7D 01
+out
+smcpkt 017df004
+smcpkt f7024307
+wait 60
+expect_no_out BLE-DEV F0 7D 50
+smcpkt 017df004
+smcpkt f7014307
+wait 180
+expect_out BLE-DEV F0 7D 50
+expect_out BLE-DEV 50 06 01
+expect_out BLE-DEV 50 06 10
+expect_out BLE-DEV 00 2D 2D
+expect_out BLE-DEV F7 00 00
+expect_no_out USB F0 7D 50
+out
+wait 1100
+expect_no_out BLE-DEV F0 7D 50
+turn ALGO 1
+# A four-slot paint must leave eight slots for music. Coalesce while blocked.
+smcroom 11
+notes 2 1 1 1 64 60
+wait 60
+notes 2 1 1 1 127 60
+wait 60
+expect_no_out BLE-DEV F0 7D 50
+smcroom 12
+wait 80
+expect_out BLE-DEV 50 06 01
+expect_out BLE-DEV 7F 7F 7F
+expect_no_out BLE-DEV 50 06 02
+out
+smcroom 9
+tap HOME
+wait 80
+expect_no_out BLE-DEV F0 7D 50
+smcroom -1
+wait 80
+expect_out BLE-DEV 50 07 F7
+smcpeer off
+wait 60
+out
+smcpeer SMC-PAD
+wait 80
+expect_out BLE-DEV F0 7D 01
+expect_no_out BLE-DEV F0 7D 50
+expect_out BLE-DEV 90 54 7F
+# Late reply must not switch an older peer away from legacy rendering.
+out
+wait 1100
+smcpkt 017df004
+smcpkt f7014307
+wait 120
+expect_no_out BLE-DEV F0 7D 50
+expect_no_out BLE-DEV F0 7D 01
+expect_out BLE-DEV 90 54 7F

@@ -2,15 +2,15 @@
 # messages, undo, what OCT, HOME, SEL and PRESETS do there, two tracks, the lanes all used, and a save. The saved points
 # are checked (expect cuts, cut, cutsrc, cutlane), not only the screen. slicesedge.xy: samples missing or too short, zoom,
 # and when the page is there; tests/slices_keys.py: the slice a key selects, and held keys; tests/slices_picture.py: the
-# picture. The bank: customslice.xy's, "cut" (par 17, 16384 samples at 22050 Hz: slices at 0, 2048, 6144, 8192 and
-# 12288, root F3, key 0) and "plain" (par 18, the same audio, none)
+# picture. The bank: customslice.xy's, "cut" (par 18, 16384 samples at 22050 Hz: slices at 0, 2048, 6144, 8192 and
+# 12288, root F3, key 0) and "plain" (par 19, the same audio, none)
 wait 300
 samples build/gen/cuts_bank.bin
 projnew
 spin ALGO 2
 expect trk 3
 param 3 0 7
-param 3 1 17
+knob 3 e1 u1
 param 3 2 3
 param 3 3 64
 param 3 4 127
@@ -70,7 +70,7 @@ expect sel 1
 expect voices 0
 expect slicenow 3 0
 expect midi_out 0
-expect par3.1 17
+expect par3.1 18
 expect lanes 0
 wait 500
 said slice 1 of 5, start 0.000 s
@@ -657,7 +657,7 @@ wait 900
 expect keysheld 0
 # ---- two tracks with points of their own: the page stays from one to the other, the one selection is at most the last
 param 4 0 7
-param 4 1 18
+knob 4 e1 u2
 param 4 2 4
 param 4 4 127
 param 4 brain 0
@@ -738,6 +738,8 @@ tap SEL
 expect cuts 3 4
 reboot
 wait 400
+projload 1
+wait 100
 expect cuts 3 6
 expect cut 3 1 250
 expect cut 3 5 12672

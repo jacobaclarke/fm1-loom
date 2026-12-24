@@ -22,7 +22,7 @@ cardclear 3
 cardclear 5
 cardclear 7
 param 5 0 7
-param 5 1 17
+param 5 1 18
 param 5 2 3
 wait 70000
 expect cardcuts 1 31+

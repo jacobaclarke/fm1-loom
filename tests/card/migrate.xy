@@ -2,10 +2,12 @@
 # the card, a project that uses user slots 1 and 2 (track 3's sample knob) gets them from the card at the start, at their
 # own roots (run.sh fills in FRAMES1, FRAMES2 and ROOT1 from the test's output)
 sd build/gen/card.img
+cardin
+projnew
 param 3 0 6
-param 3 1 17
+param 3 1 18
 param 4 0 6
-param 4 1 18
+param 4 1 19
 cardcheck boot
 wait 600
 expect cardslot 1 FRAMES1

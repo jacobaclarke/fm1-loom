@@ -2,6 +2,7 @@
 # a black key picks the key and plays it on ENV, LFO and FX as on Steps and EDIT (kitpick.xy); with SEQ held it
 # picks it without a sound, and SEQ's release stays on the page
 wait 300
+knob 1 engine kit
 expect trk 1
 tap PLAY
 wait 200

@@ -1,6 +1,7 @@
 # the WEAVE track: T2 set up to weave with T1 (ARP's Weave); on WEAVE, REC held and T2's key held while it plays
 # writes a weave onto WEAVE's step 5 (8 sixteenths); its Steps: a step held, black key 5 adds T5, white key 12 its end
 wait 300
+knob 1 engine kit
 bpm 120
 hits 1 1 1 x...x...x...x...
 notes 2 1 1 1 100 C4
@@ -12,7 +13,7 @@ tap ARP
 turn SELECT 2
 tapkey b0
 turn K3 2
-turn ALGO 9
+turn ALGO 10
 expect trk 13
 tap EDIT
 wait 50

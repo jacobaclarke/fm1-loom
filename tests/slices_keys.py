@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 HOST, DIR = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3:]
 START = ["wait 300", "samples build/gen/cuts_bank.bin", "projnew", "spin ALGO 2", "expect trk 3", "param 3 0 7",
-         "param 3 1 17", "param 3 2 4", "param 3 4 127", "knob 3 chan 1", "tap GLO", "tap GLO", "tap SEL",
+         "knob 3 e1 u1", "param 3 2 4", "param 3 4 127", "knob 3 chan 1", "tap GLO", "tap GLO", "tap SEL",
          "row NOTES OUT", "spin ALGO 1"]                 # (SETTINGS > MIDI, the list left open: CLOCK below)
 PAGE = ["tap EDIT", "turn SELECT 1", "expect page Slices"]
 COND = ["brainkey 62 on", "wait 40", "brainkey 62 off", "wait 40"]
@@ -38,7 +38,7 @@ def heard(job):
     mode, player, follow, slices = job
     name = "keys_m%d_p%d_f%d_n%d" % job
     root, n = (60, 11) if slices == 11 else (53, 5)
-    L = START + (["samples build/gen/cuts_sizes.bin", "param 3 1 20"] if slices == 11 else [])
+    L = START + (["samples build/gen/cuts_sizes.bin", "knob 3 e1 u4"] if slices == 11 else [])
     L += ["knob 3 vmode %d" % mode, "knob 3 player %d" % player, "knob 3 brain %d" % follow] + COND + PAGE + ["wait 30"]
     keys = []
     for octv in range(-4, 5):

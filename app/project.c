@@ -21,8 +21,9 @@
 #include "engine.h"
 #include "dsp/drumline.h"
 #include "lz.c"
+#include "project_samples.h"
 
-settings_t proj;
+settings_t proj LOOM_CR;
 uint8_t proj_par[NALLTRK][NTP] PLAT_POOL;
 patterns_t pats PLAT_POOL;
 uint32_t pat_lock(void) { return plat_lock(); }   /* (pattern.c's page allocator: the interrupt's recording takes pages too) */
@@ -38,8 +39,12 @@ uint8_t proj_slot;
 #define STREAM_HDR 16u                  /* in the first object: format, raw length, raw CRC, packed length */
 #define STREAM_CAP ((uint32_t)NSTREAM * (PLAT_STORE_MAX - 4u) - (STREAM_HDR - 4u))
 #define RAW_LEN sizeof(patterns_t)
-/* formats 32..39: the store without the tricks' conditions (pats.tcond, last: none then) */
-#define RAW_LEN39 ((uint32_t)offsetof(patterns_t, tcond))
+/* formats 32..39: MOD patterns with shared timing, no per-lane timing yet */
+#define RAW_LEN39 ((uint32_t)offsetof(patterns_t, mod_time))
+/* Three v40 streams shipped: public tricks, private lanes, private both.
+ * The last is byte-identical to the new tagged private stream. */
+#define RAW_40_TRICKS (RAW_LEN39 + sizeof pats.tcond)
+#define RAW_40_LANES ((uint32_t)offsetof(patterns_t, tcond))
 /* formats 18..31: the store without the MOD track (pats.mod, pats.scene_mod, last: an empty MOD track then) */
 #define RAW_LEN31 ((uint32_t)offsetof(patterns_t, mod))
 /* formats 12..17: without the kits' hit settings too (pats.hit, before them: none then) */
@@ -63,10 +68,11 @@ static uint8_t load_format;                       /* the format of the project b
 static uint8_t migrated = 0xFF;                   /* the slot loaded from an older format and not saved since (0xFF
                                                    * none): its next touch saves it whole, never its settings alone
                                                    * beside the old format's patterns */
-#define FORMAT_OK(f) ((f) >= 10u && (f) <= PROJ_FORMAT)   /* the formats a slot loads (migrate_old, before 13 glfo_defaults) */
+#define FORMAT_OK(f) (((f) >= 10u && (f) <= 40u) || (f) == PROJ_FORMAT)   /* the formats a slot loads (migrate_old, before 13 glfo_defaults) */
 typedef char raw_fits[(RAW_LEN < 0x100000u) ? 1 : -1];
 typedef char mod_last[(RAW_LEN31 + sizeof pats.mod + sizeof pats.scene_mod == RAW_LEN39 &&
-                       RAW_LEN39 + sizeof pats.tcond == RAW_LEN &&
+                       RAW_LEN39 + sizeof pats.mod_time == RAW_40_LANES && RAW_40_TRICKS < RAW_40_LANES &&
+                       RAW_40_LANES + sizeof pats.tcond == RAW_LEN &&
                        offsetof(patterns_t, hit) + sizeof pats.hit == RAW_LEN31) ? 1 : -1];   /* (the MOD track after the
                                                    * hits, nothing between: an older store is its prefix) */   /* (lz.c packs up to 16 MB; the header's length is a u32) */
 /* the settings object (format 15 on): the settings before the tracks as they are (SET_HDR), the packed tracks' length,
@@ -401,14 +407,14 @@ static void aux_defaults(void)
 /* a new band: T2-T8 each a random factory preset of a part, so a project starts as one: a bass, a polyphonic synth,
  * a pad, a mono lead, keys, an effect, a pluck or bell. Sample, slice and tulle presets are left out (they need the bank's
  * sounds); the kit (T1) stays. The tracks keep their mix, player and following (a preset is the sound part) */
-void project_random_sounds(uint32_t seed)
+static void random_sounds(uint32_t seed, int first_track)
 {
     static const uint8_t ROLES[NTRK - 1][3] = {
         {RL_BASS, RL_BASS, RL_BASS}, {RL_CHORD, RL_STAB, RL_BRASS}, {RL_PAD, RL_PAD, RL_STRINGS},
         {RL_LEAD, RL_LEAD, RL_LEAD}, {RL_KEYS, RL_KEYS, RL_KEYS}, {RL_FX, RL_FX, RL_FX}, {RL_PLUCK, RL_BELL, RL_VOICE}};
     static const uint8_t VMODE[NTRK - 1] = {VM_MONO, VM_POLY, VM_POLY, VM_MONO, VM_POLY, 0xFF, 0xFF};   /* 0xFF: its own */
     uint32_t r = seed ? seed : 0x9E3779B9u;
-    for (int t = 1; t < NTRK; t++) {
+    for (int t = first_track; t < NTRK; t++) {
         int n = 0, k, pick = -1;
         const uint8_t *rl;
         r ^= r << 13, r ^= r >> 17, r ^= r << 5;
@@ -435,22 +441,22 @@ void project_random_sounds(uint32_t seed)
  * loop throws, CC OUT, SCENES OUT, MOD VIEW, Bluetooth) and the theme. A new project starts with them and a project
  * loaded takes them (app.h project_device_get / put around the load) */
 #define DEV_BITS (4u | 8u | 16u | 32u | 64u | 128u)   /* rsv[2]: pages.c AUTOSAVE_OFF, LOOP_FREE, CC_OUT_OFF, SCENES_OUT,
-                                                        * bt.c BT_AUDIO_ON, BT_MIDI_OFF */
+                                                        * 64 reserved (former BT AUDIO), bt.c BT_MIDI_OFF */
 #define CPU_396 4u                                     /* rsv[3]: the CPU at 396 MHz from the next start (Setup's CPU:
                                                         * app_cpu_396 below; 360 by default) */
 #define DEV_BITS3 (1u | 2u | CPU_396 | 128u)                 /* rsv[3]: pages.c CC_IN_ENDLESS, MOD_VIEW_OFF, CPU_396, OTHER_CH_OFF (8, 16:
-                                                        * free; LACE MODES had them for an evening: cleared at a load) */
+                                                        * the project's, SCENES_AT_2 and _4) */
 #ifndef DRIVE_USB
 #define DRIVE_USB 0u                                   /* (a build without the card) */
 #endif
 #ifndef USB_HOST_ON
 #define USB_HOST_ON 0u
 #endif
-#define DEV_BITS9 (DRIVE_USB | USB_HOST_ON | AUD_ALWAYS | AUD_NEVER | 15u * SYNC_AT)   /* rsv[9]: app.h DRIVE_USB, USB_HOST_ON,
-                                                       * AUDITION, SYNC */
-static struct { uint8_t theme, bits, bits3, bits9, lights, clock, notes, usb; } dev;
+#define DEV_BITS9 (DRIVE_USB | USB_HOST_ON | AUD_ALWAYS | AUD_NEVER | BOOT_LAST | HELP_CARDS_OFF | NEW_PREFS_VALID | NEW_COUNT_ONE)
+static struct { uint8_t theme, bits, bits3, bits9, lights, clock, notes, usb, new_stock; } dev;
 void project_device_get(void)
 {
+    dev.new_stock = proj.new_stock;
     dev.theme = proj.rsv[1];
     dev.bits = (uint8_t)(proj.rsv[2] & DEV_BITS);
     dev.bits3 = (uint8_t)(proj.rsv[3] & DEV_BITS3);
@@ -462,6 +468,7 @@ void project_device_get(void)
 }
 void project_device_put(void)
 {
+    proj.new_stock = dev.new_stock;
     proj.rsv[1] = dev.theme;
     proj.rsv[2] = (uint8_t)((proj.rsv[2] & ~DEV_BITS) | dev.bits);
     proj.rsv[3] = (uint8_t)((proj.rsv[3] & ~DEV_BITS3) | dev.bits3);
@@ -479,7 +486,9 @@ static const uint8_t MS_DEF[NMS] = {64, 64, 64, 0, EF_OFF, 40, 64, 127, 100, 100
                                     0, 0, 0, 0, 0, MS_FILT_OFF, MS_FILT_OFF, MS_FILT_OFF, 0};
 _Static_assert(NMS == 25, "a new master value: its default here");
 int project_master_def(int m) { return m >= 0 && m < NMS ? MS_DEF[m] : 0; }
-void project_defaults(void)
+void project_random_sounds(uint32_t seed) { random_sounds(seed, 1); }
+
+static void init_project(int starter)
 {
     static const uint8_t ORDER[NTRK] = {EG_DRUMLINE, EG_KNIT, EG_RAYON, EG_JACQUARD, EG_KNIT, EG_BELLOWS, EG_CANE,
                                         EG_VOILE};
@@ -497,8 +506,9 @@ void project_defaults(void)
     proj.name[1] = 'E';
     proj.name[2] = 'W';
     proj.name[3] = 0;
+    proj.entry_mode = ENTRY_PLAYED;
+    proj.fixed_vel = ENTRY_DEFAULT_VEL;
     proj.tempo_x10 = 900;                                 /* new projects start at 90 BPM */
-    proj.swing = 0;                                       /* unused (a reserved byte) */
     proj.groove = GR_SWING;                               /* the project's groove type; each track's amount is 0 */
     proj.metronome = SEQ_METRO_REC;                       /* while recording */
     proj.lights = 1;
@@ -512,8 +522,10 @@ void project_defaults(void)
     proj.trk_sel = 0;
     for (t = 0; t < NTRK; t++) {
         trk_t *tr = &proj.trk[t];
-        sound_default(tr->par, ORDER[t]);
-        if (ORDER[t] == EG_DRUMLINE) {
+        static const uint8_t START[] = {EG_BELLOWS, EG_JACQUARD, EG_DRUMLINE};
+        int engine = starter && t < 3 ? START[t] : ORDER[t];
+        sound_default(tr->par, engine);
+        if (engine == EG_DRUMLINE) {
             for (k = 0; k < DL_NSOUND; k++) {
                 int j;
                 for (j = 0; j < DP_N; j++)
@@ -524,15 +536,17 @@ void project_defaults(void)
             tr->par[TP_S] = 0;
             tr->par[TP_R] = 64;
             set_name(tr, "kit");
+        } else if (starter && t == 1) {
+            apply_preset(tr, preset_named(engine, "digital ep"));
         } else if (t == 1) {
             apply_preset(tr, preset_named(EG_KNIT, "sub"));     /* knit's round sub under everything */
         } else {
-            apply_preset(tr, preset_first(ORDER[t]));
+            apply_preset(tr, preset_first(engine));
         }
         if (!tr->name[0])
-            set_name(tr, EG_NAME[ORDER[t]]);
-        tr->par[TP_ENGINE] = ORDER[t];                    /* (a preset carries its engine; the kit keeps its own) */
-        tr->par[TP_BRAIN] = t ? 1 : 0;                    /* the melodic tracks follow the brain from the start
+            set_name(tr, EG_NAME[engine]);
+        tr->par[TP_ENGINE] = engine;                    /* (a preset carries its engine; the kit keeps its own) */
+        tr->par[TP_BRAIN] = engine != EG_DRUMLINE;                    /* the melodic tracks follow the brain from the start
                                                            * (the notebook: "several tracks are routed by default") */
         tr->par[TP_CHAN] = 1;                             /* MIDI OUT on: track N's notes on channel N
                                                            * (with Setup's NOTES) */
@@ -541,6 +555,23 @@ void project_defaults(void)
     for (k = 0; k < NMS; k++)
         proj.master[k] = MS_DEF[k];
     patterns_init(&pats);
+}
+
+/* Keep the load/format fallback independent of the user's New Project template. */
+void project_defaults(void) { init_project(0); }
+void project_new(uint32_t seed)
+{
+    init_project(1);
+    random_sounds(seed, 3);
+    if (proj.new_stock & NEW_STOCK_TEMPO)
+        proj.tempo_x10 = 1200;
+    if (proj.rsv[9] & NEW_COUNT_ONE)
+        proj.rsv[0] |= 1u;
+    for (int t = 0; t < NSEQT; t++)
+        for (int p = 0; p < NPATT; p++) {
+            if (proj.new_stock & NEW_STOCK_QUANT) pats.pat[t][p].quant = 100;
+            if (proj.new_stock & NEW_STOCK_LENGTH) pats.pat[t][p].nlen = 50;
+        }
 }
 
 /* ---- validation ----------------------------------------------------------------------------- */
@@ -580,7 +611,11 @@ static int settings_valid(settings_t *s)
         s->trk_sel = 0;
     if (s->groove >= NGROOVE)
         s->groove = GR_SWING;
-    s->name[NAME_LEN - 1] = 0;
+    s->name[sizeof s->name - 1] = 0;
+    if ((s->entry_mode != ENTRY_PLAYED && s->entry_mode != ENTRY_FIXED) || !s->fixed_vel || s->fixed_vel > 127) {
+        s->entry_mode = ENTRY_PLAYED;
+        s->fixed_vel = ENTRY_DEFAULT_VEL;
+    }
     for (t = 0; t < NALLTRK; t++) {
         uint8_t *p = s->trk[t].par;
         s->trk[t].name[NAME_LEN - 1] = 0;
@@ -641,14 +676,14 @@ static void patterns_clamp(void)
             tpat_t *tp = &pats.pat[t][p];
             if (tp_len(tp) < 1 || tp_len(tp) > NSTEP)
                 tp_len_set(tp, 16);
-            if (TP_SC(tp) >= NTS || tp->scale >> 6)   /* (the scale, and the direction in bits 4-5: pattern.h) */
-                tp->scale = (uint8_t)(TP_SC(tp) >= NTS ? TS_1 : TP_SC(tp)) | (uint8_t)(TP_DIR(tp) << 4);
+            if (TP_SC(tp) >= NTS || tp->scale >> 7)   /* (the scale, and the direction in bits 4-5: pattern.h) */
+                tp->scale = scale_pack(TP_SC(tp) >= NTS ? TS_1 : TP_SC(tp), TP_DIR(tp));
             tp->lstart = tp->lend = 0;                    /* (a loop of bars: the Bar page's, gone 2026-12-04; nothing
                                                            * sets or clears one now, so none is kept) */
             if (tp->groove < -99 || tp->groove > 99)      /* the track's groove amount */
                 tp->groove = 0;
             if (tp->nlen > 100)                           /* the note length, % of a step */
-                tp->nlen = 50;
+                tp->nlen = 100;
             if (tp->quant > 100)
                 tp->quant = 100;
             for (k = 0; k < NSTEP; k++) {
@@ -665,8 +700,13 @@ static void patterns_clamp(void)
                     s->cond = 0;
             }
         }
+    for (k = 0; k < NPATT; k++)
+        if (pats.mod[k].scale < TS_1 || pats.mod[k].scale >= NTS)
+            pats.mod[k].scale = TS_1;
     for (k = 0; k < NLANE; k++) {
         lane_t *l = &pats.lane[k];
+        if (lane_is_clips(l))                      /* opaque even on builds without the USB editor */
+            continue;
         if (l->used && lane_is_cuts(l)) {            /* a track's slice points: one lane a track, points some sample can
                                                       * use (the bank may change: any sample) */
             smp_pts_t pt = {l->val, l->val[0]};
@@ -678,6 +718,8 @@ static void patterns_clamp(void)
         }
         if (l->used && lane_is_mod(l)) {             /* a MOD lane: its target a track's parameter or the master's */
             int tg = lane_mod_tgt(l), st;
+            if (!lane_page(l) && (pats.mod_time[k].scale < TS_1 || pats.mod_time[k].scale >= NTS))
+                pats.mod_time[k] = pats.mod[lane_mod_pat(l)];    /* includes every pre-40 lane */
             if ((tg == MODT_MST ? l->param >= NMS : l->param >= NTP) || (l->pat & ~(LANE_GLIDE | LANE_SHAPE | 7u)))
                 l->used = 0;
             else
@@ -701,6 +743,32 @@ static void patterns_clamp(void)
                 for (st = 0; st < PAGE_STEPS; st++)
                     if (l->val[st] != LOCK_NONE && l->val[st] > i->hi)
                         l->val[st] = (uint8_t)lane_top(l->trk, l->param);   /* (slices past custom: 32) */
+        }
+    }
+    /* Old projects had one sound per clip. Retain that family for programmed
+     * passages and Local 1, without allocating a kit for every legacy scene.
+     * Rename the old row once: future patterns never inherit these links. */
+    for (int g = 0; g < CLIP_LANES; g += 4) {
+        int group = clip_group(g), old = lane_find(pats.lane, LANE_CLIPS, NSCENE, group, 0);
+        if (old < 0) continue;
+        pats.lane[old].pat = CLIP_SHARED;
+        /* An unsequenced kit is still available on the first Local page. */
+        if (lane_find(pats.lane, LANE_CLIPS, 0, group, 0) < 0) {
+            int first = lane_alloc(pats.lane, LANE_CLIPS, 0, group, 0);
+            if (first >= 0) memset(pats.lane[first].val, 0, PAGE_STEPS);
+        }
+        int mix = lane_find(pats.lane, LANE_CLIPS, CLIP_MIX_ROW, group, 0);
+        for (k = 0; k < NLANE; k++) {
+            lane_t *l = &pats.lane[k];
+            if (!lane_is_clips(l) || l->param != group ||
+                (l->pat >= NSCENE && (l->pat <= 3 * NSCENE || l->pat > 3 * NSCENE + NPATT))) continue;
+            for (int c = 0; c < 4; c++) {
+                int used = l->val[32 + c];
+                for (int j = 0; j < 8; j++) used |= l->val[8 * c + j];
+                if (!used && l->pat) continue;
+                l->val[52 + c] = 1;
+                if (mix >= 0) l->val[56 + c] = pats.lane[mix].val[37 + c];
+            }
         }
     }
     for (k = 0; k < NHIT; k++) {
@@ -727,12 +795,6 @@ static void patterns_clamp(void)
     }
     if (pats.song.meter >= NMETER)
         pats.song.meter = MET_44;
-    for (k = 0; k < NPATT; k++) {                     /* the MOD track: 1..64 steps, a sixteenth .. a bar each */
-        if (md_len(&pats.mod[k]) < 1 || md_len(&pats.mod[k]) > MOD_STEPS)
-            md_len_set(&pats.mod[k], 16);
-        if (pats.mod[k].scale < TS_1 || pats.mod[k].scale >= NTS)
-            pats.mod[k].scale = TS_1;
-    }
     for (k = 0; k < NSCENE; k++)
         if (pats.scene_mod[k] > NPATT)
             pats.scene_mod[k] = 0;
@@ -741,7 +803,7 @@ static void patterns_clamp(void)
     for (k = 0; k < NSONG; k++) {
         if (pats.song.slot[k].rep < 1)
             pats.song.slot[k].rep = 1;
-        if (pats.song.slot[k].rep > SONG_BARS)
+        if (pats.song.slot[k].rep > SONG_BARS && !slot_short(pats.song.slot[k].rep) && pats.song.slot[k].rep != SONG_AUTO)
             pats.song.slot[k].rep = SONG_BARS;
     }
 }
@@ -996,6 +1058,18 @@ static void pages_from_old(uint32_t len)
     }
 }
 
+/* Called only after validation, both for slot loads and Sketchbook transfers. */
+static void pattern_extensions(uint32_t len)
+{
+    if (len == RAW_LEN) return;
+    if (len == RAW_40_TRICKS)
+        memcpy(pats.tcond, pats.mod_time, sizeof pats.tcond);
+    else
+        memset(pats.tcond, 0, sizeof pats.tcond);
+    if (len != RAW_40_LANES)
+        memset(pats.mod_time, 0, sizeof pats.mod_time);   /* patterns_clamp copies each pattern's timing */
+}
+
 /* 0 = loaded; -1 = not there or not good (pats then holds garbage). An older format's (load_format) as it was
  * saved, then migrated */
 static int load_stream(int n, uint32_t prev)
@@ -1005,31 +1079,37 @@ static int load_stream(int n, uint32_t prev)
     st_in_t s = {0, n, STREAM_HDR, plen, prev};
     lz_src_t src = {st_get, &s};
     uint32_t then = len + PAT_GROW;                /* (a store of before format 37: its length now) */
-    if (n < (int)STREAM_HDR || (len != RAW_LEN && len != RAW_LEN39 && then != RAW_LEN39 && then != RAW_LEN31 && then != RAW_LEN17 &&
-                                then != RAW_LEN10 && then != RAW_LEN11) || plen > STREAM_CAP)
+    if (n < (int)STREAM_HDR || (len != RAW_LEN && len != RAW_40_LANES && len != RAW_40_TRICKS &&
+                                len != RAW_LEN39 && then != RAW_LEN39 && then != RAW_LEN31 &&
+                                then != RAW_LEN17 && then != RAW_LEN10 && then != RAW_LEN11) || plen > STREAM_CAP)
         return -1;                                /* (its own length says its format: settings saved alone, as
                                                    * this format's, before a power cut beside format 10's patterns) */
     stored_known[stream_obj[0]] = !(prev & 1u);
     stored_hash[stream_obj[0]] = hash_of(io_buf, (uint32_t)n);
-    if (len != RAW_LEN)                           /* (an older store: no tricks' conditions, every trick always) */
-        memset(pats.tcond, 0, sizeof pats.tcond);
     if (lz_decompress(&src, raw, len) || crc32_of(raw, len) != crc)
         return -1;
-    if (len != RAW_LEN && len != RAW_LEN39) {     /* (before format 37: to pages) */
+    if (len < RAW_LEN39) {                        /* (before format 37: to pages) */
         pages_from_old(len);
         len = then;
         if (load_format > 36u)
             load_format = 36u;
     }
-    if (len == RAW_LEN39) {                       /* (formats 32..39: all but the tricks' conditions) */
-        len = RAW_LEN;
-        if (load_format > 39u)
+    if (len != RAW_LEN) {
+        if (len <= RAW_40_TRICKS)                  /* through v39 and public v40, before Steinway B */
+            project_samples(&proj, &pats, 1);
+        if (len == RAW_40_TRICKS) {                /* upstream SYNC occupied the private preference bits */
+            proj.new_stock = proj.rsv[9] & 0xF0u;
+            proj.rsv[9] = (proj.rsv[9] & 15u) | NEW_PREFS_VALID;
+        }
+        pattern_extensions(len);
+        if (load_format > 39u)                     /* project_touch must rewrite the entire migrated stream */
             load_format = 39u;
+        if (len < RAW_LEN39) {
+            modpats_init(&pats);
+            if (len != RAW_LEN31)
+                memset(pats.hit, 0, sizeof pats.hit);
+        }
     }
-    if (len != RAW_LEN)                           /* (an older store: no MOD track) */
-        modpats_init(&pats);
-    if (len != RAW_LEN && len != RAW_LEN31)       /* (an older one: no hit settings) */
-        memset(pats.hit, 0, sizeof pats.hit);
     if (len == RAW_LEN31 && load_format > 31u)
         load_format = 31u;
     if (len == RAW_LEN17 && load_format > 17u)
@@ -1084,7 +1164,7 @@ static int settings_unpack(int n)
     if (n < (int)(SET_HDR + 4u) || get32(io_buf) != PROJ_MAGIC)
         return -1;
     fmt = get32(io_buf + 4);
-    if (fmt >= 15u && fmt <= PROJ_FORMAT) {
+    if (fmt >= 15u && FORMAT_OK(fmt)) {
         const uint32_t hdr = fmt >= 31u ? SET_HDR : fmt >= 30u ? SET_HDR30 : SET_HDR29;   /* (before 31: the master
                                                   * filter's values not there, off; before 30: the master's slot's knob
                                                   * 3 and extras, at their defaults) */
@@ -1211,6 +1291,7 @@ int project_load(int slot)
     if (n > 0)
         stored_hash[OBJ_SLOT(slot, 0)] = hash_of(io_buf, (uint32_t)n);
     if (settings_unpack(n) == 0 && settings_valid(&proj)) {
+        if (!(proj.rsv[9] & NEW_PREFS_VALID)) proj.new_stock = 0;
         load_format = (uint8_t)proj.format;
         proj.format = PROJ_FORMAT;                    /* (an older one migrated: saved as this format next) */
         if (load_format < 13u)                        /* (before 13 the conductor's LFO slots held a knit's defaults:
@@ -1351,6 +1432,14 @@ int project_load(int slot)
 static void count_next(void);                         /* (below: the save count) */
 /* 0 = saved and verified; -1 = the settings failed; -7 = the patterns do not fit (nothing written) */
 static int project_write(int slot);
+static void project_live(void)                    /* the sequencer's live values into proj */
+{
+    proj.tempo_x10 = (uint16_t)(seq_tempo(&seq) * 10.0f + 0.5f);
+    proj.clock = seq.clock;
+    proj.send_notes = seq.send_notes;
+    proj.metronome = seq.metronome;
+    proj.scene = seq.scene;
+}
 int project_save(int slot)
 {
     uint32_t i;
@@ -1366,11 +1455,7 @@ int project_save(int slot)
     }
     proj_slot = (uint8_t)slot;
     slot_objects(slot);
-    proj.tempo_x10 = (uint16_t)(seq_tempo(&seq) * 10.0f + 0.5f);
-    proj.clock = seq.clock;
-    proj.send_notes = seq.send_notes;
-    proj.metronome = seq.metronome;
-    proj.scene = seq.scene;
+    project_live();
 #if LOOM_CARD
     const int rc = project_write(slot);
     if (rc == 0) {
@@ -1384,12 +1469,25 @@ int project_save(int slot)
 }
 /* the project as it is in proj and pats, into its slot (project_save takes the sequencer's live values first; a
  * migrated project's first touch does not: just loaded, they are not the sequencer's yet) */
+#if LOOM_SKETCH
+/* Standard build: the unused suffix of the former project name after "NEW\0".
+ * A non-text tag separates the reference bitmap from legacy names. Keep byte 9
+ * (the terminator) and all subsequent settings at their original offsets. */
+#define SK_TAG 0xA9u
+#define SK_REFS (offsetof(settings_t, name) + 4u)
+#endif
 static int project_write(int slot)
 {
     int rc, n;
     count_next();
 #if LOOM_CARD
     proj.rsv[0] = (uint8_t)((proj.rsv[0] & 15u) | (uint32_t)slot << 4);   /* (PROJ_TAG: lproj.c lp_in_flash) */
+#endif
+#if LOOM_SKETCH
+    if (smp_tracks || (uint8_t)proj.name[8] == SK_TAG) {
+        put32((uint8_t *)proj.name + 4, smp_tracks & sk_used());
+        proj.name[8] = (char)SK_TAG;
+    }
 #endif
     if ((n = settings_pack()) < 0)
         return store_err = -12, -1;
@@ -1404,6 +1502,9 @@ static int project_write(int slot)
     if ((rc = save_buf(OBJ_SLOT(slot, 0), (uint32_t)n)) != 0)
         return rc < 0 ? -1 : rc;
     rc = save_stream();
+#if LOOM_SKETCH
+    sk_saved(slot, rc == 0);
+#endif
     if (rc == 0 && migrated == slot)
         migrated = 0xFF;                          /* (saved whole: this format now) */
     return rc;
@@ -1420,8 +1521,14 @@ static uint32_t slot_count(int slot)
 #else
     int n = plat_store_load(OBJ_SLOT(slot, 0), io_buf, (uint32_t)(COUNT_AT + 4u));
 #endif
+#if LOOM_SKETCH
+    sk_pins[slot] = 0;
+#endif
     if (n < (int)(COUNT_AT + 4u) || get32(io_buf) != PROJ_MAGIC || !FORMAT_OK(get32(io_buf + 4)))
         return 0;
+#if LOOM_SKETCH
+    if (io_buf[SK_REFS + 4] == SK_TAG) sk_pins[slot] = get32(io_buf + SK_REFS);
+#endif
     return get32(io_buf + COUNT_AT);
 }
 static void count_next(void)
@@ -1489,10 +1596,96 @@ int project_touch(int slot)                       /* (only the settings change: 
     return 0;
 }
 
+#if FM1B_MAPPS
+/* the open project kept on the card while an m-app runs in the firmware's place (ui.c sampler_open), and back at the
+ * next start as it was, unsaved changes and all: proj and pats as they are in RAM, and which files its samples are (the
+ * tables of a slot past the last). No slot is written. The save count says whether it is stale: something saved since
+ * (a start with the card out) is newer */
+#define AWAY_FILE LP_DIR "/AWAY"
+typedef struct { uint32_t magic, set, pat, count, crc_set, crc_pat; uint8_t slot, dirty, format, z; } away_t;
+#define AWAY_MAGIC 0x59415741u                    /* "AWAY" */
+static int away_same(FIL *f, const uint8_t *p, uint32_t n)   /* the file's next n bytes are p's */
+{
+    UINT got;
+    while (n) {
+        const uint32_t m = n < PLAT_STORE_MAX ? n : PLAT_STORE_MAX;
+        if (f_read(f, io_buf, m, &got) != FR_OK || got != m || memcmp(io_buf, p, m))
+            return 0;
+        p += m, n -= m;
+    }
+    return 1;
+}
+void project_away_drop(void) { f_unlink(AWAY_FILE); }
+int project_leave(int dirty)                      /* 0 = kept, and read back */
+{
+    away_t h = {AWAY_MAGIC, sizeof proj, sizeof pats, count_max, 0, 0, proj_slot, (uint8_t)dirty, PROJ_FORMAT, 0};
+    FIL f;
+    UINT a = 0, b = 0, c = 0;
+    int ok;
+    project_live();
+    h.crc_set = crc32_of((const uint8_t *)&proj, sizeof proj);
+    h.crc_pat = crc32_of((const uint8_t *)&pats, sizeof pats);
+    if (!lp_card || f_open(&f, AWAY_FILE, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK)
+        return -1;
+    ok = f_write(&f, &h, sizeof h, &a) == FR_OK && f_write(&f, &proj, sizeof proj, &b) == FR_OK &&
+         f_write(&f, &pats, sizeof pats, &c) == FR_OK && a == sizeof h && b == sizeof proj && c == sizeof pats;
+    ok &= f_close(&f) == FR_OK;
+    if (ok && f_open(&f, AWAY_FILE, FA_READ) == FR_OK) {
+        ok = away_same(&f, (const uint8_t *)&h, sizeof h) && away_same(&f, (const uint8_t *)&proj, sizeof proj) &&
+             away_same(&f, (const uint8_t *)&pats, sizeof pats);
+        f_close(&f);
+    } else
+        ok = 0;
+    if (!ok) {
+        project_away_drop();
+        return -1;
+    }
+    lcard_saved(NPROJ);
+    return 0;
+}
+int project_return(void)                          /* at the start, the card read: -1 nothing kept; else dirty as it was */
+{
+    away_t h;
+    FIL f;
+    UINT n = 0;
+    int ok = -1;
+    if (!lp_card || f_open(&f, AWAY_FILE, FA_READ) != FR_OK)
+        return -1;
+    if (f_read(&f, &h, sizeof h, &n) == FR_OK && n == sizeof h && h.magic == AWAY_MAGIC && h.set == sizeof proj &&
+        h.pat == sizeof pats && h.format == PROJ_FORMAT && count_max <= h.count) {
+        ok = f_read(&f, &proj, sizeof proj, &n) == FR_OK && n == sizeof proj &&
+             crc32_of((const uint8_t *)&proj, sizeof proj) == h.crc_set &&
+             f_read(&f, &pats, sizeof pats, &n) == FR_OK && n == sizeof pats &&
+             crc32_of((const uint8_t *)&pats, sizeof pats) == h.crc_pat && settings_valid(&proj);
+        if (ok) {
+            proj_slot = h.slot;
+            count_max = h.count;
+            lcard_project(NPROJ);
+        } else
+            project_load(proj_slot);              /* (a bad file: as it was saved) */
+        project_apply();
+    }
+    f_close(&f);
+    project_away_drop();
+    return ok > 0 ? h.dirty : -1;
+}
+#endif
+
 #ifdef PLAT_HOST
 static uint32_t slot_reads;                           /* (the simulator's count: expect slot_reads) */
 #endif
 #define SLOT_HEAD ((uint32_t)offsetof(settings_t, master))   /* the raw header: magic .. rsv */
+#if LOOM_SKETCH
+/* A non-text high nibble tags the phone's 28-bit song ID. Leave the sample
+ * references in name[4..8], terminator and all settings offsets untouched. */
+#define SONG_TAG 0xF0000000u
+static uint32_t slot_song[NPROJ];
+static uint32_t song_id(const void *name)
+{
+    uint32_t word = get32(name);
+    return word >= SONG_TAG ? word - SONG_TAG : 0;
+}
+#endif
 static uint16_t slot_tempo[NPROJ];
 static uint8_t slot_scenes[NPROJ];
 int project_exists(int slot)
@@ -1511,6 +1704,9 @@ int project_exists(int slot)
     n = plat_store_load(OBJ_SLOT(slot, 0), io_buf, SLOT_HEAD);
 #endif
     n = n >= (int)SLOT_HEAD && get32(io_buf) == PROJ_MAGIC && FORMAT_OK(get32(io_buf + 4));
+#if LOOM_SKETCH
+    slot_song[slot] = n ? song_id(io_buf + offsetof(settings_t, name)) : 0;
+#endif
     if (n) {                                      /* (the tempo and scenes for GLO's list, read with it) */
         const uint8_t *t = io_buf + offsetof(settings_t, tempo_x10);
         slot_tempo[slot] = (uint16_t)(t[0] | t[1] << 8);
@@ -1880,7 +2076,6 @@ void project_apply(void)
         engine_set_all(t);
     for (k = 0; k < NMS; k++)
         engine_master(k, proj.master[k]);
-    proj.rsv[3] &= (uint8_t)~(3u << 3);                   /* (LACE MODES's bits, an evening's experiment) */
     seq.bpm = (float)proj.tempo_x10 * 0.1f;               /* at once (a save right after reads it back) */
     engine_tempo(proj.tempo_x10);
     engine_groove(proj.groove);

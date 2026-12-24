@@ -67,6 +67,12 @@ expect songpos 1
 tap PLAY
 wait 200
 projsave 1
+# Resume the saved project instead of the default fresh song.
+tap GLO
+tap SEL
+row NEW ON BOOT
+turn ALGO -1
+wait 100
 reboot
 wait 500
 tap HOME
@@ -85,3 +91,11 @@ wait 200
 tap SEQ
 wait 300
 expect plen1 16
+# A different SCALE and a second page still group the numbers by fours.
+pat 1 1 32 2
+wait 100
+shot meter_scaled.png
+tap OCT+
+wait 100
+expect bar 2
+shot meter_second.png

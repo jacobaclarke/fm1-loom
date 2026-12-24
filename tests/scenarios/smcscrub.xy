@@ -1,0 +1,128 @@
+# Stopped Cyan jog: all written attacks at the destination, no edits or clock.
+wait 300
+smcpeer SMC-PAD
+wait 100
+turn ALGO 1
+pat 2 1 32
+notes 2 1 2 3 90 60 64 67
+notes 2 1 17 1 110 74
+hits 3 1 1 .x
+hits 3 1 3 .x
+peakreset
+wait 40
+expect peak_db_max -60
+out
+peakreset
+midi BLE-DEV BF 75 41
+wait 40
+expect peak_db_min -42
+expect playing 0
+expect_out BLE-DEV 90 55 7E
+expect noteons 3
+expect held2 3
+expect drumhits 2
+expect sounding 0
+expect_no_out USB 91 3C 5A
+# A tail is not a new attack. Moving off the chord also ends its gate early.
+out
+midi BLE-DEV BF 75 41
+wait 40
+expect_out BLE-DEV 90 55 58
+expect_out BLE-DEV 90 56 7E
+expect noteons 3
+expect held2 0
+midi BLE-DEV BF 75 3F
+wait 40
+expect noteons 6
+expect drumhits 4
+wait 240
+expect keysheld 0
+expect playing 0
+expect note 2 1 2 60
+# One fast turn lands directly on bar two. Play begins at that exact step.
+out
+midi BLE-DEV BF 75 4F
+wait 40
+expect bar 2
+expect_out BLE-DEV 90 54 7E
+expect noteons 7
+expect held2 1
+midi BLE-DEV BF 70 7F
+midi BLE-DEV BF 70 00
+wait 40
+expect playing 1
+expect step 2 16
+expect held2 1
+midi BLE-DEV BF 71 7F
+midi BLE-DEV BF 71 00
+wait 40
+expect playing 0
+expect keysheld 0
+# A refresh after more than a bar still paints bar two's first pad orange.
+out
+wait 2500
+expect playing 0
+expect step 2 16
+expect_out BLE-DEV 90 54 7E
+# Resume within that same step, without restarting the chord or returning to bar one.
+midi BLE-DEV BF 71 7F
+midi BLE-DEV BF 71 00
+wait 45
+expect playing 1
+expect step 2 16
+expect held2 0
+midi BLE-DEV BF 71 7F
+midi BLE-DEV BF 71 00
+wait 40
+# First click after Pause is relative to the stopped position.
+out
+midi BLE-DEV BF 75 3F
+wait 40
+expect bar 1
+expect_out BLE-DEV 90 63 7E
+# Hold Pause and tap a step to jump and hear it, including repeated taps.
+midi BLE-DEV BF 71 7F
+midi BLE-DEV 90 55 64
+midi BLE-DEV 80 55 00
+wait 40
+expect held2 3
+midi BLE-DEV 90 55 64
+midi BLE-DEV BF 71 00
+midi BLE-DEV 80 55 00
+wait 40
+expect playing 0
+expect note 2 1 2 60
+expect nsteps 2 2
+# Ordinary tap is still a toggle, and disconnect releases the preview.
+midi BLE-DEV 90 55 64
+midi BLE-DEV 80 55 00
+wait 40
+expect nsteps 2 1
+smcpeer off
+wait 40
+expect keysheld 0
+expect playing 0
+# Disconnect cleared the cue. Pause and a direct pick can share one BLE batch.
+smcpeer SMC-PAD
+wait 60
+notes 2 1 4 1 90 70 74
+tap PLAY
+wait 30
+expect step 2 0
+midi BLE-DEV BF 71 7F
+midi BLE-DEV 90 57 64
+midi BLE-DEV 80 57 00
+midi BLE-DEV BF 71 00
+wait 40
+expect playing 0
+expect held2 2
+expect note 2 1 4 70
+# A plain Pause tap now resumes at the explicitly picked step.
+midi BLE-DEV BF 71 7F
+midi BLE-DEV BF 71 00
+wait 40
+expect playing 1
+expect step 2 3
+expect held2 2
+wait 300
+expect step 2 4

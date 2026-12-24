@@ -4,6 +4,8 @@
 storeload tests/fixtures/store_v36.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 97
 expect note 2 1 1 60
 expect note 2 1 64 67
@@ -19,6 +21,8 @@ expect pagesfree 75
 projsave 1 v36_test
 reboot
 wait 400
+projload 1
+wait 100
 expect note 2 1 64 67
 expect noteat 3 2 9 3 67
 expect note 10 8 1 2

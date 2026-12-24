@@ -1,8 +1,8 @@
-# New and saved project settings: metronome index 1 is rec only, 2 is always on.
+# New and saved project settings: metronome knob position 2 is rec only, 3 is always on.
 wait 300
 expect tempo 90
 press REC
-expect knobnum1 1
+expect knobnum1 2
 expect knobnum3 0
 spin K1 1
 spin K3 62
@@ -12,21 +12,26 @@ wait 50
 projsave 1 custom
 reboot
 wait 300
+# The default NEW ON BOOT leaves the saved slot intact.
+expect tempo 90
+projload 1
+wait 100
 expect tempo 137
 press REC
-expect knobnum1 2
+expect knobnum1 3
 expect knobnum3 62
 release REC
 projnew
 wait 100
 expect tempo 90
 press REC
-expect knobnum1 1
+expect knobnum1 2
 expect knobnum3 0
 release REC
-# A melodic track starts free too, not only the drum kit.
+# A melodic track starts free too.
+preset 2 sub
 turn ALGO 1
 press REC
-expect knobnum1 1
+expect knobnum1 2
 expect knobnum3 0
 release REC

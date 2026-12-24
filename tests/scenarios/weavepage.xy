@@ -1,6 +1,7 @@
 # ARP's Weave page: T2 woven with T1's beat by rhythm (the kit's sounds as notes), KEEP AS PATTERN into P2; COND's ARP
 # opens on Weave
 wait 300
+knob 1 engine kit
 hits 1 1 1 x...x...x...x...
 hits 1 1 3 ..x...x...x...x.
 notes 2 1 1 1 100 C4

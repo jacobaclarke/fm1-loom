@@ -75,6 +75,8 @@ expect page Osc_2
 projsave 1
 reboot
 wait 400
+projload 1
+wait 100
 expect par3.o2wave 2
 expect par3.o2shape 64
 expect par3.fine 76
@@ -90,6 +92,7 @@ expect par3.o2shape 64
 expect par3.fine 76
 reboot
 wait 400
+track 3
 preset 3 U3
 expect par3.o2wave 2
 # another engine: no Osc 2 page (on it: back to the first page)

@@ -5,13 +5,14 @@ sd build/gen/card.img
 cardcheck boot
 wait 300
 projnew
+cardfixture
 wait 300
 cardload 1 /samples/pad.wav
 wait 300
 spin ALGO 2
 expect trk 3
 param 3 0 7
-param 3 1 17
+param 3 1 18
 tap EDIT
 wait 300
 tap SEL

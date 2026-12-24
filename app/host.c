@@ -28,7 +28,7 @@
  *   upload FILE                  an upload's SysEx frames (tools/loom_samples.py syx), each through samples.c as from
  *                                USB; a frame not answered, or answered with an error, fails the run
  *   expect WHAT VALUE            besides fm1-base's: playing, scene, mute (the tracks' bits), songpos, chloop, used (the scenes' bits), voices, drumhits (the kit's hits),
- *                                guard, cores, dirty, ask, mem (the last save's
+ *                                guard, cores, dirty, ask, helpcard (a help card is visible), mem (the last save's
  *                                share of a project slot, %), model_avg /
  *                                model_peak (the last meter's, %), tempo, trk, user / userbytes / rateN (the user bank's
  *                                samples, its data's bytes, user N's rate), punch_drum / punch_mel (the masks in effect,
@@ -110,9 +110,21 @@ static uint64_t host_instr(void)                          /* instructions so far
     return host_instr_raw() - work_ov * ++work_calls - work_skip;
 }
 static int work_enabled(void);
+static uint8_t wire_on[16][128];                         /* the notes on at MIDI out's wire (expect wireon) */
+static uint32_t wire_ons;                                /* note-ons sent so far (expect wireons) */
+static void wire_note(uint32_t pkt)
+{
+    const uint8_t st = (uint8_t)(pkt >> 8), d1 = (uint8_t)(pkt >> 16) & 127, d2 = (uint8_t)(pkt >> 24);
+    if ((st & 0xF0) == 0x90 && d2) {
+        wire_ons++;
+        wire_on[st & 15][d1] = 1;
+    } else if ((st & 0xF0) == 0x80 || (st & 0xF0) == 0x90)
+        wire_on[st & 15][d1] = 0;                        /* (one off ends the note, however often it was struck) */
+}
 static void host_midi_out(uint32_t pkt)                   /* MIDI out from the render: the FM-1 queues it, the simulator
                                                            * also writes it to its log, which is not the FM-1's work */
 {
+    wire_note(pkt);
     if (work_enabled()) {
         uint64_t a = host_instr_raw();
         plat_midi_out(pkt);
@@ -375,6 +387,9 @@ int plat_store_load_prev(uint32_t obj, void *dst, uint32_t max)
 }
 
 /* the second core, simulated: a job runs at once, in order (the split path, the same sums) */
+#ifndef PLAT_WEB
+#include "../tests/host/c2_probe.h"
+#endif
 static int cpu2_on = 1;
 int plat_cpu2_set(int on) { cpu2_on = on; return 0; }
 int plat_cpu2_on(void) { return cpu2_on; }
@@ -383,15 +398,29 @@ int plat_cpu2_run(void (*fn)(uint32_t), uint32_t arg)
     uint64_t a;
     if (!cpu2_on)
         return 0;
+#ifndef PLAT_WEB
+    if (hc_mode && hc_run(fn))
+        return 1;
+#endif
     a = work_enabled() ? host_instr() : 0;
     fn(arg);
     if (work_on > 0)
         work_c2 += host_instr() - a;
     return 1;
 }
+#ifndef PLAT_WEB                         /* (c2probe: the job taken late, missed or failed; tests/host/c2_probe.h) */
+int plat_cpu2_wait(void) { return hc_mode ? hc_wait() : 0; }
+void plat_cpu2_sync(void)
+{
+    if (hc_mode == HC_EARLY && hc_pending && c2_chain)
+        hc_pickup();
+}
+int plat_cpu2_busy(void) { return hc_mode ? hc_busy() : 0; }
+#else
 int plat_cpu2_wait(void) { return 0; }
 void plat_cpu2_sync(void) {}
 int plat_cpu2_busy(void) { return 0; }   /* (a job ran at once) */
+#endif
 int plat_cpu2_gave_up(void) { return 0; }
 uint32_t plat_cpu2_bad(void) { return 0; }
 int plat_cpu2_barred(void) { return 0; }
@@ -490,6 +519,46 @@ static int keys_held(void)
 int app_expect(const char *what, int *got)
 {
     sl_t slv;
+    if (!strcmp(what, "mididevice")) {
+        *got = btdev_ready();
+        return 1;
+    }
+    if (!strcmp(what, "kids")) {
+        *got = kids_mode;
+        return 1;
+    }
+#if LOOM_KIDS
+    if (!strcmp(what, "kidsleft")) {
+        *got = __builtin_popcount(kids.remaining);
+        return 1;
+    }
+    if (!strcmp(what, "kidssound")) {          /* last actual one-shot's factory row, not the UI selection */
+        *got = kids_voices[(kids_next + 3) % 4].row;
+        return 1;
+    }
+#endif
+    if (!strcmp(what, "whiteleds")) {          /* 16 bright white keys, bit 0 at the left */
+        *got = 0;
+        for (int i = 0; i < 16; i++)
+            if (lit_keys >> WHITE_K[i] & 1u)
+                *got |= 1 << i;
+        return 1;
+    }
+    if (!strcmp(what, "blackleds")) {
+        *got = __builtin_popcount(lit_keys & BLACK_MASK);
+        return 1;
+    }
+    if (!strcmp(what, "wireon")) {                   /* notes left on at MIDI out's wire, all channels */
+        *got = 0;
+        for (int c = 0; c < 16; c++)
+            for (int n = 0; n < 128; n++)
+                *got += wire_on[c][n];
+        return 1;
+    }
+    if (!strcmp(what, "wireons")) {                  /* note-ons sent at MIDI out so far */
+        *got = (int)wire_ons;
+        return 1;
+    }
     if (!strcmp(what, "keysheld")) {
         *got = keys_held();
         return 1;
@@ -521,6 +590,14 @@ int app_expect(const char *what, int *got)
     }
     else if (!strcmp(what, "rec"))                  /* recording now (live: REC held, latched, or REC + PLAY) */
         *got = seq.rec != 0;
+#if LOOM_SKETCH
+    else if (!strcmp(what, "clipslot"))
+        *got = clips.slot + 1;
+#endif
+    else if (!strcmp(what, "cliprec"))
+        *got = seq.clip_rec;
+    else if (!strcmp(what, "countin"))
+        *got = seq.count_in;
     else if (!strcmp(what, "scene"))
         *got = seq.scene + 1;
     else if (!strcmp(what, "mute"))                 /* the scene's note mutes (bit t-1 for track t) */
@@ -581,8 +658,24 @@ int app_expect(const char *what, int *got)
         *got = seq.send_notes;
     else if (!strcmp(what, "clock"))                /* Setup's CLOCK: SEQ_CLK_* (0 internal, 1 send, 2 receive) */
         *got = seq.clock;
-    else if (!strcmp(what, "bar"))                  /* the bar Steps shows, from 1 */
+    else if ((*what == 'w' || *what == 'b') && !strncmp(what + 1, "light", 5) && isnum(what + 6)) {
+        int w = atoi(what + 6) - 1, black = *what == 'b';
+        if (w < 0 || w >= (black ? 11 : 16)) return 0;
+        uint32_t bit = 1u << (black ? BLACK_K[w] : WHITE_K[w]);
+        *got = lit_keys & bit ? 3 : mid_keys & bit ? 2 : dim_keys & bit ? 1 : 0;
+#if LOOM_SKETCH
+    } else if (!strncmp(what, "ctake", 5) && isnum(what + 5)) {  /* take marker on current clip page, from 1 */
+        int w = atoi(what + 5) - 1;
+        if (w < 0 || w >= 16) return 0;
+        *got = clip_grid(cur_scene(), clip_row(cur_scene(), 0)).locks[w];
+#endif
+    } else if (!strcmp(what, "bar")) {                /* the visible 16-step page, from 1 */
+#if LOOM_SKETCH
+        *got = ui.page == P_CLIPS || ui.page == P_CLIP_EDIT ? clips.page + 1 : ui.bar + 1;
+#else
         *got = ui.bar + 1;
+#endif
+    }
     else if (!strncmp(what, "plen", 4) && isnum(what + 4)) {   /* plenT: track T's pattern's length in steps */
         int t = atoi(what + 4) - 1;
         if (t < 0 || t >= NSEQT)
@@ -598,8 +691,8 @@ int app_expect(const char *what, int *got)
         *got = pats.scene[sc].pat[t] + 1;
     } else if (!strcmp(what, "modpat"))             /* the MOD pattern playing, from 1 (0 none) */
         *got = seq.mod_pat < NPATT ? seq.mod_pat + 1 : 0;
-    else if (!strcmp(what, "modpos"))               /* its step, from 1 */
-        *got = seq.mod_pos + 1;
+    else if (!strcmp(what, "modpos"))               /* selected lane's step, from 1 */
+        *got = mod_step_at(seq.mod_ticks, mod_timing(mod_lane_now())) + 1;
     else if (!strncmp(what, "smod", 4) && isnum(what + 4))   /* smodS: scene S's MOD pattern (0 none) */
         *got = pats.scene_mod[(atoi(what + 4) - 1) & (NSCENE - 1)];
     else if (!strncmp(what, "live", 4) && strchr(what, '.')) {   /* liveT.P: a lock's (or a MOD lane's) value on the
@@ -671,8 +764,11 @@ int app_expect(const char *what, int *got)
         *got = seq.cl_on ? seq.cl_lead : 0;
     else if (!strcmp(what, "rise"))                 /* the riser now: 0 none, 1 rising, 2 its tail */
         *got = seq.rise_kind;
-    else if (!strcmp(what, "chleft"))               /* (its bar lines to come before it jumps back) */
-        *got = seq.cl_left;
+    else if (!strcmp(what, "chleft")) {             /* bars (rounded up) until the change loop jumps back */
+        const int bar = (int)seq_bar_six(&pats);
+        *got = (seq.cl_left + bar - 1) / bar;
+    } else if (!strncmp(what, "songlen", 7) && atoi(what + 7) > 0 && atoi(what + 7) <= pats.song.len)
+        *got = song_slot_six(&pats, atoi(what + 7) - 1, (int)seq_bar_six(&pats));
     else if (!strcmp(what, "used"))                 /* the scenes that exist: bit s-1 for scene s */
         for (int i = *got = 0; i < NSCENE; i++)
             *got |= (pats.scene[i].used != 0) << i;
@@ -698,11 +794,17 @@ int app_expect(const char *what, int *got)
         *got = ui_dirty();
     else if (!strcmp(what, "ask"))
         *got = ui_asking();
+    else if (!strcmp(what, "helpcard"))
+        *got = ui.card != 0;
     else if (!strncmp(what, "sendnb", 6) && (what[6] == '1' || what[6] == '2')) {   /* sendnbK: FX K's blocks of the pool */
         extern int engine_send_nb(int k);
         *got = engine_send_nb(what[6] - '1');
     } else if (!strcmp(what, "mem"))                  /* the last save's share of a project slot, % */
         *got = project_mem_pct();
+    else if (!strcmp(what, "patquant"))
+        *got = tpat(0)->quant;
+    else if (!strcmp(what, "patnlen"))
+        *got = tpat(0)->nlen;
     else if (!strcmp(what, "tempo"))
         *got = (int)(seq_tempo(&seq) + 0.5f);
     else if (!strcmp(what, "trk"))
@@ -716,6 +818,10 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "rate", 4) && isnum(what + 4)) {
         const smp_t *sm = smp_get(smp_factory() + atoi(what + 4) - 1);
         *got = sm ? sm->rate : 0;
+    }
+    else if (!strncmp(what, "frames", 6) && isnum(what + 6)) {
+        const smp_t *sm = smp_get(smp_factory() + atoi(what + 6) - 1);
+        *got = sm ? (int)sm->n : 0;
     }
     else if (!strcmp(what, "punch_drum"))           /* the punch masks in effect (seq.h PX_* bits) */
         *got = (int)eng_punch_drum;
@@ -796,9 +902,12 @@ static int cuts_kept(const cuts_t *want, const char *what, int a)   /* (cutsweep
 }
 static void cuts_sweep(void)
 {
-    static const uint8_t NOT[] = {A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_PASTE_SOUND, A_SAVE_PRESET, A_NEW_PROJ, A_USB_AUDIO, A_SAVE_TO, A_AUTOSAVE, A_SAVE_KIT,
-                                  A_USB_HOST, A_BT_MIDI, A_BT_AUDIO, A_BT_ADEV, A_BT_DEVICE, A_BT_DEV, A_BT_LOOK,
-                                  A_BT_FORGET, A_BT_DISCONNECT, A_LARGE_TYPE, A_THEME, A_CPU};
+    static const uint8_t NOT[] = {A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_PASTE_SOUND, A_SAVE_PRESET, A_NEW_PROJ, A_USB_AUDIO, A_SAVE_TO, A_AUTOSAVE, A_NEW_BOOT, A_SAVE_KIT,
+                                  A_USB_HOST, A_BT_MIDI, A_BT_DEVICE, A_BT_DEV, A_BT_DISCONNECT, A_LARGE_TYPE, A_THEME, A_CPU,
+#if FM1B_MAPPS
+                                  A_REC_SAMPLE,
+#endif
+    };
     cuts_t c[NTRK];
     int done = 0, locks = 0;
     for (int t = 0; t < NTRK; t++) {
@@ -1152,12 +1261,22 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         printf("%s slot %s: %s, tempo_x10 %u, scenes %u\n", bad ? "FAIL" : "  ok", a, have ? "saved" : "empty",
                (unsigned)tx, (unsigned)ns);
         host_fails += bad;
-    } else if (!strcmp(what, "page")) {             /* expect page NAME ('_' for a space: Play_2) */
-        const char *p = ui_page_name();
+    } else if (!strcmp(what, "page") || !strcmp(what, "title")) {  /* page ID or dynamic header ('_' for a space) */
+        const char *p = !strcmp(what, "title") ? page_title() : ui_page_name();
         int bad = 0, i;
         for (i = 0; !bad && (p[i] || a[i]); i++)    /* (stops at the first difference: neither read past its end) */
             bad = p[i] != (a[i] == '_' ? ' ' : a[i]);
-        printf("%s page \"%s\"%s%s\n", bad ? "FAIL" : "  ok", p, bad ? ", expected " : "", bad ? a : "");
+        printf("%s %s \"%s\"%s%s\n", bad ? "FAIL" : "  ok", what, p, bad ? ", expected " : "", bad ? a : "");
+        host_fails += bad;
+    } else if (!strcmp(what, "foot")) {             /* expect foot TEXT: the hints at the foot hold it ('_' for a space) */
+        char t[80], w[48];
+        unsigned i;
+        for (i = 0; a[i] && i < sizeof w - 1; i++)
+            w[i] = a[i] == '_' ? ' ' : a[i];
+        w[i] = 0;
+        page_footer(t);
+        int bad = !strstr(t, w);
+        printf("%s foot \"%s\"%s%s\n", bad ? "FAIL" : "  ok", t, bad ? ", expected " : "", bad ? w : "");
         host_fails += bad;
     } else if (!strcmp(what, "lockpage")) {         /* expect lockpage NAME: the lock editor's page (a step held) */
         const char *p = ui.lockpg ? page_name_of(ui.lockpg - 1, sel_trk()) : "-";
@@ -1451,10 +1570,10 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
  *   scenemute N MASK             scene N's mutes: a character a track 1-8, COND, THROW (an 11th: MOD): x muted, . not
  *   scenemod N PAT|-             scene N's MOD pattern (1..8), or none
  *   track N                      track N picked as ALGORITHM picks it (1..13 as knob's; 14 the MOD track)
- *   modpat PAT LEN [SCALE]       a MOD pattern's length (1..64 steps) and scale (sixteenths a step: 1 2 3 4 5 6 8 16)
+ *   modpat PAT LEN [SCALE]       new MOD lanes' default length (1..256 steps) and scale (1..16 sixteenths a step)
  *   modlane PAT TARGET PARAM glide|step   a lane on MOD pattern PAT: TARGET a track as knob's (1..12: T1-T8, COND,
  *                                THROW, FX I, FX II) with PARAM as knob's, or mst with a master value (mst's names)
- *   modval PAT TARGET PARAM S V [S V ...]   the lane's values: step S (1..64) at V (as knob's or mst's values; - none)
+ *   modval PAT TARGET PARAM S V [S V ...]   the lane's values: step S (1..256) at V (as knob's or mst's values; - none)
  *   song S:R [S:R ...]           the song: scene S (1-based) for R bars (16 sixteenths each)
  *   songloop 0|1
  *   mst NAME VALUE               a master knob (lo mid hi clip, perc mel comp pump), Master FX's slot (color: the
@@ -1466,6 +1585,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
  *   play T NOTE on|off [VEL]     a key on track T (through its player and the conductor), at any octave
  *   throw NAME on|off perc|mel [T]   a throw (mute stutter repeat echo build floor jumble warble pan octave chop
  *                                ring) held or let go, on the percussive or melodic group, or on track T only
+ *   forget                       every button but GLO opens its first page again (ui.pg_last)
  *   bars N                       run N bars at the tempo (in sixteenths: 0.25 a beat), counted from the start on the
  *                                sequencer's own sixteenths while it plays (the waits never drift)
  *   stats [reset]                the peaks since the last reset: synth and drum voices, guard trips, and the load
@@ -1604,6 +1724,11 @@ static int value_of(int t, int p, const char *s)   /* a number, a name of the va
         for (int k = in->lo; k <= in->hi; k++)
             if (in->names[k] && (ieq(s, in->names[k]) ||   /* (a reverb's SPU mode: "hall" or "PSX hall") */
                                  (!strncmp(in->names[k], "PSX ", 4) && ieq(s, in->names[k] + 4))))
+                return k;
+    if (in && p == TP_LDEST)                        /* (the LFO's module: "filter", "filter free", as the presets say it;
+                                                     * the page shows its start alone) */
+        for (int k = 0; k < NLD; k++)
+            if (ieq(s, tp_info(TP_LDEST, 0)->names[k]))
                 return k;
     if (s[0] == 'u' && isnum(s + 1))
         return smp_factory() + atoi(s + 1) - 1;
@@ -1792,9 +1917,67 @@ static void meter_run(uint32_t ms)
     meter_avg = ms ? (float)(sum / ms) : 0.0f;
     printf("meter: %u ms, model load mean %.1f %%, peak %.1f %%, voices %d\n", ms, meter_avg, meter_peak, eng_voices);
 }
+/* A stand-in for Sketchbook's CLIPS undo mirror (clips.c CL_ROWS, ios
+ * ClipRows.swift): on unless a script says "phone_rows off" (a run with its
+ * own phone). Replies arrive 2 ms later, frames without F0 and F7. */
+enum { HPR_ROW = 3 + 74, HPR_Q = 9000 };
+static int hpr_on = 1;
+static uint8_t hpr_mirror[NLANE][HPR_ROW], hpr_snap[NLANE][HPR_ROW], hpr_has[NLANE], hpr_snap_has[NLANE];
+static int hpr_gen = -1;
+static uint8_t hpr_q[HPR_Q];
+static uint32_t hpr_qn, hpr_due;
+static void hpr_put(const uint8_t *p, uint32_t n)
+{
+    if (hpr_qn + n + 1 > HPR_Q) return;
+    hpr_q[hpr_qn++] = (uint8_t)n;
+    memcpy(hpr_q + hpr_qn, p, n);
+    hpr_qn += n;
+}
+static void hpr_head(int sub, int gen)
+{
+    uint8_t b[7] = {0x7d, 0x4c, 0x43, 1, 31, (uint8_t)sub, (uint8_t)gen};
+    hpr_put(b, sizeof b);
+}
+void host_phone_rows(const uint8_t *b, unsigned n)
+{
+    if (!hpr_on || n < 9) return;
+    if (b[6] == 0 && b[7] < NLANE) {
+        hpr_has[b[7]] = n == 9 + HPR_ROW;
+        if (hpr_has[b[7]]) memcpy(hpr_mirror[b[7]], b + 8, HPR_ROW);
+    } else if (b[6] == 1) {
+        memcpy(hpr_snap, hpr_mirror, sizeof hpr_snap);
+        memcpy(hpr_snap_has, hpr_has, sizeof hpr_has);
+        hpr_gen = b[7];
+    } else if (b[6] == 2) {
+        if (hpr_gen != b[7]) { hpr_head(5, b[7]); hpr_due = plat_ms() + 2; return; }
+        hpr_head(3, b[7]);
+        for (int i = 0; i < NLANE; i++) if (hpr_snap_has[i]) {
+            uint8_t f[8 + HPR_ROW] = {0x7d, 0x4c, 0x43, 1, 31, 0, b[7], (uint8_t)i};
+            memcpy(f + 8, hpr_snap[i], HPR_ROW);
+            hpr_put(f, sizeof f);
+        }
+        hpr_head(4, b[7]);
+        for (int i = 0; i < NLANE; i++) {          /* swap: the device's rows become the snapshot */
+            uint8_t t[HPR_ROW], h = hpr_has[i];
+            memcpy(t, hpr_mirror[i], HPR_ROW);
+            memcpy(hpr_mirror[i], hpr_snap[i], HPR_ROW);
+            memcpy(hpr_snap[i], t, HPR_ROW);
+            hpr_has[i] = hpr_snap_has[i];
+            hpr_snap_has[i] = h;
+        }
+        hpr_due = plat_ms() + 2;
+    }
+}
+static void hpr_ms(void)
+{
+    if (!hpr_qn || (int32_t)(plat_ms() - hpr_due) < 0) return;
+    for (uint32_t r = 0; r < hpr_qn; r += 1u + hpr_q[r]) app_sysex(hpr_q + r + 1, hpr_q[r]);
+    hpr_qn = 0;
+}
 void app_host_ms(void)
 {
     int ns, nd;
+    hpr_ms();
     float l = host_load = load_model(&ns, &nd);      /* (every millisecond: the model keeps its hits' time) */
     if (!seq.playing)
         return;
@@ -1979,7 +2162,7 @@ static int song_cmd(const char *cmd)
         fprintf(f, "},\n \"lists\": {");
         for (k = 0, t = 0; k < (int)(sizeof NM / sizeof NM[0]); k++) {
             const int p = param_of(NM[k]);
-            const tp_info_t *in = p == TP_ENGINE ? 0 : tp_info_par(p, proj.trk[1].par);
+            const tp_info_t *in = p == TP_ENGINE ? 0 : p == TP_LDEST ? tp_info(p, 0) : tp_info_par(p, proj.trk[1].par);
             if (p == TP_ENGINE) {                /* (the engines by name) */
                 fprintf(f, "%s\"%s\": [", t++ ? ", " : "", NM[k]);
                 for (int e = 0; e < NENGINE; e++)
@@ -2119,7 +2302,7 @@ static int song_cmd(const char *cmd)
         load_preset(t, &PRESETS[pick]);
         run_ms(1);
     } else if (!strcmp(cmd, "pat")) {               /* pat T PAT LEN [SCALE [NLEN [GROOVE [SHAPE]]]] */
-        static const char *const SC[NTS] = {"h", "1", "2", "3", "4", "5", "6", "8", "16"};
+        static const char *const SC[NTS] = {"h", "1", "2", "3", "4", "5", "6", "8", "16", "7", "9", "10", "11", "12", "13", "14", "15"};
         tpat_t *tp = pat_or_die(w[1], w[2]);
         if (n < 4)
             host_die("pat T PAT LEN ...", "");
@@ -2129,7 +2312,7 @@ static int song_cmd(const char *cmd)
                 ;
             if (k == NTS)
                 host_die("no scale", w[4]);
-            tp->scale = (uint8_t)(k | (int)TP_DIR(tp) << 4);
+            tp->scale = scale_pack(k, TP_DIR(tp));
         }
         if (n > 5)
             tp->nlen = (uint8_t)atoi(w[5]);
@@ -2351,7 +2534,7 @@ static int song_cmd(const char *cmd)
             host_die("scenemod N PAT|-", "");
         pats.scene_mod[sc] = (uint8_t)pt;
     } else if (!strcmp(cmd, "modpat")) {            /* modpat PAT LEN [SCALE] */
-        static const char *const SC[NTS] = {"h", "1", "2", "3", "4", "5", "6", "8", "16"};
+        static const char *const SC[NTS] = {"h", "1", "2", "3", "4", "5", "6", "8", "16", "7", "9", "10", "11", "12", "13", "14", "15"};
         int pt = atoi(w[1]) - 1;
         if (n < 3 || pt < 0 || pt >= NPATT || atoi(w[2]) < 1 || atoi(w[2]) > MOD_STEPS)
             host_die("modpat PAT LEN [SCALE]", "");
@@ -2360,7 +2543,7 @@ static int song_cmd(const char *cmd)
             for (k = TS_1; k < NTS && strcmp(w[3], SC[k]); k++)
                 ;
             if (k == NTS)
-                host_die("no MOD scale (1 2 3 4 5 6 8 16)", w[3]);
+                host_die("no MOD scale (1..16)", w[3]);
             pats.mod[pt].scale = (uint8_t)k;
         }
     } else if (!strcmp(cmd, "cuts")) {
@@ -2374,6 +2557,9 @@ static int song_cmd(const char *cmd)
         cut_why = cuts_change(atoi(w[1]) - 1, CE_ADD + op, k, op == 2 ? atoi(w[4]) : op == 3 ? atoi(w[3]) : 0);
         printf("  cuts: %s\n", CE_NAME[cut_why]);
         run_ms(5);
+    } else if (!strcmp(cmd, "legacyclips")) {
+        /* Simulate projects saved before the reserved song byte selected P1. */
+        pats.song.clip_default = 0;
     } else if (!strcmp(cmd, "rawlane")) {
         lane_t *l = pats.lane;
         while (l < pats.lane + NLANE && l->used)
@@ -2414,7 +2600,7 @@ static int song_cmd(const char *cmd)
         if (n < 5 || pt < 0 || pt >= NPATT || sh < 0)
             host_die("modlane PAT TARGET PARAM step|linear|glide|ease_in|ease_out|smooth", "");
         mod_target(w[2], w[3], &tg, &pm);
-        l = mod_lane_add(pats.lane, pt, tg, pm, sh);
+        l = mod_lane_add(&pats, pt, tg, pm, sh);
         if (l < 0)
             host_die(l == -2 ? "eight lanes a MOD pattern" : "the lanes are full", "");
         pats.lane[l].pat = (uint8_t)(pt | lane_shape_bits(sh));
@@ -2489,6 +2675,8 @@ static int song_cmd(const char *cmd)
         fx = k + (!strcmp(w[3], "mel") ? PX_MEL : 0);
         engine_punch(fx, !strcmp(w[2], "on"), n > 4 ? atoi(w[4]) - 1 : -1);
         run_ms(1);
+    } else if (!strcmp(cmd, "forget")) {            /* the page each button but GLO remembers */
+        memset(ui.pg_last, 0, G_GLO);
     } else if (!strcmp(cmd, "bars")) {              /* on the sequencer's sixteenths while it plays: no drift */
         static uint32_t mark, base, last;           /* (base: the sixteenths before a loop's jumps back, which start
                                                      * step_tick again: the count goes on across them) */
@@ -2532,7 +2720,26 @@ static int song_cmd(const char *cmd)
 
 int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, const char *d)
 {
+    if (!strcmp(cmd, "phone_rows")) {              /* phone_rows off | on | link (link: answer the hello as
+                                                     * the current Sketchbook, so CLIPS undo has its phone) */
+        hpr_on = strcmp(a, "off") != 0;
+        if (!strcmp(a, "link")) {
+            static const uint8_t ack[] = {0x7d, 0x4c, 0x43, 1, 82};
+            run_ms(1);
+            app_sysex(ack, sizeof ack);
+            run_ms(1);
+        }
+        return 1;
+    }
     /* A named peripheral on the simulator's central link (its scan normally finds "BLE MIDI"). */
+    if (!strcmp(cmd, "smcroom")) {
+        smc_test_room = atoi(a);
+        return 1;
+    }
+    if (!strcmp(cmd, "smcpkt")) {  /* raw USB-MIDI CIN for a fragmented device reply */
+        midi_in((uint32_t)strtoul(a, NULL, 16), TO_BLE_DEV);
+        return 1;
+    }
     if (!strcmp(cmd, "smcpeer")) {
         snprintf(bd.name, sizeof bd.name, "%s", a);
         bdev_state = !strcmp(a, "off") ? BLE_DEV_OFF : BLE_DEV_READY;
@@ -2634,8 +2841,10 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         return 1;
     }
     if (!strcmp(cmd, "passkey")) {                  /* passkey N: a pairing waits for code N to be typed (-1 none) */
+#ifndef PLAT_WEB
         sim_passkey = atoi(a);
         run_ms(1);
+#endif
     } else if (!strcmp(cmd, "param")) {             /* param T P V */
         int t = atoi(a) - 1, p = param_of(b), v = atoi(c);
         if (t < 0 || t >= NALLTRK || p < 0 || p >= NTP) {
@@ -2684,6 +2893,12 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     } else if (!strcmp(cmd, "cardclear")) {         /* cardclear SLOT: user slot SLOT emptied */
         cse_clear(atoi(a) - 1);
         run_ms(1);
+    } else if (!strcmp(cmd, "cardfixture")) {       /* upstream streaming cases: kit on T1, melodic T3, resume last */
+        project_defaults();
+        proj.tempo_x10 = 1200;
+        proj.rsv[9] |= BOOT_LAST | NEW_PREFS_VALID;
+        project_apply();
+        after_load();
     } else if (!strcmp(cmd, "cardcheck")) {         /* cardcheck: the slots' files read again (as at boot) */
         if (plat_sd_start() == 0) {
             cse_check();
@@ -2990,6 +3205,10 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             } else {                             /* (past the projects' objects a file holds 3 (UP0, UP1, the radio's:
                                                   * since presets format 19), 1 (the radio's: 0.8 ..) or none) */
                 if (o >= OBJ_UP0 && fread(&n, 4, 1, f) != 1) {
+                    if (o == OBJ_FAV) {          /* pre-library dump, keep both preset objects and BLE */
+                        store_len[o] = store_prev_len[o] = -1;
+                        break;
+                    }
                     if (o == OBJ_UP1) {          /* (one past the projects': the radio's, read into UP0's place) */
                         memcpy(store[OBJ_BLE], store[OBJ_UP0], PLAT_STORE_MAX);
                         store_len[OBJ_BLE] = store_len[OBJ_UP0];
@@ -3030,14 +3249,14 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         }
         if (*b) {
             memset(proj.name, 0, sizeof proj.name);
-            for (int i = 0; b[i] && i < NAME_LEN; i++)
+            for (size_t i = 0; b[i] && i < sizeof proj.name - 1; i++)
                 proj.name[i] = b[i] == '_' ? ' ' : b[i];
         }
         if (save_project(slot) != 0) {
             printf("projsave: slot %s not saved\n", a);
             exit(2);
         }
-        printf("projsave: slot %d \"%.*s\", %d %% of the slot\n", slot + 1, NAME_LEN, proj.name, project_mem_pct());
+        printf("projsave: slot %d \"%.*s\", %d %% of the slot\n", slot + 1, (int)sizeof proj.name, proj.name, project_mem_pct());
     }
     else if (!strcmp(cmd, "say")) {                /* say FIRST [SECOND]: a message in the header, as the UI says one
                                                      * ('_' for a space): its fit checked (FAIL message too wide) */
@@ -3046,6 +3265,10 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         for (int i = 0; i < 47 && (m1[i] = b[i] == '_' ? ' ' : b[i]) != 0; i++) {}
         say(m0, *b ? m1 : 0);
     }
+#ifndef PLAT_WEB
+    else if (!strcmp(cmd, "c2probe"))
+        hc_set(atoi(a));
+#endif
     else if (!strcmp(cmd, "cores"))
         plat_cpu2_set(atoi(a));
     else

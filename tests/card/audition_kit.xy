@@ -3,6 +3,7 @@ sd build/gen/card.img
 cardcheck boot
 wait 300
 projnew
+cardfixture
 wait 300
 spin ALGO 2
 # on a kit: the sample as it is, whatever the key's and the track's settings (the two recordings the same: run.sh)

@@ -32,6 +32,8 @@ expect noteons 8
 projsave 1 trickchance
 reboot
 wait 400
+projload 1
+wait 300
 tap PLAY
 bars 4
 tap PLAY
@@ -39,6 +41,7 @@ wait 200
 expect noteons 16
 # a kit: the sound's own trick and its chance (the hit's)
 projnew
+knob 1 engine kit
 steps 1 1
 hits 1 1 1 x...............
 trick 1 1 1 multiply 3 1

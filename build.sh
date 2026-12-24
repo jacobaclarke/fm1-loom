@@ -8,20 +8,31 @@
 #   PYTHON           a Python with Pillow (and libraqm, for the fonts; on macOS Homebrew's)
 set -e
 case $0 in */*) cd -- "${0%/*}";; esac      # (the repository: this script's folder, wherever it is called from)
+# Separate upstream profile: dispatch before exporting any fork-specific flags.
+if [ "${1-}" = --upstream-a2dp ]; then
+    shift
+    exec "${PYTHON:-python3}" tools/upstream_a2dp.py "$@"
+fi
 : "${JIELI_TOOLCHAIN:=$HOME/.jieli/toolchain}" "${AC79_SDK:=$HOME/fw-AC79_AIoT_SDK}"
 # ld.lld (the open toolchain, fm1.toml): strings that end another share its bytes (-O2), and functions of the same code
 # are kept once (--icf=safe: never one whose address is taken, -faddrsig's tables). 3.7 KB of flash (2026-12-04)
 # the machine outliner (-mllvm -enable-machine-outliner): runs of instructions repeated by cold/main-loop code kept
 # once across unity.o and o2/*.o (tools/size_fns.py marks ISR-reachable, RAM, and hot -O2 DSP functions nooutline)
-: "${FM1B_OPEN_LDFLAGS=-O2 --icf=safe}" "${FM1B_OPEN_CFLAGS=-faddrsig -mllvm -enable-machine-outliner}"
+# FM_COPEX: sines, exp, log and square roots by the CPU's copex instruction (base/include/fastmath.h): 10 KB of flash,
+# 800 B of RAM and 1 point of load less (2026-12-22, the SD build)
+: "${FM1B_OPEN_LDFLAGS=-O2 --icf=safe}" "${FM1B_OPEN_CFLAGS=-faddrsig -fdata-sections -mllvm -enable-machine-outliner -DFM_COPEX=1}"
 export JIELI_TOOLCHAIN AC79_SDK FM1B_OPEN_LDFLAGS FM1B_OPEN_CFLAGS
 PY="${PYTHON:-python3}"
-# a release leaves the diagnostics out (app/diag.h LOOM_DIAG; tools/gen_build.py), DEVTEST keeps them
-LOOM_RELEASE=0; prev=
-for x in "$@"; do
-    if [ "$prev" = --release ]; then case $x in [Dd][Ee][Vv]*) ;; *) LOOM_RELEASE=1;; esac; fi
-    prev=$x
-done
+# Standard firmware fits the flash and SRAM budgets without the optional diagnostics.
+# Keep them in the simulator and in explicit development builds (--dev leaves Bluetooth out).
+if [ -z "${LOOM_RELEASE+x}" ]; then
+    LOOM_RELEASE=1; prev=
+    for x in "$@"; do
+        case "$x" in --dev|--host|--web) LOOM_RELEASE=0;; esac
+        if [ "$prev" = --release ]; then case $x in [Dd][Ee][Vv]*) LOOM_RELEASE=0;; esac; fi
+        prev=$x
+    done
+fi
 export LOOM_RELEASE
 [ -f base/tools/build.py ] || { echo "build.sh: no fm1-base in base/ (git submodule update --init --recursive)"; exit 1; }
 "$PY" -c 'import PIL' 2>/dev/null || { echo "build.sh: $PY has no Pillow (pip3 install Pillow)"; exit 1; }

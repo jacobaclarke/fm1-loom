@@ -1,5 +1,6 @@
 # hold SEQ and press OCT+ / OCT- on Steps: the pattern's notes an octave up or down; one undo; not a kit
 wait 300
+knob 1 engine kit
 notes 2 1 1 1 100 C3 E3 G3
 notes 2 1 9 1 90 G2
 turn ALGO 1

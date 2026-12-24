@@ -10,7 +10,20 @@ tap HOME
 tap SEQ
 expect page Steps
 expect plen1 12
-pat 1 1 168
+pat 1 1 168 8
+turn K3 1
+expect knobnum3 16
+turn K3 -1
+expect knobnum3 8
+press HOME
+turn K3 4 20
+wait 40
+expect knobnum3 12
+spin K3 3
+expect knobnum3 15
+release HOME
+turn K4 1
+expect knobnum3 15
 turn K2 -1
 expect plen1 156
 turn K2 1
@@ -29,10 +42,16 @@ release HOME
 expect page Steps
 expect plen1 163
 projsave 1 exact
+tap GLO
+tap SEL
+row NEW ON BOOT
+turn ALGO -1
+wait 100
 reboot
 wait 400
 expect plen1 163
 tap SEQ
+expect knobnum3 15
 turn K2 1
 expect plen1 168
 # Both ends and the 64-step transition, including a batched turn.
@@ -50,11 +69,13 @@ spin K2 -1
 expect plen1 255
 release HOME
 # The MOD pattern's PAT LEN uses the same gesture; the instrument's length stays put.
-spin ALGO 11
+spin ALGO 12
 expect page Lanes
 spin K1 1
-modpat 1 168
+modpat 1 168 16
 press HOME
+spin K3 -4
+expect knobnum3 12
 turn K2 -5 20
 wait 40
 release HOME

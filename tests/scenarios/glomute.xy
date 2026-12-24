@@ -3,6 +3,8 @@
 # mutes on the black keys
 wait 300
 projnew
+# The kit-key checks below require a drum kit, not the default bellows.
+param 1 engine 8
 wait 100
 tap ENV
 wait 100

@@ -1,0 +1,58 @@
+# Format 39 had one timing per pattern. Both lanes inherit it, including the one with a second page.
+wait 300
+storeload tests/fixtures/store_v39.bin
+reboot
+wait 400
+projload 1
+wait 300
+expect modlanes 1 2
+expect modval 1 2 cut 65 90
+tap SEQ
+spin ALGO 12
+expect page Lanes
+expect knobnum2 80
+expect knobnum3 4
+spin ALGO 1
+expect knobnum2 80
+expect knobnum3 4
+# Cutoff: 5 steps, an eighth each. Resonance: leave the old timing alone.
+spin ALGO -1
+press HOME
+spin K2 -75
+spin K3 -2
+release HOME
+expect knobnum2 5
+expect knobnum3 2
+spin ALGO 1
+expect knobnum2 80
+expect knobnum3 4
+projsave 2 mixed
+reboot
+wait 400
+projload 2
+wait 300
+bpm 120
+wait 150
+expect tempo 120
+track 1
+tap SEQ
+spin ALGO 12
+expect page Lanes
+expect modsel 1
+expect knobnum2 5
+expect knobnum3 2
+expect modval 1 2 cut 65 90
+spin ALGO 1
+expect knobnum2 80
+expect knobnum3 4
+tap PLAY
+wait 1550
+expect modpos 4
+spin ALGO -1
+expect modpos 2
+press REC
+turn K4 1
+release REC
+expect modval 1 2 cut 2 41
+expect modvals 1 2 res 2
+tap PLAY

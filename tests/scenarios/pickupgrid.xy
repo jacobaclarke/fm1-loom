@@ -1,0 +1,60 @@
+# A 16-step pattern with a 1/4 pickup and matching trim: two partial pages.
+wait 300
+bpm 120
+turn ALGO 1
+tap HOME
+press HOME
+turn K3 4
+release HOME
+tap SEQ
+wait 100
+expect bar 1
+key w0 down
+key w0 up
+expect note 2 1 1 0
+key w12 down
+key w12 up
+expect note 2 1 13 60
+tap OCT+
+expect bar 2
+key w12 down
+key w12 up
+expect note 2 1 13 60
+key w0 down
+key w0 up
+expect note 2 1 1 60
+tap OCT-
+expect bar 1
+# One count bar: 3 beats (1500 ms), not 4. Enter at the pickup.
+press REC
+turn K2 1
+release REC
+press REC
+tap PLAY
+release REC
+wait 1250
+expect countin 1
+shot count.png
+wait 250
+expect countin 0
+expect step 2 12
+expect bar 1
+shot start.png
+wait 500
+expect step 2 0
+expect bar 2
+shot beatone.png
+wait 1500
+expect bar 1
+tap PLAY
+# Removing the lead restores the single original page and both notes.
+tap HOME
+press HOME
+turn K3 -4
+release HOME
+tap SEQ
+expect bar 1
+expect plen2 16
+expect note 2 1 1 60
+expect note 2 1 13 60
+shot normal.png

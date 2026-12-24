@@ -9,7 +9,7 @@ wait 300
 cardload 1 3:/samples/pad.wav
 wait 300
 param 5 0 7
-param 5 1 17
+param 5 1 18
 param 5 2 1
 param 5 3 76
 param 5 4 50

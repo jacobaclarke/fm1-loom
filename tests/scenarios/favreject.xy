@@ -1,0 +1,9 @@
+# The drum sequencer has no local Favorites either.
+wait 300
+projnew
+track 3
+tap SEQ
+tap SEL
+expect listopen 1
+norow SAVE FAVORITE
+norow LOAD FAVORITE

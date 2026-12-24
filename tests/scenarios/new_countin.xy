@@ -1,0 +1,52 @@
+# Set the device's new-project default without rewriting existing COUNT values.
+wait 300
+tap GLO
+tap SEL
+row NEW COUNT-IN
+turn ALGO 1
+wait 80
+shot new-count-in.png
+tap SEQ
+listen
+press REC
+wait 80
+where
+said CLICK rec only, COUNT off
+release REC
+
+# A new project after reboot uses the saved preference.
+reboot
+wait 400
+listen
+press REC
+wait 80
+where
+said CLICK rec only, COUNT 1 bar
+tap PLAY
+release REC
+expect countin 1
+wait 2800
+expect countin 0
+tap PLAY
+expect playing 0
+
+# Existing projects still use their individually saved count.
+projload 1
+wait 300
+press REC
+wait 80
+where
+said CLICK rec only, COUNT off
+release REC
+tap GLO
+tap SEL
+row NEW COUNT-IN
+turn ALGO -1
+reboot
+wait 400
+listen
+press REC
+wait 80
+where
+said CLICK rec only, COUNT off
+release REC

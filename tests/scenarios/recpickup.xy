@@ -1,0 +1,86 @@
+# REC + PLAY in 4/4: before the first note the empty pattern must still cross
+# the downbeat. At 120 BPM a quarter-note pickup lasts 500 ms.
+wait 300
+bpm 120
+turn ALGO 1
+expect trk 2
+tap HOME
+press HOME
+turn K3 4
+release HOME
+tap SEQ
+wait 100
+expect plen2 16
+press REC
+tap PLAY
+release REC
+expect playing 1
+expect rec 1
+expect step 2 12
+expect bar 1
+shot pickup.png
+wait 500
+expect step 2 0
+expect bar 2
+shot downbeat.png
+wait 1500
+expect step 2 12
+expect bar 1
+expect plen2 16
+# Auto: once a note is played, let the take grow through two more downbeats.
+key 5 down
+wait 100
+key 5 up
+wait 400
+expect plen2 32
+expect step 2 16
+wait 2000
+expect plen2 48
+expect step 2 32
+key 7 down
+wait 100
+key 7 up
+tap PLAY
+expect playing 0
+expect plen2 48
+# Replay the new pattern, then overdub at a fixed one-bar length.
+tap PLAY
+expect step 2 12
+wait 500
+expect step 2 16
+wait 2000
+expect step 2 32
+wait 1500
+expect step 2 12
+tap PLAY
+pat 2 1 16 1
+press REC
+turn K4 1
+release REC
+press REC
+tap PLAY
+release REC
+key 5 down
+wait 100
+key 5 up
+wait 400
+expect step 2 0
+wait 2000
+expect step 2 0
+expect plen2 16
+tap PLAY
+# Independent half-note trim: play 13-16 and 1-8, then the pickup again.
+tap HOME
+press HOME
+turn K4 9
+release HOME
+tap SEQ
+tap PLAY
+expect step 2 12
+wait 500
+expect step 2 0
+expect bar 2
+shot custom.png
+wait 1000
+expect step 2 12
+tap PLAY

@@ -1,0 +1,132 @@
+# Same page order, default mix, catalog and More knobs as instrument FX.
+wait 1200
+track 1
+tap FX
+tap SEL
+row chorus
+tap SEL
+expect title Insert_1
+expect knobnum4 127
+spin K1 9
+expect knobnum1 59
+wait 1400
+shot track.png
+tap SEQ
+spin ALGO 9
+expect page Clips
+tap FX
+sysex F07D4C43014CF7
+expect title Insert_1
+turn SELECT -1
+expect title Sends
+spin K1 14
+spin K2 25
+spin K3 3
+spin K4 -10
+expect knobnum3 67
+expect knobnum4 90
+tap SEL
+row SPACE
+turn ALGO 1
+expect rowval SPACE Hall
+tap HOME
+tap FX
+expect title Insert_1
+tap SEL
+expect listopen 1
+row chorus
+tap HOME
+expect listopen 0
+tap SEL
+expect rowval off in_use
+row chorus
+wait 200
+shot insert-list.png
+tap SEL
+expect listopen 0
+expect title Insert_1
+expect knobnum4 127
+spin K1 9
+spin K4 -4
+expect knobnum1 59
+expect knobnum4 123
+wait 1400
+shot clip.png
+tap SEL
+expect rowval chorus in_use
+row WIDTH
+turn ALGO -1
+wait 200
+shot more.png
+tap HOME
+turn SELECT 1
+expect title Insert_2
+tap FX
+expect title Insert_1
+# Reapplying an effect must not reset its controls.
+tap SEL
+row chorus
+tap SEL
+expect knobnum1 59
+expect knobnum4 123
+tapkey b1
+large 1
+turn PRESET 1
+tap SEL
+expect rowval drive in_use
+tap HOME
+tapkey b0
+expect knobnum4 123
+projsave 1 clipsfx
+reboot
+wait 400
+projload 1
+wait 400
+track 1
+tap SEQ
+spin ALGO 9
+tap FX
+expect title Insert_1
+expect knobnum1 59
+expect knobnum4 123
+tap SEL
+row off
+tap SEL
+tap SEL
+expect rowval off in_use
+tap HOME
+tapkey b1
+tap SEL
+expect rowval drive in_use
+tap HOME
+tapkey b0
+turn SELECT -1
+expect title Sends
+expect knobnum1 14
+expect knobnum2 25
+expect knobnum3 67
+expect knobnum4 90
+tap SEL
+expect rowval SPACE Hall
+tap HOME
+press HOME
+turn K2 1
+turn K3 1
+release HOME
+expect knobnum2 0
+expect knobnum3 64
+tap FX
+tap SEL
+row chorus
+tap SEL
+spin K1 14
+press HOME
+turn K1 1
+turn K4 1
+release HOME
+expect knobnum1 50
+expect knobnum4 100
+track 1
+tap FX
+expect knobnum1 59
+expect knobnum4 127

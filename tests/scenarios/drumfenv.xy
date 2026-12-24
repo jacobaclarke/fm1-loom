@@ -2,6 +2,7 @@
 # pages' names; kept over a save, a restart, a kit saved and loaded, a drum pasted
 wait 300
 projnew
+knob 1 engine kit
 wait 200
 tap SEQ
 tapkey b1
@@ -44,6 +45,8 @@ expect page Amp_env
 projsave 1
 reboot
 wait 500
+projload 1
+wait 100
 tap SEQ
 wait 100
 tapkey b1

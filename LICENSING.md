@@ -220,3 +220,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
+
+- `app/samples/steinway-b.wav`: University of Iowa Electronic Music Studios,
+  [Steinway & Sons Model B, Piano.mf.C4](https://theremin.music.uiowa.edu/mispiano.html),
+  performed by Evan Mazunik, recorded by Michael Cash. The university makes its
+  recordings [available for any project without restrictions](https://theremin.music.uiowa.edu/mis.html).
+  Converted to mono at 22.05 kHz, trimmed to three seconds, and faded at the tail.

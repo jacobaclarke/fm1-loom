@@ -179,6 +179,14 @@ function readMidi(b) {
   return out;
 }
 {
+  await exportSetup(wasm, new Uint8Array(fs.readFileSync(`${dir}/../song_pickup/pickup.bkp`)));
+  const m = readMidi(exportMidi({ slot: 0, scene: -1 }));
+  const starts = m.tracks[1]?.notes.map((n) => n.at);
+  check("MIDI pickup: exact note starts and song end", m.ok && m.tracks.length === 2 &&
+        m.tracks.every((t) => !t.bad && !t.hung && t.len === 24 * 96) &&
+        String(starts) === String([0, 4 * 96, 8 * 96, 16 * 96]), starts);
+}
+{
   const md = `${dir}/../export_midi`;
   await exportSetup(wasm, new Uint8Array(fs.readFileSync(`${md}/export.bkp`)));
   const bytes = exportMidi({ slot: 0, scene: -1 }), m = readMidi(bytes), tr = m.tracks.slice(1);

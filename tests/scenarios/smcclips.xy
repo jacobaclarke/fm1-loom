@@ -1,0 +1,160 @@
+# T1's kick must survive every clip edit, including the first jump from the panel.
+wait 1200
+param 1 0 8
+tap SEQ
+smcpeer SMC-PAD
+wait 80
+midi BLE-DEV 90 54 64
+midi BLE-DEV 80 54 00
+wait 40
+expect smask 1 1 1
+out
+spin ALGO 9
+wait 40
+expect page Clips
+expect clipslot 1
+expect_out BLE-DEV BF 6C 09
+expect_out BLE-DEV 90 54 00
+midi BLE-DEV 90 54 64
+midi BLE-DEV 80 54 00
+wait 40
+expect wlight1 2
+expect_out BLE-DEV 90 54 7F
+expect smask 1 1 1
+# Jump straight from T1 to C2, then switch to C3 while the panel is on trim.
+midi BLE-DEV 90 34 64
+wait 40
+expect trk 1
+out
+midi BLE-DEV 90 3D 64
+midi BLE-DEV 90 55 64
+midi BLE-DEV 90 55 00
+wait 40
+expect clipslot 2
+expect wlight1 0
+expect wlight2 2
+expect_out BLE-DEV BF 6C 0A
+tap EDIT
+midi BLE-DEV 90 3E 64
+midi BLE-DEV 90 56 64
+midi BLE-DEV 80 56 00
+wait 40
+expect page Clip_trim
+expect_out BLE-DEV 90 56 7F
+tap SEQ
+expect clipslot 3
+expect wlight2 0
+expect wlight3 2
+expect nsteps 1 1
+# Amber 9 returns to C1. A second tap removes only its start.
+midi BLE-DEV 90 3C 64
+wait 40
+expect clipslot 1
+expect wlight1 2
+midi BLE-DEV 90 54 64
+midi BLE-DEV 80 54 00
+wait 40
+expect wlight1 0
+expect smask 1 1 1
+# Magenta 11 selects C11. Never light Amber 13–16 as lane indicators.
+out
+midi BLE-DEV 90 4E 64
+midi BLE-DEV 80 4E 00
+wait 40
+expect clipslot 11
+expect_out BLE-DEV BF 6C 00
+midi BLE-DEV 90 57 64
+midi BLE-DEV 80 57 00
+wait 40
+expect wlight4 2
+tapkey b9
+wait 40
+expect clipslot 10
+expect wlight4 0
+midi BLE-DEV 90 4E 64
+midi BLE-DEV 80 4E 00
+wait 40
+expect clipslot 11
+expect wlight4 2
+# C4's partial second page is independent of T1's 16 steps. Ignore pad 5.
+midi BLE-DEV 90 3F 64
+wait 40
+expect clipslot 4
+expect_out BLE-DEV BF 6C 0C
+spin K2 4
+wait 1200
+out
+midi BLE-DEV 90 41 64
+midi BLE-DEV 90 55 64
+midi BLE-DEV 80 55 00
+midi BLE-DEV 90 58 64
+midi BLE-DEV 80 58 00
+wait 40
+expect bar 2
+expect knobnum2 20
+expect wlight2 2
+expect_out BLE-DEV BF 6F 04
+expect_out BLE-DEV 90 55 7F
+# Amber 14 pinned page 2. At SCALE 4 and 60 BPM, page 1 spans 16 seconds.
+expect knobnum3 4
+bpm 60
+midi BLE-DEV BF 70 7F
+midi BLE-DEV BF 70 00
+wait 40
+expect playing 1
+expect bar 2
+midi BLE-DEV 90 43 64
+wait 40
+expect bar 1
+midi BLE-DEV 90 42 64
+wait 16000
+expect bar 1
+midi BLE-DEV 90 43 64
+wait 40
+expect bar 2
+# Hold Pause and pick 18. A plain paused edit adds 19; jog there without erasing 18.
+out
+midi BLE-DEV BF 71 7F
+midi BLE-DEV 90 55 64
+midi BLE-DEV 80 55 00
+midi BLE-DEV BF 71 00
+wait 40
+expect playing 0
+expect_out BLE-DEV 90 55 7E
+midi BLE-DEV 90 56 64
+midi BLE-DEV 80 56 00
+wait 40
+expect wlight3 2
+out
+midi BLE-DEV BF 75 41
+wait 40
+expect playing 0
+expect_out BLE-DEV 90 55 7F
+expect_out BLE-DEV 90 56 7E
+midi BLE-DEV BF 71 7F
+midi BLE-DEV BF 71 00
+wait 40
+expect playing 1
+expect bar 2
+# Plain Pause holds the position and resumes without a new pick.
+midi BLE-DEV BF 71 7F
+midi BLE-DEV BF 71 00
+wait 40
+out
+wait 1100
+expect playing 0
+expect_out BLE-DEV 90 56 7E
+midi BLE-DEV BF 71 7F
+midi BLE-DEV BF 71 00
+wait 40
+expect playing 1
+expect bar 2
+midi BLE-DEV 90 40 64
+wait 40
+expect bar 1
+midi BLE-DEV 90 34 64
+wait 40
+expect trk 1
+expect plen1 16
+expect smask 1 1 1
+expect nsteps 1 1

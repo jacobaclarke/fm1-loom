@@ -1,0 +1,127 @@
+wait 1200
+track 1
+tap SEQ
+spin ALGO 9
+tap FX
+sysex F07D4C43014CF7
+turn SELECT -1
+spin K2 24
+tap FX
+tap SEL
+row Pitch correct
+tap SEL
+tap SEL
+expect rowval Pitch_correct in_use
+tap HOME
+turn SELECT 1
+tap SEL
+row Compressor
+tap SEL
+tap SEL
+expect rowval Compressor in_use
+tap HOME
+spin K2 5
+turn SELECT 1
+tap SEL
+row Bell EQ
+tap SEL
+tap SEL
+expect rowval Bell_EQ in_use
+tap HOME
+turn SELECT 1
+tap SEL
+row Doubler
+tap SEL
+tap SEL
+expect rowval Doubler in_use
+tap HOME
+press SEL
+turn SELECT -1
+release SEL
+expect listopen 0
+tap SEL
+expect rowval Doubler in_use
+tap HOME
+turn SELECT 1
+tap SEL
+expect rowval Bell_EQ in_use
+tap HOME
+press SEL
+turn SELECT -1
+release SEL
+turn SELECT -1
+tap SEL
+expect rowval Compressor in_use
+tap HOME
+expect knobnum2 69
+wait 400
+shot chain.png
+large 1
+turn SELECT -1
+wait 400
+shot large.png
+tap SEL
+row Amp cab
+wait 400
+shot list.png
+tap SEL
+tap SEL
+expect rowval Amp_cab in_use
+tap HOME
+press SEL
+turn SELECT 1
+release SEL
+tap SEL
+expect rowval Amp_cab in_use
+tap HOME
+turn SELECT -1
+tap SEL
+expect rowval Compressor in_use
+tap HOME
+expect knobnum2 69
+projsave 1 rack
+reboot
+wait 400
+projload 1
+wait 400
+track 1
+tap SEQ
+spin ALGO 9
+tap FX
+turn SELECT -1
+expect knobnum2 24
+tap FX
+tap SEL
+expect rowval Compressor in_use
+tap HOME
+turn SELECT 1
+tap SEL
+expect rowval Amp_cab in_use
+tap HOME
+turn SELECT 1
+tap SEL
+expect rowval Bell_EQ in_use
+tap HOME
+turn SELECT 1
+tap SEL
+expect rowval Doubler in_use
+tap HOME
+tapkey b1
+tap SEL
+expect rowval off in_use
+tap HOME
+# Exercise the narrow knob labels at normal size as well as large type.
+large 0
+tap SEL
+row Harmony
+tap SEL
+tap SEL
+expect rowval Harmony in_use
+tap HOME
+wait 200
+tap SEL
+row Ping pong
+tap SEL
+tap SEL
+expect rowval Ping_pong in_use
+tap HOME

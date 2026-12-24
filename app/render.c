@@ -23,7 +23,6 @@ uint32_t loom_render_scenes(void)                /* the scenes that exist: bit s
  * does not mute (none: track 1's). Half sixteenths a step as seq.c's TS_HALVES */
 static uint32_t scene_six(int sc)
 {
-    static const uint8_t HALVES[NTS] = {1, 2, 4, 6, 8, 10, 12, 16, 32};
     const scene_t *s = &pats.scene[sc];
     uint32_t most = 0, first = 0;
     for (int t = 0; t < NSEQT; t++) {
@@ -31,7 +30,7 @@ static uint32_t scene_six(int sc)
         uint32_t len;
         int f, e, notes = 0;
         pat_loop(p, &f, &e);
-        len = (uint32_t)(e - f) * HALVES[TP_SC(p) < NTS ? TP_SC(p) : TS_1] / 2u;
+        len = (uint32_t)(e - f) * scale_halves(TP_SC(p)) / 2u;
         if (!t)
             first = len;
         for (int k = f; k < e && !notes; k++)
@@ -41,40 +40,43 @@ static uint32_t scene_six(int sc)
     }
     return most ? most : first;
 }
-static int render_song(int scene, int loops)     /* scene < 0: the song once; else scene (0..) loops times. Its bars */
+static int render_song(int scene, int loops)     /* scene < 0: the song once; else scene (0..) loops times. Its sixteenths */
 {
     song_t *sg = &pats.song;
-    int bars = 0;
+    const int bar = (int)seq_bar_six(&pats);
+    int six = 0;
     if (scene >= 0) {                            /* (a song slot counts bars: the passes rounded up
                                                   * to whole bars) */
         int sc = scene % NSCENE;
-        const uint32_t bar = seq_bar_six(&pats);
-        int left = (int)((scene_six(sc) * (uint32_t)(loops < 1 ? 1 : loops) + bar - 1u) / bar);
+        /* Each pass needs its own entry and exit when the scene has cuts. */
+        const int window = scene_window(&pats.scene[sc]);
+        int left = loops < 1 ? 1 : loops;
+        if (!window) left = (int)((scene_six(sc) * (uint32_t)left + bar - 1u) / bar);
         const uint8_t m = sg->meter;
         memset(sg, 0, sizeof *sg);
         sg->meter = m;
         while (left > 0 && sg->len < NSONG) {    /* (a slot plays SONG_BARS at most) */
-            int b = left > SONG_BARS ? SONG_BARS : left;
+            int b = window ? 1 : left > SONG_BARS ? SONG_BARS : left;
             sg->slot[sg->len].scene = (uint8_t)sc;
-            sg->slot[sg->len++].rep = (uint8_t)b;
+            sg->slot[sg->len++].rep = window ? SONG_AUTO : (uint8_t)b;
             left -= b;
         }
     }
     sg->loop = 0;                                /* (once: its end stops the transport) */
     for (int i = 0; i < sg->len; i++)
-        bars += sg->slot[i].rep ? sg->slot[i].rep : 1;
-    return bars;
+        six += song_slot_six(&pats, i, bar);
+    return six;
 }
-int loom_render_start(int scene, int loops)      /* plays it: its bars */
+int loom_render_start(int scene, int loops)      /* plays it: its sixteenths */
 {
-    const int bars = render_song(scene, loops);
+    const int six = render_song(scene, loops);
     ui.rec_armed = 0;                            /* (no count-in, no recording) */
     ui.page = P_SONG;                            /* as PLAY SONG: from the top */
     ui.name_slot = 0;
     play_press();
-    return bars;
+    return six;
 }
-/* the song still going (or about to start): its end stops the transport at its last bar line (seq.c six_tick);
+/* the song still going (or about to start): its end stops the transport at the last slot boundary (seq.c six_tick);
  * the tail is rendered after */
 int loom_render_playing(void) { return seq.playing || seq.req_start; }
 
@@ -83,7 +85,7 @@ int loom_render_playing(void) { return seq.playing || seq.req_start; }
  * (384 a quarter: a step's nudge, 1/24 of it, is whole at every scale, the half's too, where it moves half as far) */
 #define RM_SIX 96u
 typedef struct { uint32_t at, len; uint8_t note, vel, rsv[2]; } rm_ev_t;   /* (12 bytes: render.js reads them) */
-static rm_ev_t rm_ev[SONG_BARS * 2 * METER_MAX * NDRUM];    /* a song slot of a track: half-sixteenth steps of every sound */
+static rm_ev_t rm_ev[SONG_AUTO_MAX * 2 * NDRUM];    /* a song slot of a track: half-sixteenth steps of every sound */
 /* track t's notes in song slot k (of the song render_song left): how many, in rm_ev. As the sequencer: a track starts
  * its pattern's loop again when a slot gives it another pattern, else it carries on; muted tracks and kit sounds are
  * silent meanwhile */
@@ -103,23 +105,27 @@ static int rm_eu(int t, int pat, int e, uint32_t j, int q0, int f, int span)
 }
 static int render_midi(int t, int k)
 {
-    static const uint8_t HALVES[NTS] = {1, 2, 4, 6, 8, 10, 12, 16, 32};
     const song_t *sg = &pats.song;
+    const int bar = (int)seq_bar_six(&pats);
     const int kit = t >= 0 && t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_DRUMLINE;
-    uint32_t from = 0, at = 0, to, step, len, km = 0;
+    uint32_t elapsed = 0, at = 0, to, step, len, km = 0;
     int n = 0, pat = -1, f, e, kn = 0;
     const scene_t *sc = 0;
     const tpat_t *p;
     if (t < 0 || t >= NTRK || k < 0 || k >= sg->len)
         return 0;
     for (int i = 0; i <= k; i++) {                   /* where its pattern started */
+        const int leaving = sc && scene_window(sc);
         sc = &pats.scene[sg->slot[i].scene];
-        if (i)
-            at += (sg->slot[i - 1].rep ? sg->slot[i - 1].rep : 1u) * seq_bar_six(&pats) * RM_SIX;
+        if (i) {
+            uint32_t duration = song_slot_six(&pats, i - 1, bar) * RM_SIX;
+            at += duration;
+            elapsed += duration;
+        }
         f = sc->pat[t] == PAT_NONE ? -2 : sc->pat[t] < NPATT ? sc->pat[t] : 0;   /* ("-": stopped, from step 1 after) */
-        if (f != pat) {
+        if (f != pat || leaving || scene_window(sc)) {
             pat = f;
-            from = at;
+            elapsed = scene_skip(sc, bar) * RM_SIX;
         }
     }
     if ((sc->mute >> t & 1u) || sc->pat[t] == PAT_NONE)
@@ -128,16 +134,18 @@ static int render_midi(int t, int k)
         kn += proj.trk[i].par[TP_ENGINE] == EG_DRUMLINE;
     if (kit && kn < NKITM)
         km = sc->kmute[kn];
-    to = at + (sg->slot[k].rep ? sg->slot[k].rep : 1u) * seq_bar_six(&pats) * RM_SIX;
+    to = at + song_slot_six(&pats, k, bar) * RM_SIX;
     p = &pats.pat[t][pat];
-    step = RM_SIX / 2u * HALVES[TP_SC(p) < NTS ? TP_SC(p) : TS_1];
+    step = RM_SIX / 2u * scale_halves(TP_SC(p));
     pat_loop(p, &f, &e);
-    for (uint32_t j = (at - from) / step; from + j * step < to + step; j++) {   /* (a nudge: half a step at most. A step
+    const uint32_t first = scene_window(sc) ? (elapsed + step - 1) / step : elapsed / step;
+    for (uint32_t j = first; at + j * step - elapsed < to + step; j++) {   /* (a nudge: half a step at most. A step
                                                   * is the slot's it sounds in, as one early before a new pattern) */
         const int q0 = f + (int)(j % (uint32_t)(e - f));
         const step_t *st0 = pat_st(&pats, p, q0);
         const int32_t nd = (int32_t)(step / 24u) * st0->nudge / (step == RM_SIX / 2u ? 2 : 1);
-        const uint32_t on = from + j * step + (uint32_t)(j || nd > 0 ? nd : 0);   /* (the first can't start early) */
+        const uint32_t pos = at + j * step - elapsed;
+        const uint32_t on = pos + (uint32_t)((!j || (scene_window(sc) && pos == at)) && nd < 0 ? 0 : nd);
         const int ev = !kit && step_empty(st0) ? rm_eu(t, pat, 0, j, q0, f, e - f) : 0;   /* (Euclid's note there) */
         if ((step_empty(st0) && !kit && !ev) || on < at || on >= to)
             continue;

@@ -4,12 +4,13 @@ wait 300
 spin ALGO 2
 expect trk 3
 param 3 0 7
-param 3 1 17
+knob 3 e1 vinyl
 tap EDIT
 wait 300
 expect audition 1
-spin K1 -1
+spin K1 1
 wait 100
+expect par3.1 16
 expect hearing 1
 wait 150
 expect hearing 2
@@ -17,8 +18,9 @@ wait 4200
 expect hearing 0
 tap PLAY
 wait 100
-spin K1 1
+spin K1 -1
 wait 300
+expect par3.1 11
 expect hearing 0
 tap PLAY
 wait 100
@@ -33,6 +35,7 @@ expect hearing 0
 # on a kit: the sample as it is, whatever the key's and the track's settings (the two recordings the same: tests/run_tests.sh)
 spin ALGO -2
 expect trk 1
+knob 1 engine kit
 param 1 d11.model 10
 param 1 d11.k1 5
 tap EDIT

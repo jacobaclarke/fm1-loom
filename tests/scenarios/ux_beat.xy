@@ -1,5 +1,6 @@
 # UX flow A: a beat on T1 from a fresh boot, every sound visible at once (12 presses)
 wait 300
+knob 1 engine kit
 tapkey w0
 tapkey w4
 tapkey w8

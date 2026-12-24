@@ -1,6 +1,7 @@
 # a kit's FIRST NOTE (EDIT's SEL list, #81): its sounds' MIDI notes, in and out, start there; C2 (36) at first, kept
 # with the project
 wait 300
+knob 1 engine kit
 master 0
 tap EDIT
 tap SEL
@@ -34,6 +35,8 @@ expect drumhits 3
 projsave 1 kitfirstnote
 reboot
 wait 400
+projload 1
+wait 100
 # kept with the project: 60 still the first sound (the count goes on across the restart)
 midi 90 3C 64
 wait 20

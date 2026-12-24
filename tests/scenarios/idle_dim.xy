@@ -1,0 +1,10 @@
+# Stopped and parked past the former five-minute dim timeout.
+wait 1000
+turn ALGO 1
+notes 2 1 1 1 100 60
+wait 301000
+expect backlight 16
+expect note 2 1 1 60
+tap GLO
+expect page Mix
+expect backlight 16

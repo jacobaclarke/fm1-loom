@@ -2,6 +2,14 @@
 # settings_valid, the project came back as a new one's settings over its patterns, no sounds and 120 BPM, and the
 # autosave wrote that over the slot): the tempo, a sound and the picked track kept, by SAVE and by the project's slot
 wait 300
+# Test saved-project reloads, not the default fresh project on boot.
+tap GLO
+tap SEL
+row NEW ON BOOT
+turn ALGO -1
+wait 100
+reboot
+wait 300
 bpm 120
 preset 2 acid_line acid
 knob 2 cut 40
@@ -10,8 +18,8 @@ spin K1 12
 wait 50
 expect tempo 132
 # ALGORITHM to the MOD track (after WEAVE), its Lanes page
-spin ALGO 11
 tap SEQ
+spin ALGO 12
 wait 100
 expect trk 14
 expect page Lanes

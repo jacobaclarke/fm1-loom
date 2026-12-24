@@ -8,13 +8,14 @@
 # over from it; REC held while playing writes the knob's moves; Arrange's KNOB 4 (the scene's MOD pattern) and black
 # key 11 (its mute); the grid by the scale; the reader's words; saved and loaded
 wait 300
+knob 1 engine kit
 preset 2 acid_line acid
 pat 2 1 16 1 60 0
 notes 2 1 1 0.5 100 A1
 knob 2 cut 40
 listen
 tap SEQ
-spin ALGO 11
+spin ALGO 12
 wait 600
 expect trk 14
 expect page Lanes
@@ -102,7 +103,7 @@ tap SEL
 wait 100
 expect page Lanes
 tap GLO
-turn SELECT 5
+turn SELECT 8
 expect page Master_filter
 spin K3 -10
 wait 100
@@ -269,6 +270,8 @@ tap PLAY
 projsave 1 mod
 reboot
 wait 400
+projload 1
+wait 100
 expect smod1 1
 expect smod2 0
 expect modlanes 1 2

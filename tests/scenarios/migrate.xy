@@ -4,6 +4,8 @@
 storeload tests/fixtures/store_v10.bin
 reboot
 wait 400
+projload 2
+wait 100
 expect note 3 1 9 57
 tap GLO
 tap SEL
@@ -31,7 +33,7 @@ scene 2
 wait 40
 expect mute 0
 scene 1
-turn SELECT 1
+tap HOME
 expect page Song
 turn K1 -5
 tap PLAY
@@ -44,6 +46,8 @@ expect scene 2
 tap PLAY
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 97
 expect note 2 2 3 67
 expect used 7
@@ -57,12 +61,16 @@ expect mute 0
 projsave 1
 reboot
 wait 400
+projload 1
+wait 100
 expect kmute 4
 # a format 11 project (32 scenes, one kit mute mask; tests/fixtures/make_v11.xy): scene 20's hat muted on every kit,
 # as it was; each kit's own from here
 storeload tests/fixtures/store_v11.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 101
 expect note 2 1 1 60
 expect used 524291
@@ -75,6 +83,8 @@ expect kmute2 4
 storeload tests/fixtures/store_v15.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 103
 expect par2.x1 71
 expect par2.x2 100
@@ -90,6 +100,8 @@ expect par8.fine 64
 storeload tests/fixtures/store_v18.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 97
 expect par2.player 4
 expect par2.p4 0
@@ -104,6 +116,8 @@ expect par2.fine 64
 storeload tests/fixtures/store_v19.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 101
 expect par11.s1x2 127
 expect epar11.s1x2 127
@@ -114,6 +128,8 @@ expect epar11.s1x2 127
 storeload tests/fixtures/store_v20.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 102
 expect par1.p1 7
 expect par2.p1 11
@@ -127,6 +143,8 @@ expect epar11.camt 108
 storeload tests/fixtures/store_v21.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 103
 expect par3.engine 0
 expect par3.e1 40
@@ -161,6 +179,8 @@ expect par1.d2.model 12
 storeload tests/fixtures/store_v22.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 104
 expect par3.engine 0
 expect par3.e1 40
@@ -216,6 +236,8 @@ expect par3.ksub 3
 storeload tests/fixtures/store_v23.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 105
 expect par3.engine 0
 expect par3.x1 71
@@ -255,6 +277,8 @@ expect par4.rfb 30
 storeload tests/fixtures/store_v24.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 106
 expect par3.ksync 1
 expect par3.ksweep 24
@@ -283,6 +307,8 @@ expect par3.kanalog 77
 storeload tests/fixtures/store_v25.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 107
 expect par3.kanalog 77
 expect par3.ctype 1
@@ -303,6 +329,8 @@ expect par11.s1x4 0
 storeload tests/fixtures/store_v27.bin
 reboot
 wait 400
+projload 1
+wait 100
 listen
 expect tempo 112
 # track 3: drive (1), its knobs kept; chorus (13): its rate the send's nearest (46), depth, the send's feedback (20),
@@ -411,6 +439,8 @@ usersave 8 5
 projsave 1 v28_test
 reboot
 wait 400
+projload 1
+wait 100
 expect par8.itype 13
 expect par8.s2mix 77
 expect par8.s2x1 50
@@ -449,6 +479,8 @@ expect par1.s1k3 33
 storeload tests/fixtures/store_v22.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect par11.ctype 16
 expect par11.camt 83
 expect par11.ctone 56
@@ -474,6 +506,8 @@ expect par12.fenv 52
 storeload tests/fixtures/store_v28.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 115
 expect par11.ctype 16
 expect par11.camt 70
@@ -503,6 +537,8 @@ expect epar12.s1x2 100
 projsave 1 v28_saved
 reboot
 wait 400
+projload 1
+wait 100
 expect par11.s1x4 20
 expect par12.s1x2 100
 # a format 29 project (tests/fixtures/make_v29.xy): the master color tape (amount 70, tone 40, mix 100) is Master FX's
@@ -511,6 +547,8 @@ expect par12.s1x2 100
 storeload tests/fixtures/store_v29.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 117
 expect mst.color 7
 expect mst.camount 70
@@ -529,6 +567,8 @@ expect mst.fres 0
 projsave 1 v29_saved
 reboot
 wait 400
+projload 1
+wait 100
 expect mst.color 7
 expect mst.camount 70
 expect mst.cmix 100
@@ -540,6 +580,8 @@ mst fres 90
 storeload tests/fixtures/store_v30.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 113
 expect mst.color 3
 expect mst.camount 70
@@ -558,6 +600,8 @@ mst melf 77
 projsave 1 v30_saved
 reboot
 wait 400
+projload 1
+wait 100
 expect mst.ck3 33
 expect mst.cx2 5
 expect mst.mfilt 30
@@ -569,6 +613,8 @@ expect mst.dfilt 64
 storeload tests/fixtures/store_v31.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 121
 expect note 2 1 1 48
 expect note 2 1 5 52
@@ -592,6 +638,8 @@ scenemod 2 2
 projsave 1 v31_saved
 reboot
 wait 400
+projload 1
+wait 100
 expect smod2 2
 expect modlanes 2 1
 expect modglide 2 1 1
@@ -605,6 +653,8 @@ expect lock 2 1 5 cut 30
 storeload tests/fixtures/store_v32.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 117
 expect par2.p1 4
 expect lock 2 1 5 p1 1
@@ -624,6 +674,8 @@ expect awet 0
 projsave 1 v32_saved
 reboot
 wait 400
+projload 1
+wait 100
 expect par2.p1 4
 expect lock 2 1 9 p1 11
 # a format 34 project and its presets (format 17), from before the delay's 1/4D (tests/fixtures/make_v34.xy): a delay's
@@ -632,6 +684,8 @@ expect lock 2 1 9 p1 11
 storeload tests/fixtures/store_v34.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 100
 expect par2.itype 16
 expect par2.i1 121

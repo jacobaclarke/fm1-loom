@@ -11,7 +11,7 @@ expect mst.fres 0
 listen
 tap GLO
 expect page Mix
-turn SELECT 5
+turn SELECT 8
 wait 400
 expect page Master_filter
 said Master filter
@@ -21,7 +21,7 @@ shot master_filter_off.png
 spin K1 -16
 expect mst.dfilt 48
 wait 400
-said drums LP 5.8 kHz
+said drum LP 5.8 kHz
 # KNOB 2: the melodic group's a quarter right, a high-pass (80: 73 Hz)
 spin K2 16
 expect mst.melf 80
@@ -49,6 +49,8 @@ tap PLAY
 projsave 1 filt
 reboot
 wait 400
+projload 1
+wait 100
 expect mst.dfilt 48
 expect mst.melf 80
 expect mst.mfilt 80
@@ -65,7 +67,7 @@ expect mst.mfilt 0
 expect mst.fres 127
 # the help card: GLO held on the page
 tap GLO
-turn SELECT 5
+turn SELECT 8
 expect page Master_filter
 listen
 press GLO

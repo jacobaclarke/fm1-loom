@@ -24,6 +24,8 @@ wait 200
 projsave 1 arpchords
 reboot
 wait 400
+projload 1
+wait 100
 expect trk 2
 tap ARP
 turn SELECT 3

@@ -1,5 +1,6 @@
 # a kit's sounds from MIDI in: notes 36 to 46 (C1 to A#1) play black keys 1 to 11; other notes do nothing on a kit
 wait 300
+knob 1 engine kit
 wait 60
 expect drumhits 0
 # the old range (notes 1 to 11) and a GM note past the kit: nothing

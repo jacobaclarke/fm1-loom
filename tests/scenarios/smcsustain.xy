@@ -1,0 +1,52 @@
+wait 300
+smcpeer SMC-PAD
+wait 100
+turn ALGO 1
+turn K2 16
+expect plen2 32
+notes 2 1 15 6 100 64
+notes 2 1 18 1 100 67
+wait 50
+expect wlight15 2
+expect wlight16 1
+expect_out BLE-DEV 90 62 62
+expect_out BLE-DEV 90 63 7D
+out
+tap OCT+
+wait 50
+expect_out BLE-DEV 90 54 7D
+expect wlight1 1
+expect wlight2 2
+expect wlight3 1
+expect wlight5 0
+expect_out BLE-DEV 90 55 62
+expect_out BLE-DEV 90 56 7D
+expect_out BLE-DEV 90 57 7D
+expect_out BLE-DEV 90 58 00
+out
+notes 2 1 15 1 100 64
+wait 50
+expect_out BLE-DEV 90 54 00
+expect_out BLE-DEV 90 57 00
+notes 2 1 32 3 100 60
+tap OCT-
+wait 50
+expect_out BLE-DEV 90 54 7D
+expect_out BLE-DEV 90 55 7D
+expect wlight1 1
+expect wlight2 1
+expect wlight3 0
+expect_out BLE-DEV 90 56 00
+# A cue made on the panel survives a pad disconnect. Both surfaces show the same step.
+out
+press HOME
+tapkey w14
+release HOME
+wait 40
+expect wlight15 3
+expect_out BLE-DEV 90 62 7E
+smcpeer off
+wait 40
+expect wlight15 3
+tap PLAY
+expect step 2 14

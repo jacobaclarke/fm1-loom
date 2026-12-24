@@ -3,6 +3,7 @@
 sd build/gen/card.img
 cardin
 projnew
+cardfixture
 bpm 101
 wait 20
 projsave 1

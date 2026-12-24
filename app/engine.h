@@ -89,7 +89,8 @@ void engine_transport(int what);                         /* 0 stop, 1 start, 2 c
 void engine_metronome(int mode);
 void engine_tempo(int bpm_x10);                          /* the tempo in tenths of a BPM (400..3000) */
 void engine_groove(int type);                            /* the project's groove type (pattern.h GR_*) */
-enum { SCENE_NOW, SCENE_BAR, SCENE_END };
+enum { SCENE_NOW, SCENE_BAR, SCENE_END, SCENE_BARS2, SCENE_BARS4 = 5 };   /* (less one: seq.h cue_end) */
+
 void engine_scene(int scene, int when);                  /* a scene: now (seq_set_scene), at the next bar line or at
                                                           * the end of track 1's pattern (seq_cue_scene) */
 
@@ -112,6 +113,7 @@ extern volatile uint8_t eng_midi_trk;                    /* the unset channels' 
 /* state for the screen (written by the interrupt) */
 extern volatile uint8_t eng_step[NSEQT];                 /* playheads */
 float engine_duck_now(int trk);                           /* a track's pump: how far it ducks now, 0..1 (LFO page) */
+float engine_lfo_now(int trk);                            /* track LFO ball: oscillator value, -1..1 */
 float engine_glfo_now(void);                             /* the shared LFO's value now, -1..1 (GLO's LFO page) */
 int engine_cc_take(uint32_t *pkt);                       /* the main loop: the next CC / Program Change / master-channel
                                                           * note-on from MIDI in (a USB-MIDI packet), 0 none */
@@ -129,6 +131,8 @@ extern volatile uint8_t eng_voices, eng_voices_max;      /* sounding, and the gu
 extern volatile uint16_t eng_quiet;                      /* blocks in a row the output stayed under -60 dB (to 65535) */
 extern volatile uint32_t eng_guard_count;
 extern volatile uint8_t eng_usb_stereo;            /* Setup's USB AUDIO stereo: tracks 1..8 not sent (no taps) */
+extern volatile uint8_t eng_clip_fx;               /* requested USB playback through master FX; bypass while recording */
+void engine_clip_fx(int on);                       /* off by default; applied on the next render */
 extern volatile uint32_t eng_acid_lite_count;      /* the 303s switched to lite (engine.c ACID_LITE_ON) */
 extern volatile uint16_t eng_heals;                      /* NaNs caught in the mix: the states cleared */
 extern volatile uint32_t eng_punch_drum, eng_punch_mel;  /* the FX in effect */

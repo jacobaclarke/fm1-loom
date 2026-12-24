@@ -7,13 +7,13 @@ load 0
 samples build/gen/cuts_bank.bin
 bpm 120
 param 3 0 7
-param 3 1 17
+knob 3 e1 u1
 param 3 2 4
 param 3 3 64
 param 3 4 127
 param 3 brain 0
 param 4 0 7
-param 4 1 18
+knob 4 e1 u2
 param 4 2 4
 param 4 3 64
 param 4 4 127

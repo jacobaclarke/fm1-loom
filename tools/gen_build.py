@@ -5,7 +5,7 @@ new build is told apart from the one that ran before it (the second core's bar, 
 is the old build's: a new build starts with two cores again). The same sources give the same number (and image).
 XY_BENCH=1 in the environment: a build with the hardware profiler (app/dsp/bench.c, tools/hw_bench.py), its own number;
 XY_BENCH=3: only the code kernels (copies of one function: the flash cache's size).
-LOOM_RELEASE=1 in the environment (build.sh --release X.Y, not DEVTEST): LOOM_DIAG 0, the diagnostics left out (app/diag.h).
+LOOM_RELEASE=1 in the environment (build.sh's standard device builds): LOOM_DIAG 0, diagnostics left out (app/diag.h).
   tools/gen_build.py OUT.h      (run by the build: app/fm1.toml gen)"""
 import hashlib
 import os
@@ -20,7 +20,16 @@ EXT = {".c", ".h", ".S", ".ld", ".toml", ".tsv"}
 def main(out):
     bench = {"1": 1, "3": 3}.get(os.environ.get("XY_BENCH", "0"), 0)   # 3: the code kernels only (the flash cache)
     diag = 0 if os.environ.get("LOOM_RELEASE") == "1" else 1
+    kids = os.environ.get("LOOM_KIDS", "0")
+    if kids not in ("0", "1"):
+        raise SystemExit("LOOM_KIDS must be 0 or 1")
+    k = Path(out).with_name("loom_kids.h")
+    config = f"#pragma once\n#define LOOM_KIDS {kids}\n"
+    if not k.exists() or k.read_text() != config:
+        k.write_text(config)
     h = hashlib.sha256((b"bench" if bench else b"") + (b"" if diag else b"nodiag"))
+    if kids == "1":
+        h.update(b"kids")
     for d in DIRS:
         for f in sorted((ROOT / d).rglob("*")):
             rel = f.relative_to(ROOT)

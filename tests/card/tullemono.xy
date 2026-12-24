@@ -11,7 +11,7 @@ spin ALGO 2
 expect trk 3
 tap EDIT
 param 3 0 11
-param 3 1 18
+param 3 1 19
 param 3 2 64
 param 3 3 30
 param 3 4 30

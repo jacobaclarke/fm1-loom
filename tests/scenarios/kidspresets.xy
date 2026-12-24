@@ -1,0 +1,88 @@
+# PRESETS auditions the chosen factory sound; the edit preset, scene and board stay put.
+wait 450
+smcpeer SMC-PAD
+wait 150
+turn ALGO 1
+notes 2 1 1 1 100 60
+tap SAVE
+wait 100
+expect dirty 0
+press FX
+press ARP
+wait 3100
+release FX
+release ARP
+wait 500
+expect kids 1
+expect whiteleds 1057
+peakreset
+turn PRESET 1
+wait 120
+expect peak_db_min -55
+expect peak_db_max -13
+expect kidssound 7
+expect kidsleft 3
+expect whiteleds 1057
+wait 550
+peakreset
+tapkey w0
+expect kidssound 7
+expect peak_db_min -55
+expect whiteleds 1056
+# Turning through all six in either direction wraps. Verify the row actually played.
+turn PRESET 1
+expect kidssound 9
+turn PRESET 1
+expect kidssound 5
+turn PRESET 1
+expect kidssound 8
+turn PRESET 1
+expect kidssound 16
+turn PRESET 1
+expect kidssound 17
+turn PRESET -1
+expect kidssound 16
+turn PRESET -3 5
+wait 600
+expect kidssound 9
+expect kidsleft 2
+peakreset
+midi BLE-DEV 90 59 7F
+wait 150
+expect kidssound 9
+expect peak_db_min -55
+expect whiteleds 1024
+expect kidsleft 1
+# Preview never takes a turn, even while a normal scene shortcut is held.
+press HOME
+turn PRESET 1
+release HOME
+wait 100
+expect kidssound 5
+expect kidsleft 1
+expect whiteleds 1024
+expect dirty 0
+expect trk 2
+tapkey w10
+expect kidsleft 0
+expect kidssound 16
+wait 1000
+expect kidsleft 4
+expect whiteleds 8460
+tapkey w3
+expect kidssound 5
+expect kidsleft 3
+# Keep draining PRESETS while waiting for the unlock chord to come up.
+press ARP
+press FX
+wait 3200
+turn PRESET 2
+release ARP
+release FX
+wait 100
+expect kids 0
+expect dirty 0
+expect trk 2
+expect note 2 1 1 60
+expect page Steps
+expect playing 0

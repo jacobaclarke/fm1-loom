@@ -99,3 +99,14 @@ P("fm blip", "pluck", "rayon", knobs=dict(bright=20, ratio=ratio(3.5), edge=10, 
 P("loop bell", "bell", "rayon", knobs=dict(bright=30, ratio=ratio(2.0), edge=0, tine=30), volume=94,
   amp=(0, 100, 90, 80), fenv=(0, 64, 0, 64), filter=("lp12", 100, 0, 64, 64), sends=(10, 40), x=(0, 0, 0, 0),
   menv=(("bright", 40, 76, 0, 60, 104, True), ("PAN", 0, 90, 0, 70, 84, False)), genres=("lofi", "synthpop"))
+
+# Classic keys: original FM approximations, not imports of commercial patches.
+P("fm4 ep", "keys", "rayon", knobs=dict(bright=62, ratio=ratio(1), edge=5, tine=62), volume=86,
+  amp=(0, 103, 0, 72), filter=("lp12", 111, 0, 64, 64), x=(67, 27, 55, 0),
+  ops=("stack", 2, 31, 6), fx2=("chorus", 31, 42, 40), genres=("synthpop",))
+P("tine ep", "keys", "rayon", knobs=dict(bright=43, ratio=ratio(1), edge=3, tine=48), volume=94,
+  amp=(1, 105, 0, 77), filter=("lp12", 98, 0, 64, 64), x=(62, 19, 40, 0), sends=(0, 9),
+  genres=("house", "lofi"))
+P("reed ep", "keys", "rayon", knobs=dict(bright=66, ratio=ratio(2), edge=11, tine=12), volume=87,
+  amp=(0, 97, 0, 65), filter=("lp12", 99, 3, 64, 64), x=(48, 29, 41, 0),
+  lfo=("wobble", 90, 64, 86, 0, 0), fx1=("drive", 24, 65, 36), genres=("synthpop",))

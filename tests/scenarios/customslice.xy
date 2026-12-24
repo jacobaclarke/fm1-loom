@@ -5,6 +5,7 @@
 # lock of 4 stays, and a MOD lane's leftover 90 and 4 load as 3 (a MOD lane never selects custom).
 # tests/customslice_check.py reads the screenshots.
 wait 300
+knob 3 engine rayon
 samples build/gen/cuts_bank.bin
 expect user 2
 spin ALGO 2
@@ -18,7 +19,7 @@ tap SEL
 expect par3.0 7
 expect par3.2 1
 # the sample with points ("cut" is user 1): K2 up to custom, the top of its range
-param 3 1 17
+knob 3 e1 u1
 spin K2 5
 expect par3.2 4
 wait 60
@@ -33,8 +34,8 @@ shot custom_playing.png
 key w2 up
 wait 200
 # the sample without points: custom plays eight even slices
-param 3 1 18
-expect par3.1 18
+knob 3 e1 u2
+expect par3.1 19
 expect par3.2 4
 wait 60
 shot custom_none.png
@@ -45,7 +46,7 @@ spin K2 1
 wait 400
 expect par3.2 4
 said custom
-param 3 1 17
+knob 3 e1 u1
 wait 60
 # leftover lock values, as another engine's project may have left them: 90 on step 1, a custom lock of 4 on step 2;
 # a MOD lane's 90 and custom on its steps 1 and 2 (the lock command takes the names of the knob's choices: "4" is the
@@ -70,10 +71,12 @@ modval 1 3 e2 1 1 2 1
 expect lock 3 1 2 e2 1
 reboot
 wait 400
+projload 1
+wait 100
 # after the restart and the load: custom and its sample, the lock of 90 as 3, the lock of 4 kept, the MOD lane's as 3
 expect trk 3
 expect par3.0 7
-expect par3.1 17
+expect par3.1 18
 expect par3.2 4
 expect lock 3 1 1 e2 3
 expect lock 3 1 2 e2 4

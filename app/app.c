@@ -6,18 +6,58 @@
  * platform extras (plat_loom.c: the second core, the profiler's clock, the supplies). */
 #include "res.c"                                    /* the resource region's sections (fm1-base plat_res) */
 #include "gfx_loom.c"
+#if LOOM_SKETCH
+#define APP_USB_PLAY_FX 1                         /* app_usb_play_fx (engine.c): monitor-only USB input */
+static uint32_t sk_used(void);
+static void sk_saved(int slot, int ok);
+static uint32_t sk_pins[NPROJ];
+/* CLIPS, Reference and Sketch transfers share one USB session. Never send a
+ * queued control to a replacement session or acknowledge a full ring. */
+static uint32_t phone_link(void) { return plat_usb_alive() ? plat_usb_session() : 0; }
+static int phone_send(uint32_t link, const uint8_t *frame, unsigned n)
+{
+    return link && link == phone_link() && plat_sysex_room() >= n && !plat_sysex_send(frame, n);
+}
+#endif
 #include "engine.c"
 #include "cuts.c"
 #include "project.c"
+#include "favbank.c"
+/* Recording a Reference temporarily overrides USB AUDIO. Never change the
+ * project or its device settings: releasing the lease restores the picker. */
+static void usb_audio_apply(unsigned mode)
+{
+    plat_usb_audio_full(mode && mode < USB_PHONE_CAPTURE);
+    eng_usb_stereo = mode >= 2;
+    plat_usb_monitor(mode == 3);
+    plat_usb_loopback(mode == USB_PHONE_CAPTURE);
+}
 #include "pages.c"
+#if LOOM_SKETCH
+static void sketch_capture(void);
+static uint32_t sk_pinned(void);
+static int sketch_live(void);
+/* Separate from ui.dirty: flash autosave may clear that before the phone asks. */
+static struct { uint32_t session, listener, sound[NTRK]; uint8_t played, pending; } rolling;
+static void sketch_baseline(int t);
+static void sketch_baselines(void);
+#else
+#define sketch_baseline(t) ((void)0)
+#endif
 #include "ui.c"
 #include "midicc.c"
+#if LOOM_KIDS
+#include "kids.c"
+#endif
 #if LOOM_CARD
 extern cs_stream_t smp_cs[NCS];                       /* (dsp/synth.c: the voices' and the kits' streams) */
 extern volatile uint32_t cs_play_t, cs_play_n;        /* (dsp/synth.c: measuring) */
 #include "lcard.c"                                    /* the card build: fm1-base's card samples (lib/cards) as LOOM-8's */
 #endif
 #include "samples.c"
+#if LOOM_SKETCH
+#include "sketch.c"
+#endif
 #ifdef PLAT_WEB
 #include "render.c"                                   /* the WAV export page's render (the browser build only) */
 #endif
@@ -33,7 +73,7 @@ static int work_end(uint32_t n);
 static int load_force = -1;             /* the script's "load N": the guard sees N %, -1 measured (host.c) */
 #endif
 
-_Static_assert(OBJ_NOBJ == 26 && OBJ_PROJ0 == 2, "the store map lists every object (APP_STORE_MAP)");
+_Static_assert(OBJ_NOBJ == 27 && OBJ_BLE == 25 && OBJ_PROJ0 == 2, "the store map lists every object (APP_STORE_MAP)");
 _Static_assert(SMP_REG0 >= 0xC1000u && SMP_REG0 + SMP_REG0_SIZE <= 0xDC000u && SMP_REG0 >= PLAT_DATA_LO,
                "the user sample bank's first window between the project slots and the panel calibration");
 _Static_assert(SMP_REG1 == PLAT_XDATA1_LO && SMP_REG1 + SMP_REG1_SIZE == PLAT_XDATA1_HI,
@@ -68,7 +108,7 @@ void loom_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_keys, i
  * written the region since: it stops the sound first, and starts the screen again after) */
 static void res_load(void)
 {
-    loom_l = res_data(RES_TAG('L', 'F', 'L', '1'), LFONT_L_LEN);
+    loom_l = res_data(RES_TAG('L', 'F', 'L', '3'), LFONT_L_LEN);
     synth_wt = (const int8_t *)res_data(RES_TAG('W', 'T', 'B', '1'), synth_wt_len);
 }
 
@@ -76,6 +116,31 @@ static void res_load(void)
 #if LOOM_CARD
 static uint8_t boot_none;                           /* the flash had no project at power-on (card_up) */
 #endif
+/* Boot reads the last project's device preferences, never edits its music. */
+static void boot_free_slot(void)
+{
+    proj_slot = PROJ_NOSLOT;
+    for (int s = 0; s < NPROJ; s++) {
+#if LOOM_CARD
+        if (project_away(s) || lproj_head(s, io_buf, 4) >= 0)
+#else
+        if (plat_store_size(OBJ_SLOT(s, 0)) > 4)  /* keep even unsupported formats */
+#endif
+            continue;
+        proj_slot = (uint8_t)s;
+        break;
+    }
+}
+static void boot_project(void)
+{
+    if (proj.rsv[9] & BOOT_LAST)
+        return;
+    uint8_t core = proj.one_core;
+    project_new(plat_ms() * 2654435761u ^ count_max);
+    proj.one_core = core;
+    boot_free_slot();                              /* clean until the first edit */
+}
+
 void app_init(void)
 {
 #ifndef PLAT_HOST
@@ -109,11 +174,18 @@ void app_init(void)
     d909_res_get = res_samples;                     /* the 909 cymbals' samples: the resource region (fm1.toml) */
 #endif
     project_load(project_last_slot());              /* the slot used last; defaults when nothing (or another format) is saved */
+#if LOOM_SKETCH
+    sk_restore_samples();
+#endif
 #if LOOM_CARD
     boot_none = !project_exists(proj_slot);         /* (nothing in the flash: the card may have it, card_up) */
 #endif
     presets_load();
+#if LOOM_KIDS
+    kids_mode = (uint8_t)plat_panel_locked();      /* before audio, MIDI or the 1 kHz key tick starts */
+#endif
     engine_init(&pats, proj_par);
+    boot_project();
     project_apply();
 #ifndef PLAT_HOST
     if (!DEBUG_BUILD)                               /* a release: two cores, unless the second was given up */
@@ -209,8 +281,11 @@ static void card_up(void)                           /* the card (or the USB driv
             engine_transport(0);
             engine_panic();
             project_load(project_last_slot());
+            boot_project();
             after_load();
         }
+        if (proj_slot == PROJ_NOSLOT && !ui_dirty())
+            boot_free_slot();
         boot_none = 0;
         cse_check();
         clib_scan();
@@ -387,6 +462,12 @@ static void drive_poll(void)
 void app_ui_init(void)                              /* boot; again after an update that did not happen, a restore */
 {
     res_load();
+#if LOOM_SKETCH
+    sk.state = SK_IDLE;
+    sketch_baselines();
+    rolling.listener = rolling.played = 0;
+    rolling.session++;
+#endif
 #if FM1B_USB_DRIVE
     if (want_drive()) {                             /* the USB drive: looked for after the grace (drive_poll) */
         if (plat_drive() == PLAT_DRIVE_USB)
@@ -403,7 +484,17 @@ void app_ui_init(void)                              /* boot; again after an upda
 #elif LOOM_CARD
     card_up();
 #endif
+#if FM1B_MAPPS
+    const int was = project_return();               /* (back from an m-app: the project as it was left) */
     ui_init();
+    if (was >= 0)
+        ui.dirty = (uint8_t)was;
+#else
+    ui_init();
+#endif
+#if LOOM_KIDS
+    kids_boot();
+#endif
 }
 #if LOOM_CARD
 /* every pass of the main loop: the voices' streams filled from the card, the most urgent first (card.c), a few reads
@@ -698,6 +789,11 @@ static void usb_host_poll(void)
 #endif
 void app_frame(void)
 {
+#if LOOM_SKETCH
+    ref_poll();
+    clips_poll();
+    if (sketch_busy()) return;
+#endif
 #if LOOM_CARD
     {   /* a card stream short of frames: no drawing (the screen shares the card's bus), the input still read, for
          * CS_SCREEN_OFF_MS at most */
@@ -723,9 +819,10 @@ void app_frame(void)
     }
     lproj_tick(seq.playing || card_streaming());    /* (the open project's copy on the card, after a save) */
 #endif
-    plat_usb_audio_full(proj.usb_full != 0);        /* Setup's USB AUDIO: follows the knob, full, or stereo (full,
-                                                     * the master alone) */
-    eng_usb_stereo = proj.usb_full == 2;
+#if LOOM_SKETCH
+    if (!ref_capture_link)
+#endif
+        usb_audio_apply(proj.usb_full);
 #if FM1B_USB_HOST && !FM1B_USB_DRIVE
     usb_host_poll();
 #endif
@@ -743,10 +840,18 @@ void app_frame(void)
         cs_stat.frame_worst = dt;
 #else
     ui_frame();
+#if LOOM_SKETCH
+    sketch_start();
+#endif
 #endif
 }
 void app_input_only(void)
 {
+#if LOOM_SKETCH
+    ref_poll();
+    clips_poll();
+    if (sketch_busy()) return;
+#endif
     ui_input_only();
 }
 void app_say(const char *a, const char *b) { ui_say(a, b); }
@@ -764,7 +869,23 @@ void app_redraw(void)
 #else
 void app_redraw(void) { ui_redraw(); }
 #endif
-int app_sysex(const uint8_t *p, uint32_t n) { return smp_frame(p, n); }
+#ifdef APP_BLE_SYSEX_MAX
+void app_ble_sysex(const uint8_t *p, uint32_t n)
+{
+    if (!smc_relay_frame(p, n) && !kids_mode) (void)sketch_frame(p, n, 1);  /* Never dispatch USB tooling over BLE. */
+}
+#endif
+int app_sysex(const uint8_t *p, uint32_t n)
+{
+    if (kids_mode) return 0;
+#if LOOM_SKETCH
+    if (ref_frame(p, n)) return 1;
+    if (clips_reply(p, n)) return 1;
+    if (sketch_frame(p, n, 0)) return 1;
+    if (sk.state) return 0;  /* no concurrent bank writes */
+#endif
+    return smp_frame(p, n);
+}
 
 /* the name over the eight tracks' inks woven as threads, in the default theme (pages.c THEME_BW: the splash comes
  * before the project, so before the theme picked) */
@@ -773,8 +894,8 @@ void app_splash(void)
     const theme_t *t = &THEMES[THEME_BW];
     res_load();
     lcd_fill(0, 0, 240, 240, t->bg);
-    cv_begin(240, 96, t->bg);
-    {
+    for (int32_t r0 = 0; r0 < 96; r0 += CV_ROWS) {   /* (taller than the canvas: in strips) */
+        strip_begin(96, r0, t->bg);
 #if LOOM_CARD
         const char *nm = "LOOM-8 SD";                /* (the card build's name: LOOM-8 SD) */
 #else
@@ -786,8 +907,8 @@ void app_splash(void)
             for (int j = 0; j < 12; j++)
                 cv_rect(56 + i * 16, 44 + j * 3, 8, (i + j) & 1 ? 3 : 2, (i + j) & 1 ? t->ink[i] : t->panel2);
         text_c_b(120, 76, &FONT_S, S_A_POCKET_GROOVEBOX, t->dim);
+        cv_blit(0, (uint32_t)(76 + r0));
     }
-    cv_blit(0, 76);
 }
 
 #if LOOM_CARD
@@ -804,22 +925,22 @@ void app_card_scanning(uint32_t files, int sorting)
     if (!last || now - last > 2000u)                /* (a scan begun: the screen cleared once) */
         lcd_fill(0, 0, 240, 240, t->bg);
     last = now;
-    cv_begin(240, 64, t->bg);
-    {
+    for (int32_t r0 = 0; r0 < 64; r0 += CV_ROWS) {   /* (taller than the canvas: in strips) */
         int32_t w;
+        strip_begin(64, r0, t->bg);
         text_c_b(120, 4, &FONT_B, S_READING_THE_CARD, t->text);
         s_cat(num_s(files, bpe_cat(b, sorting ? S_SORTING : S_EMPTY_5)), files == 1 ? " file" : " files");
         w = text_w(&FONT_S, b);
         cv_text((240 - w) / 2, 34, &FONT_S, b, t->dim);
+        cv_blit(0, (uint32_t)(88 + r0));
     }
-    cv_blit(0, 88);
     ui_redraw();                                    /* (the page whole again once the scan ends) */
 }
 #endif
 
 /* backup and restore over USB (fm1-base's backup.c): the slots and the presets as saved (LOOM-8 saves when asked:
  * what is not saved stays so); no saving while a backup streams; a restore: everything from the flash again */
-int app_backup_playing(void) { return seq.playing != 0; }
+int app_backup_playing(void) { return kids_mode || seq.playing != 0; }
 void app_backup_flush(void) {}
 void app_backup_hold(int on)
 {

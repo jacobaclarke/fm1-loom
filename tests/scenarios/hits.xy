@@ -2,6 +2,7 @@
 # shown (PRESETS picks among the step's sounds); the others keep theirs. A step's own (an older project's) goes to its
 # sounds when one of them is first given its own, so the others play as they did
 wait 300
+knob 1 engine kit
 expect trk 1
 hits 1 1 1 x...x...x...
 hits 1 1 2 x.......x...
@@ -74,6 +75,8 @@ expect playing 0
 projsave 1 hits_test
 reboot
 wait 400
+projload 1
+wait 100
 expect kcond1.1.1.2 50
 expect ktrick1.1.1.2 15
 expect kcond1.1.9.1 25

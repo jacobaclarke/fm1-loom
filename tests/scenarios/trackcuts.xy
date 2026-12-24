@@ -1,7 +1,14 @@
 # a track's own slice points (2026-11-30), by the simulator's cuts command (as the page will edit them): which points are
 # in effect, every edit and what is refused, undo and redo, the lanes all used, PASTE SOUND, a save and a restart, a
-# backup and a restore, damaged lanes, and nothing else changing them. The bank: customslice.xy's, "cut" (user 1, par 17:
-# 16384 samples, five slices at 0, 2048, 6144, 8192 and 12288) and "plain" (user 2, par 18: the same audio, none)
+# backup and a restore, damaged lanes, and nothing else changing them. The bank: customslice.xy's, "cut" (user 1, par 18:
+# 16384 samples, five slices at 0, 2048, 6144, 8192 and 12288) and "plain" (user 2, par 19: the same audio, none)
+wait 300
+tap GLO
+tap SEL
+row NEW ON BOOT
+turn ALGO -1
+wait 100
+reboot
 wait 300
 samples build/gen/cuts_bank.bin
 projnew
@@ -9,14 +16,14 @@ undosize 2772
 spin ALGO 2
 expect trk 3
 param 3 0 7
-param 3 1 18
+knob 3 e1 u2
 param 3 2 4
 param 3 3 64
 param 3 4 127
 expect cuts 3 8
 expect cutsrc 3 even
 expect cut 3 2 2048
-param 3 1 17
+knob 3 e1 u1
 expect cuts 3 5
 expect cutsrc 3 sample
 expect cut 3 3 6144
@@ -85,10 +92,10 @@ expect cuts 3 0
 expect cutsrc 3 none
 expect lanes 1
 # another sample: its own (none: 8 even), the track's points kept, and back
-param 3 1 18
+knob 3 e1 u2
 expect cutsrc 3 even
 expect cutlane 3 2
-param 3 1 17
+knob 3 e1 u1
 expect cutsrc 3 track
 # USE SAMPLE'S POINTS
 cuts 3 clear
@@ -215,7 +222,7 @@ expect cut 3 2 1224
 lanefill 0
 # ---- PASTE SOUND: T3's sound and points onto T4, one undo for both
 param 4 0 7
-param 4 1 18
+knob 4 e1 u2
 param 4 2 4
 param 4 3 64
 cuts 4 even 4
@@ -232,17 +239,17 @@ tap SEL
 row PASTE SOUND
 tap SEL
 wait 50
-expect par4.1 17
+expect par4.1 18
 expect cuts 4 6
 expect cutsrc 4 track
 expect cut 4 2 1224
 expect cutlane 3 6
 undo
-expect par4.1 18
+expect par4.1 19
 expect cutlane 4 4
 expect cutsrc 4 track
 redo
-expect par4.1 17
+expect par4.1 18
 expect cuts 4 6
 expect cut 4 2 1224
 # a knob right after the paste is in its step, as before (a new paste: after a redo a knob is its own)
@@ -255,7 +262,7 @@ spin K3 5
 expect par4.3 74
 expect cutlane 4 6
 undo
-expect par4.1 18
+expect par4.1 19
 expect par4.3 64
 expect cutlane 4 4
 # a paste without a lane left: nothing changes, and it says so; nor does its undo
@@ -265,32 +272,32 @@ tap SEL
 row PASTE SOUND
 tap SEL
 wait 50
-expect par4.1 17
+expect par4.1 18
 expect lanes 2
 undo
-expect par4.1 18
+expect par4.1 19
 expect lanes 1
 lanefill 96
 listen
 redo
 said NO LANE LEFT
-expect par4.1 18
+expect par4.1 19
 expect cutlane 4 0
 tap SEL
 row PASTE SOUND
 tap SEL
 wait 50
-expect par4.1 18
+expect par4.1 19
 expect cutlane 4 0
 lanefill 0
 redo
-expect par4.1 17
+expect par4.1 18
 expect cutlane 4 6
 # from a track without points: this one's go, and come back
 turn ALGO 1
 expect trk 5
 param 5 0 7
-param 5 1 17
+knob 5 e1 u1
 tap SEL
 row COPY SOUND
 tap SEL
@@ -315,14 +322,14 @@ cutsweep
 spin ALGO 8
 cutsweep
 projnew
-spin ALGO 14
+spin ALGO 12
 cutsweep
 projnew
 expect lanes 0
 expect cutlane 3 0
 # ---- saved and loaded (other values in RAM before each restart, never saved: what is there then was loaded)
 param 3 0 7
-param 3 1 17
+knob 3 e1 u1
 param 3 2 4
 param 3 4 127
 cuts 3 add 3
@@ -383,7 +390,7 @@ projnew
 expect lanes 0
 expect cutlane 3 0
 param 3 0 7
-param 3 1 17
+knob 3 e1 u1
 expect cutsrc 3 sample
 # ---- lanes no sample could use, a second one and unknown ones are freed at load; a good one that isn't for the sample
 # now is kept. 0x60 + the track, 0, 0xFFFC; T1: a count of 1; T2: 33; T3: two starts the same; T4: good, for another
@@ -414,14 +421,14 @@ expect cutlane 6 2
 expect cutlane 7 0
 expect cutlane 8 0
 expect lanes 2
-# ---- a sample number past the last one (49 here: 17 factory and 32 user): the last plays and is drawn, and its points
+# ---- a sample number past the last one (50 here: 18 factory and 32 user): the last plays and is drawn, and its points
 # are the ones edited and cleared
 samples build/gen/cuts_full.bin
 expect user 32
 projnew
 spin ALGO 2
 param 3 0 7
-param 3 1 48
+knob 3 e1 u32
 param 3 2 4
 expect cuts 3 3
 param 3 1 120
@@ -430,7 +437,7 @@ expect cutsrc 3 sample
 cuts 3 even 4
 expect cutedit ok
 expect cutsrc 3 track
-param 3 1 48
+knob 3 e1 u32
 expect cutsrc 3 track
 param 3 1 120
 cuts 3 clear

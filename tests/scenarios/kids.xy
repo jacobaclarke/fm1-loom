@@ -1,0 +1,184 @@
+# An aborted FX + ARP hold must not select a page. Start with a saved note and a live transport.
+wait 400
+press FX
+press ARP
+wait 2850
+release ARP
+release FX
+wait 100
+expect kids 0
+expect page Steps
+expect helpcard 0
+smcpeer SMC-PAD
+wait 100
+turn ALGO 1
+notes 2 1 1 1 100 60
+bpm 121
+tap SAVE
+wait 100
+expect dirty 0
+tap PLAY
+wait 100
+expect playing 1
+out
+press ARP
+press FX
+wait 3200
+expect kids 1
+expect playing 0
+expect rec 0
+expect kidsleft 3
+expect whiteleds 1057
+expect blackleds 0
+expect_out BLE-DEV BF 6E 03
+expect_out BLE-DEV BF 6F 10
+expect_out BLE-DEV BF 6D 01
+expect_out BLE-DEV 90 54 7F
+expect_out BLE-DEV 90 59 7F
+expect_out BLE-DEV 90 5E 7F
+# Keeping both down, or releasing only one and pressing it again, can't undo the lock.
+wait 3300
+release FX
+press FX
+wait 3200
+expect kids 1
+release FX
+release ARP
+wait 100
+# No note, transport, menu, encoder, track, save or remote MIDI action leaks through.
+peakreset
+tapkey w1
+tapkey b3
+tap PLAY
+tap REC
+tap SAVE
+tap GLO
+tap SEL
+turn ALGO 3
+turn K2 15
+midi BLE-DEV BF 70 7F
+midi BLE-DEV BF 70 00
+midi BLE-DEV BF 72 7F
+midi BLE-DEV BF 72 00
+midi BLE-DEV 90 35 7F
+midi BLE-DEV 80 35 00
+midi BLE-DEV 90 55 7F
+midi BLE-DEV 80 55 00
+midi USB 90 54 7F
+midi BLE 90 54 7F
+midi USB B0 07 01
+midi USB C0 02
+midi USB FA
+wait 180
+expect peak_db_max -100
+expect kids 1
+expect whiteleds 1057
+expect trk 2
+expect tempo 121
+expect page Steps
+expect playing 0
+expect rec 0
+expect dirty 0
+expect note 2 1 1 60
+# Short physical strike clears both surfaces. A repeat on either one is silent.
+out
+peakreset
+key w0 down
+key w0 up
+wait 75
+expect whiteleds 1056
+expect_out BLE-DEV 90 54 00
+expect peak_db_min -55
+wait 600
+peakreset
+tapkey w0
+midi BLE-DEV 90 54 7F
+midi BLE-DEV 80 54 00
+wait 80
+expect peak_db_max -100
+expect kidsleft 2
+# A pad strike counts once, even with a repeated Note On and a release in one frame.
+out
+midi BLE-DEV 90 5E 01
+midi BLE-DEV 90 5E 7F
+midi BLE-DEV 80 5E 00
+wait 80
+expect_out BLE-DEV 90 5E 00
+expect peak_db_min -55
+expect kidsleft 1
+expect whiteleds 32
+wait 550
+out
+master 4096
+peakreset
+tapkey w5
+expect kidsleft 0
+expect whiteleds 65535
+expect blackleds 11
+expect_out BLE-DEV 90 54 7F
+expect_out BLE-DEV 90 63 7F
+# Only the singing bowl is still ringing after the tap ends.
+wait 450
+peakreset
+wait 110
+expect peak_db_min -60
+# No credit for holding the next target through the celebration.
+key w3 down
+out
+peakreset
+wait 400
+expect whiteleds 8460
+expect kidsleft 4
+expect blackleds 0
+# Repaint the whole board after the reward, including lights that stayed bright.
+expect_out BLE-DEV 90 54 00
+expect_out BLE-DEV 90 63 00
+expect_out BLE-DEV 90 56 7F
+expect_out BLE-DEV 90 57 7F
+expect_out BLE-DEV 90 5C 7F
+expect_out BLE-DEV 90 61 7F
+expect peak_db_min -55
+key w3 up
+wait 360
+peakreset
+strum 0 15 10
+midi BLE-DEV 90 57 7F
+midi BLE-DEV 90 5C 7F
+wait 100
+expect whiteleds 65535
+expect peak_db_max -13
+# Reject a three-button mash even when the extra button comes up first.
+press FX
+press ARP
+press PLAY
+wait 200
+release PLAY
+wait 3200
+expect kids 1
+release ARP
+release FX
+wait 100
+# Don't require a wireless note-off to escape. Guard panel releases until both are up.
+press FX
+press ARP
+wait 3200
+release FX
+wait 100
+expect kids 1
+release ARP
+wait 100
+expect kids 0
+midi BLE-DEV 80 57 00
+midi BLE-DEV 80 5C 00
+wait 100
+expect page Steps
+expect playing 0
+expect keysheld 0
+expect dirty 0
+expect trk 2
+expect tempo 121
+expect note 2 1 1 60
+expect slot 1 1210 1
+tap PLAY
+wait 100
+expect playing 1

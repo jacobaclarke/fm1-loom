@@ -1,0 +1,151 @@
+# Steps > SEL: the project's entry preference. Existing steps, held-step edits and live input are independent.
+wait 300
+track 2
+expect page Steps
+listen
+tap SEL
+wait 300
+said step entry. VELOCITY Played
+shot step_entry.png
+turn SELECT 1
+wait 200
+said FIXED VEL 100
+turn ALGO 40
+wait 200
+said FIXED VEL 127
+turn ALGO -140
+wait 200
+said FIXED VEL 1
+turn ALGO 71
+wait 200
+said FIXED VEL 72
+# Preparing the fixed value still leaves us in Played.
+tap SEL
+tapkey w0
+expect stepvel 2 1 1 100
+midi 91 3C 28
+midi 91 40 7F
+wait 30
+midi 81 3C 00
+midi 81 40 00
+wait 40
+tapkey w1
+expect noteat 2 1 2 2 64
+expect stepvel 2 1 2 40
+# Cyan's own strike takes priority over the remembered chord's strike, even on a length gesture.
+smcpeer SMC-PAD
+wait 60
+midi BLE-DEV 90 56 42
+wait 40
+midi BLE-DEV 90 57 70
+midi BLE-DEV 80 57 00
+midi BLE-DEV 80 56 00
+wait 60
+expect stepvel 2 1 3 66
+expect slen 2 3 8
+# Held-step chord: first strike, even when replacing earlier notes. Preserve length.
+key w2 down
+wait 30
+tap SEQ
+key w2 up
+wait 30
+midi 91 3E 31
+midi 91 41 64
+wait 30
+midi 81 3E 00
+midi 81 41 00
+wait 60
+expect stepvel 2 1 3 49
+expect noteat 2 1 3 2 65
+expect slen 2 3 8
+tap SEQ
+tap SEL
+row VELOCITY
+turn ALGO 1
+wait 300
+said VELOCITY Fixed
+wait 1300
+shot step_entry_fixed.png
+tap SEL
+expect stepvel 2 1 2 40
+expect stepvel 2 1 3 49
+tapkey w4
+expect stepvel 2 1 5 72
+midi BLE-DEV 90 59 7F
+midi BLE-DEV 90 59 00
+wait 60
+expect stepvel 2 1 6 72
+key w2 down
+wait 30
+tap SEQ
+key w2 up
+wait 30
+midi 91 3D 04
+wait 30
+midi 81 3D 00
+wait 60
+expect stepvel 2 1 3 72
+expect slen 2 3 8
+tap SEQ
+key w2 down
+turn K1 3
+key w2 up
+expect stepvel 2 1 3 75
+# The fixed choice survives a save and reload. T1 is empty for step recording.
+projsave 2 step_velocity
+projnew
+wait 200
+tap SEL
+row VELOCITY
+wait 200
+said VELOCITY Played
+row FIXED VEL
+wait 200
+said FIXED VEL 100
+tap SEL
+projload 2
+wait 300
+track 1
+wait 60
+tap REC
+midi 90 3F 20
+wait 30
+midi 80 3F 00
+wait 60
+expect note 1 1 1 63
+expect stepvel 1 1 1 72
+tapkey 9
+expect stepvel 1 1 2 72
+tap REC
+# Live recording uses the raw note-on, not Fixed 72.
+track 4
+param 4 0 1
+wait 60
+press REC
+tap PLAY
+release REC
+wait 30
+expect rec 1
+midi 93 3C 29
+wait 60
+midi 83 3C 00
+wait 200
+tap PLAY
+expect note 4 1 2 60
+expect stepvel 4 1 2 41
+# A slot from before the setting existed keeps its old contents, not the last project's choice.
+storeload tests/fixtures/store_v34.bin
+wait 300
+projload 1
+wait 300
+expect tempo 100
+expect par2.i1 121
+track 2
+wait 60
+tap SEL
+row VELOCITY
+wait 300
+said VELOCITY Played
+row FIXED VEL
+wait 300
+said FIXED VEL 100

@@ -288,9 +288,17 @@ def face(name, ttf, px, scale, pixel, first, last):
              for (_, bw, g), (bx, by, w, bh) in zip(glyphs, boxes)]
     _, bw, cap = glyphs[ord("H") - first]
     base = 1 + max(y for y in range(h) if any(v > 7 for v in cap[y * bw:(y + 1) * bw]))   # (the row under an H)
-    data, offs = huff_face(cells)
-    for c, o in zip(cells, offs):
-        assert huff_unpack(data, o, len(c)) == c       # decodes to the glyph's pixels exactly
+    # Vertical strokes repeat down a column. Store the same row deltas for
+    # every face so the external font fits the four SD resource sectors.
+    encoded = [
+        [a ^ (c[i - w] if i >= w else 0) for i, a in enumerate(c)]
+        for c, (_, _, w, _) in zip(cells, boxes)]
+    data, offs = huff_face(encoded)
+    for c, o, (_, _, w, _) in zip(cells, offs, boxes):
+        pixels = huff_unpack(data, o, len(c))
+        for i in range(w, len(c)):
+            pixels[i] ^= pixels[i - w]
+        assert pixels == c
     assert len(data) < 65536 and all(max(b) < 256 for b in boxes)
     assert max(b[2] for b in boxes) <= GLYPH_W, f"{name}: a glyph wider than loom_text's rows"
     if name == "B":                                  # (drawn at L's 31 px while L's letters are missing)
@@ -303,8 +311,9 @@ REGION = "L"                                        # the face whose data the re
 
 
 def in_region():
-    """that face's data (tools/gen_res.py, section LFL1), its other tables in the image"""
-    return bytes(face(*next(e for e in SIZES if e[0] == REGION))[-1])
+    """LFL3: little-endian glyph offsets, boxes, advances, then the encoded glyphs."""
+    _, _, _, _, _, _, adv, boxes, offs, data = face(*next(e for e in SIZES if e[0] == REGION))
+    return b"".join(o.to_bytes(2, "little") for o in offs) + bytes(v for box in boxes for v in box) + bytes(adv) + bytes(data)
 
 
 def main(out):
@@ -320,15 +329,28 @@ def main(out):
                 lines.append("    " + ", ".join(f"0x{b:02x}" for b in data[i:i + 24]) + ",")
             lines.append("};")
         else:
-            lines.append(f"#define LFONT_{name}_LEN {len(data)}u      /* (its data: the resource region) */")
+            # These tables are only used when the large font's resource is present.
+            n = len(adv)
+            lines += [f"#define LFONT_L_BOX_AT {2 * n}u",
+                      f"#define LFONT_L_ADV_AT {6 * n}u",
+                      f"#define LFONT_L_DATA_AT {7 * n}u",
+                      f"#define LFONT_L_LEN {7 * n + len(data)}u",
+                      f"static const loom_font_t LFONT_L = {{ {h}, {pad}, {first}, {last}, {size_px}, {base}, 0, 0, 0, 0 }};",
+                      ""]
+            continue
         lines.append(f"static const uint16_t LFONT_{name}_OFF[{len(offs)}] = {{" + ", ".join(map(str, offs)) + "};")
+        # Boot-compress repetitive glyph metrics on standard hardware only.
+        packed = ['#if !LOOM_CARD && !defined(PLAT_HOST) && !defined(PLAT_WEB)',
+                  '__attribute__((section(".data.font_bounds")))', '#endif']
+        lines.extend(packed)
         lines.append(f"static const uint8_t LFONT_{name}_ADV[{len(adv)}] = {{" + ", ".join(map(str, adv)) + "};")
+        lines.extend(packed)
         lines.append(f"static const uint8_t LFONT_{name}_BOX[{len(adv)}][4] = {{" +
                      ", ".join("{%d,%d,%d,%d}" % b for b in boxes) + "};")
         lines.append(f"static const loom_font_t LFONT_{name} = {{ {h}, {pad}, {first}, {last}, {size_px}, {base}, "
-                     f"LFONT_{name}_ADV, LFONT_{name}_BOX, LFONT_{name}_OFF, {f'LFONT_{name}_DATA' if here else '0'} }};")
+                     f"LFONT_{name}_ADV, LFONT_{name}_BOX, LFONT_{name}_OFF, LFONT_{name}_DATA }};")
         lines.append("")
-        size = (len(data) if here else 0) + 2 * len(offs) + 5 * len(adv)
+        size = len(data) + 2 * len(offs) + 5 * len(adv)
         total += size
         print(f"font {name}: {ttf} {px}px h {h}, digit adv {adv[ord('0') - first]}, {size} B")
     print(f"font set {FONTSET}: {total} B")

@@ -961,7 +961,8 @@ async function main() {
   await page.evaluate(() => {
     const { userBank, keptOf } = window.__t.L, mk = (n, f) => Int16Array.from({ length: n }, (_, i) => 9000 * Math.sin(i * f));
     window.__t.set(keptOf(userBank([{ name: "tight", s: mk(6000, 0.1), root: 60, loop: null, bars: 0, rate: 22050, cuts: [0, 720, 30000] },
-      { name: "long", s: mk(225000, 0.02), root: 60, loop: null, bars: 4, rate: 22050, cuts: [0, 20000, 40000] }])));
+      // With Steinway B in the factory bank, this must fit at 11 kHz but not 22 kHz.
+      { name: "long", s: mk(150000, 0.02), root: 60, loop: null, bars: 4, rate: 22050, cuts: [0, 20000, 40000] }])));
   });
   await edit(page, 1).click();
   await page.locator(".cut").nth(2).focus();

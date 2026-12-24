@@ -53,3 +53,7 @@ P("prayer bowl", "bell", "lace", knobs=dict(material=BOWL, bright=50, damp=20, p
 # a rubbed bowl: the singing bowl circled with its stick (the bow), swelling, wide
 P("rubbed bowl", "pad", "lace", knobs=dict(material=BOWL, bright=56, damp=16, position=40), volume=106,
   amp=(80, 64, 127, 100), sends=(0, 45), x=(BOW, 64, 100, 50), genres=("lofi",))
+
+# A mellow struck string, with less stereo spread and room than harp.
+P("lace piano", "keys", "lace", knobs=dict(material=STRING, bright=57, damp=59, position=25), volume=116,
+  amp=(0, 64, 127, 88), sends=(0, 12), x=(MALLET, 64, 46, 55))

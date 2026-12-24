@@ -65,6 +65,8 @@ expect msregs 1 4
 expect msregs 2 40
 # the other way round, in a new project (the instruments keep their numbers): layers first, then feat picked gets its 4
 projnew
+# T5 starts at concert pitch rather than a randomized instrument octave.
+cardfixture
 wait 300
 param 4 0 14
 param 4 2 0

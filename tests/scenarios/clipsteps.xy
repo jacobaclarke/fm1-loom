@@ -1,0 +1,250 @@
+# Standard USB CLIPS: one ALGORITHM stop. Exercise the original four lanes.
+wait 1200
+# CLIPS undo is held by Sketchbook: link the host's stand-in for it.
+phone_rows link
+# Preserve the legacy Local continuation-row copy/paste coverage below.
+legacyclips
+track 1
+tap SEQ
+spin ALGO 8
+expect trk 9
+turn ALGO 1
+expect page Clips
+expect pages 2
+expect clipslot 1
+expect knobnum2 16
+expect knobnum3 4
+wait 2400
+shot clip-default-steps.png
+# The first start keeps the new scale; removing it frees the sparse row.
+expect lanes 0
+tapkey w0
+expect knobnum3 4
+tapkey w0
+expect lanes 0
+expect knobnum3 4
+wait 800
+# The same coarse and HOME-fine scale stops as instruments. No sound row.
+spin K3 3
+expect knobnum3 8
+press HOME
+spin K3 -1
+release HOME
+expect knobnum3 7
+wait 800
+undo
+expect knobnum3 4
+redo
+expect knobnum3 7
+spin K2 -16
+expect knobnum2 1
+wait 250
+spin K2 15
+wait 250
+tapkey w0
+tapkey w4
+tapkey w8
+spin K2 -4
+expect knobnum2 12
+wait 800
+shot c1.png
+tapkey b1
+expect page Clips
+expect clipslot 2
+expect knobnum2 16
+expect knobnum3 4
+spin K3 -4
+expect knobnum3 0
+tap OCT+
+tapkey w2
+expect knobnum2 32
+spin K2 -9
+expect knobnum2 23
+tap EDIT
+expect page Clip_trim
+# EDIT still has level and pan; neither changes the sequence scale.
+expect knobnum3 100
+spin K3 -12
+expect knobnum3 88
+spin K1 24
+spin K2 -30
+expect knobnum1 0
+expect knobnum2 0
+spin K4 10
+expect knobnum4 74
+tapkey b2
+expect page Clip_trim
+expect knobnum1 0
+expect knobnum2 0
+expect knobnum4 64
+expect knobnum3 100
+tapkey b1
+expect knobnum3 88
+expect knobnum4 74
+# Offline, Comp is still reachable. Playback requires a peer.
+expect pages 3
+turn SELECT 1
+expect title Comp
+turn SELECT 1
+expect title Timing
+tap EDIT
+expect title Trim
+expect knobnum3 88
+expect knobnum4 74
+wait 500
+shot clip-edit-select.png
+tap SEQ
+expect page Clips
+expect clipslot 2
+expect knobnum2 23
+expect knobnum3 0
+turn SELECT 1
+expect page Clips
+expect knobnum2 0
+turn SELECT -1
+expect knobnum2 23
+tap FX
+expect page Clip_FX
+turn SELECT 1
+expect page Clip_FX
+tap SEQ
+expect knobnum2 23
+tapkey b2
+expect clipslot 3
+spin K2 48
+expect knobnum2 64
+wait 250
+turn K2 1
+expect knobnum2 80
+press HOME
+turn K2 -7 20
+release HOME
+expect knobnum2 73
+tapkey b3
+expect clipslot 4
+press HOME
+spin K2 240
+release HOME
+expect knobnum2 256
+turn ALGO 1
+expect trk 10
+turn ALGO -1
+expect clipslot 4
+turn ALGO -1
+expect trk 9
+spin ALGO 2
+expect trk 10
+spin ALGO -2
+expect trk 9
+tap EDIT
+turn ALGO 1
+expect page Clip_trim
+expect knobnum3 100
+tapkey b1
+expect knobnum4 74
+wait 200
+shot c2-edit.png
+tap SEQ
+expect clipslot 2
+expect knobnum2 23
+wait 200
+shot c2-steps.png
+tapkey b0
+expect knobnum2 12
+# The last start of a long pattern allocates one extra row only when needed.
+tapkey b3
+large 1
+wait 80
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+expect lanes 2
+tapkey w15
+expect lanes 3
+wait 200
+shot c4.png
+press HOME
+tap REC
+release HOME
+expect lanes 2
+press HOME
+tap PLAY
+release HOME
+expect lanes 3
+large 0
+projsave 1 cycles
+reboot
+wait 400
+projload 1
+wait 400
+track 1
+tap SEQ
+spin ALGO 9
+tapkey b0
+expect knobnum2 12
+expect knobnum3 7
+tapkey b1
+expect knobnum2 23
+expect knobnum3 0
+tapkey b2
+expect knobnum2 73
+tapkey b3
+expect knobnum2 256
+expect lanes 3
+# Copy all rows, not just the first four pages. Undo restores the empty scene.
+tap HOME
+tap SEL
+row COPY SCENE
+tap SEL
+tapkey w1
+wait 100
+expect scene 2
+expect lanes 3
+# Only one record free: the two-row paste must fail without partially filling the scene.
+lanefill 95
+tap SEL
+row PASTE SCENE
+tap SEL
+wait 100
+expect lanes 95
+lanefill 0
+expect lanes 3
+tap SEL
+row PASTE SCENE
+tap SEL
+wait 100
+expect lanes 5
+undo
+expect lanes 3
+redo
+expect lanes 5
+track 1
+tap SEQ
+spin ALGO 9
+tapkey b1
+expect clipslot 2
+expect knobnum2 23
+expect knobnum3 0
+spin K3 3
+expect knobnum3 3
+turn K2 -1
+expect knobnum2 22
+press HOME
+turn PRESET -1
+release HOME
+wait 120
+expect scene 1
+expect knobnum2 23
+expect knobnum3 0

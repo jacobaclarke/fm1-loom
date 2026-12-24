@@ -54,6 +54,8 @@ wait 100
 projsave 1 strumchord
 reboot
 wait 400
+projload 1
+wait 100
 expect trk 2
 tap ARP
 wait 200

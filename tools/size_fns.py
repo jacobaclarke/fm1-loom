@@ -40,10 +40,15 @@ import re
 import sys
 from pathlib import Path
 
+import ram_far
+
 SRC = Path(__file__).resolve().parents[1]
-SIZE_FILES = ["app/ui.c", "app/pages.c", "app/project.c", "app/lz.c", "app/samples.c", "app/gfx_loom.c", "app/app.c",
+SIZE_FILES = ["app/ui.c", "app/pages.c", "app/clips.c", "app/clips_draw.c",
+              "app/project.c", "app/lz.c", "app/samples.c", "app/gfx_loom.c", "app/app.c",
               "app/plat_loom.c", "base/device/panel.c", "base/device/main_fm1.c", "base/device/gfx.c",
               "base/device/storage.c", "base/bsp/chip/ota.c", "base/device/announce.c", "base/device/backup.c",
+              "app/favbank.c", "app/sketch.c", "app/sketch_samples.c",
+              "app/smc_grid.c",
               "app/engine.c", "app/cuts.c", "base/lib/cards/card.c", "base/lib/cards/cstore.c",
               "base/lib/cards/clib.c", "app/lcard.c"]   # (engine.c 2026-11-27: its main-loop side; the render and what the audio reaches stay)
 # (voice_chunk and voice_subblock left it 2026-11-14: a voice's set-up every 64 / 16 samples, 16 % and 7 % of its time
@@ -52,6 +57,8 @@ SIZE_FILES = ["app/ui.c", "app/pages.c", "app/project.c", "app/lz.c", "app/sampl
 # noise, mean and slowest block, the sequencer's share of the slowest block too; 3.3 KB of flash)
 # (drumline.c's control joined 2026-11-26: a voice's gains once a 64-sample chunk, as eng_prep)
 COLD = {
+    # Sketchbook sequence import/export runs outside the audio interrupt.
+    "seq/favorite.c": ["fav_encode", "fav_restore", "fav_drum_encode", "fav_drum_restore"],
     "dsp/drumline.c": ["start", "control", "knob", "drumline_filter", "drumline_hit", "reso_set", "drumline_init",
                        # (2026-11-26: the x models' and sophie's set-up at a hit, a choke: once a hit)
                        "x_start", "sophie_start", "drumline_choke"],
@@ -61,13 +68,14 @@ COLD = {
                  "master_memory", "fx_lags", "master_filter_hz", "master_filter_db",
                  "biq_peak", "fx_need",   # (2026-12-13: an EQ band's numbers, as a knob moves; the memory an effect needs, once a block)
                  "mf_plan", "mf_coefs", "master_filters_block"],
-    "dsp/sample.c": ["smp_user_scan", "fact_init", "smp_bank_crc", "smp_name",
+    # Bank import and checksum checks, not the sample playback path.
+    "dsp/sample.c": ["read_entry", "smp_crc32_more", "smp_range_crc",
+                     "smp_user_scan", "fact_init", "smp_bank_crc", "smp_name",
                      "smp_entry", "smp_user_bytes", "smp_user_attach", "cuts_ok",
                      "cuts_edit", "smp_from", "cuts_valid", "smp_get", "smp_cut_at",
                      "smp_check", "smp_wt", "smp_reg_of", "smp_crc32"],   # (the samples page's, the boot's)
     "dsp/digisophie.c": ["ds_voice_init"],
-    "../base/lib/cards/cstream.c": ["cs_stop", "cs_start", "cs_loop_exit", "cs_scat_has",
-                                    "cs_scat_run", "cs_head_win", "cs_dd4_loc", "cs_dd4_fill"],
+    "../base/lib/cards/cstream.c": ["cs_stop", "cs_start", "cs_loop_exit", "cs_head_win"],
     "../base/lib/cards/dd4enc.c": ["cs_dd_put"],   # (offline SD card WAV->DD4 packing on main loop; never audio render)
     "dsp/d909.c": ["d909_start", "d9_biquad_set", "d9_shape_prep", "d9_env_exp", "d909_res_ok",
                    "d9s_find", "d9_len", "d9_exp_small"],
@@ -94,7 +102,8 @@ COLD = {
                     "me_prepare", "me_coef", "menv_target_ok", "menv_target_par", "menv_targets", "menv_def",
                     "menv_defaults",
                     # (once a block: MOD VIEW's values, the shared LFO's chunks; tartan's intervals, once a note)
-                    "mod_publish", "glfo_prepare", "tt_iv",
+                    "mod_publish", "glfo_prepare", "synth_glfo_shape", "tt_iv",
+                    "synth_lfo_shape", "synth_lfo_now",   # track LFO page: static trace and live ball
                     # (once a note/steal/block/knob lookup: never per-sample; synth_note_on keeps its -O2 .ram clone)
                     "voice_steal", "voice_start", "dknob_of", "synth_bus_reset", "slc_find",
                     # (voice_chunk rare/change-only helpers: pitch/prep refresh on moved!=0, env exp on knob move)
@@ -136,7 +145,7 @@ COLD = {
                   "keys_play", "punch_update", "players_follow_par", "brain_follow_par", "resync", "bend_tick",
                   "locks_tick",
                   # (2026-11-26: the MOD track's, a sixteenth's at most: its steps, a scene's lanes, a knob let go)
-                  "mod_tick", "mod_step", "mod_read", "mod_let_go", "mod_hands", "mod_now", "mod_under", "mod_active",
+                  "mod_tick", "mod_read", "mod_let_go", "mod_hands", "mod_now", "mod_under", "mod_active",
                   "seq_mod_hand",
                   # (2026-11-27, flash for the mod envelopes: a step's, a note's, a key's, a stop's, as the rest)
                   "rand_notes", "rand_pool", "step_strum", "strum_learn", "maestro_play", "brain_key_in",
@@ -144,7 +153,7 @@ COLD = {
                   "kit_step", "weave_at", "step_off",
                   # (2026-12-13: a key's in a chord, a clock tick's; and for their room a take's first key's, a start's,
                   # an aux track's step's, a step recorded, a note snapped to the chord)
-                  "arp_again", "seq_ext_from", "rec_step1", "rec_go", "origins_zero", "kit_rt_clear", "fire_aux", "midi_flush",
+                  "arp_again", "seq_ext_from", "rec_put", "rec_separate", "rec_go", "origins_zero", "kit_rt_clear", "fire_aux", "midi_flush",
                   "chord_snap", "skip_add", "seq_step_add_notes", "seq_step_rec",
                   # (and what runs a few times a block, never a sample)
                   "seq_until_event", "seq_punch_mask", "seq_advance",
@@ -156,12 +165,13 @@ COLD = {
 # Optional build-variant (e.g. FM1B_SD card-only) non-per-sample functions marked cold when present
 COLD_OPT = {
     "dsp/synth.c": ["ms_prep", "cs_rings", "cs_ring_steal", "cs_start_from", "synth_cs_rings", "synth_slots_ring"],
-    "dsp/sample.c": ["smp_card_put"],
+    "dsp/sample.c": ["smp_card_put", "smp_track"],
 }
 # Per-chunk functions compiled at -Os (optsize + nooutline, NOT minsize): keeps tiny hot helpers
 # (PL, pfl, glide_to, v_sounding) inlined and loops fast while avoiding -O2 code bloat and XIP pressure.
 OPTSIZE = {
-    "dsp/synth.c": ["voice_chunk"],
+    # Keep individual renderers compact without applying -Os to the whole voice path.
+    "dsp/synth.c": ["voice_chunk", "cn_run", "tt_run", "vo_run", "knit_run"],
     "dsp/efx.c": ["spu_tick_m"],
 }
 NOINLINE_FM = re.compile(
@@ -493,8 +503,12 @@ def main(src, dst, unit=None):
         ir = re.sub(r"^(define [^\n]*\{)\n(.*?)^\}", noinl_fm_body, ir, flags=re.M | re.S)
     for g, new in made.items():
         a = groups[g] if "optsize" in groups[g].split() else "optsize " + groups[g]
-        if unit and "noinline" not in a.split():
+        # Let the sequencer's -Os pass fold small helpers together. Keep DSP
+        # setup separate from the hot render paths.
+        if unit and not unit.startswith("seq/") and "noinline" not in a.split():
             a = "noinline " + a           # (inlined, a cold function would take its hot caller's code with it)
+        if not unit or unit.startswith("seq/"):  # keep UI and sequencer switches out of flash tables
+            a += ' "no-jump-tables"="true"'
         ir += f"\nattributes #{new} = {{ minsize {a} }}\n"
     for g, new in opt_made.items():
         a = groups[g] if "optsize" in groups[g].split() else "optsize " + groups[g]
@@ -504,6 +518,7 @@ def main(src, dst, unit=None):
     for g, new in call_noinl.items():
         a = groups[g] if g in groups else 'nounwind "no-builtins"'
         ir += f"\nattributes #{new} = {{ noinline {a} }}\n"
+    ir = ram_far.place(ir, unit)       # (the functions run from RAM, and the calls to and from them)
     Path(dst).write_text(ir)
     if unit:
         opt_note = f", {len(opt_pick)} at -Os" if opt_pick else ""

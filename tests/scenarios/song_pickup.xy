@@ -1,0 +1,51 @@
+# A half-bar drum pickup made with the Song page's LENGTH knob, saved and played back.
+wait 300
+bpm 120
+hits 1 1 1 x...x...x...x...
+pat 1 2 16
+hits 1 2 3 x.......x.......
+scenedef 1 1 1 1 1 1 1 1 1
+scenedef 2 2 1 1 1 1 1 1 1
+song 1:1 2:1
+songloop 0
+tap HOME
+tap HOME
+expect page Song
+expect songlen1 16
+turn K3 -30
+expect songlen1 1
+turn K3 15
+expect songlen1 16
+# The longest fraction still fits alongside a two-digit scene number in large type.
+turn K2 31
+turn K3 -1
+large 1
+wait 50
+large 0
+turn K2 -31
+turn K3 -7
+expect songlen1 8
+expect songlen2 16
+wait 50
+shot half-bar-pickup.png
+projsave 1
+backup out:pickup.bkp
+song 1:4 2:1
+expect songlen1 64
+restore out:pickup.bkp
+expect restore_rc 0
+wait 150
+expect songlen1 8
+expect songlen2 16
+tap HOME
+tap HOME
+expect page Song
+turn K1 -4
+tap PLAY
+wait 500
+expect songpos 1
+wait 700
+expect songpos 2
+expect playing 1
+wait 2000
+expect playing 0

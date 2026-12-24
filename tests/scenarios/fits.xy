@@ -12,7 +12,7 @@ spin ALGO -2
 param 9 ltype 7
 param 9 lspeed 8
 tap GLO
-turn SELECT 7
+turn SELECT 10
 wait 100
 expect page LFO
 tap HOME

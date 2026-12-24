@@ -27,6 +27,12 @@ wait 100
 tap SEL
 wait 200
 shot proj_new.png
+expect par1.engine 3
+expect par2.engine 2
+expect par3.engine 8
+expect name1 98
+expect name2 100
+expect name3 107
 # the song: two slots, the knobs on the second, its bars
 tap HOME
 wait 50
@@ -48,5 +54,5 @@ expect par2.vmode 1
 expect par3.vmode 0
 expect par5.engine 10
 expect par5.vmode 0
-expect par1.engine 8
+expect par1.engine 3
 expect dirty 1

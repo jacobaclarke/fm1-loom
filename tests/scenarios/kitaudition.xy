@@ -2,6 +2,7 @@
 # HOME puts back the kit there was; SEL keeps the one heard, as one undo step. A kit edited since it was loaded is
 # "custom", first on the row while the visit lasts: turned back to, the edits come back
 wait 300
+knob 1 engine kit
 listen
 expect trk 1
 tap EDIT

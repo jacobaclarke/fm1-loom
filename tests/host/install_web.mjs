@@ -4,7 +4,7 @@
 // shaped port, speaking app/samples.c's commands (PING 25, SINFO 15, READ 17, BEGIN 11, WRITE 12, HDR 16, END 13):
 //   1. an old LOOM-8's bank (version 2) with room: nothing asked; after, the user's samples first, kept byte for byte
 //      (their checkpoints every 128), then the factory set, marked; user 1 and 2 still theirs
-//   2. no room as they are: asked; "Make room": the 32 kHz one put at 22 kHz, the other kept; it all fits
+//   2. no room as they are: asked; "Make room": the 32 kHz one put at 16 kHz, the other kept; it all fits
 //   3. no room even at 11 kHz: asked, "Install without them": nothing sent
 //   4. no LOOM-8 answering before (another firmware, or an old one): looked at after, from the one installed
 //   5. the factory set already there: nothing asked, nothing sent; "Cancel" before: the install stops (false)
@@ -16,6 +16,7 @@
 //      216 KB over its three windows, the same one seen by 0.19), and a damaged one is an error
 //  10. LOOM-8 SD's installer (app/web/install_card.js, assembled by tools/make_pages.py card_js) from a standard LOOM-8:
 //      its probe for a card build is not answered, and its first step still ends in seconds (it waited a stat's 300 s)
+//  13. the Sampler onto the m-card, never over a newer one
 //  11. LOOM-8 SD installed on an FM-1 with no m-card: after offers a USB drive; "Choose the drive": LOOM-8's sounds
 //      go to the drive picked on the computer (base/tests/fake_drive.mjs), and it says to set USB PORT to host;
 //      "Not now": an error that names both ways
@@ -144,14 +145,14 @@ console.log("installer: LOOM-8's sounds into the sample bank");
     same(now[2].adpcm, L.keptOf(FACTORY)[0].adpcm) && u.said.at(-1) === "LOOM-8 is installed, with its sounds.");
 }
 {
-  const img = oldBank([["big", 230000, 32000], ["small", 20000, 16000]]);   // 126 + 11 KB: + the set's 109 does not fit
+  const img = oldBank([["big", 150000, 32000], ["small", 20000, 16000]]);   // 22 kHz still too big with the 14 factory sounds
   const dev = new Fake(img), was = L.keptOf(img);
   const { u } = await run(dev, "room");
   const now = L.keptOf(dev.image());
   check("2. no room: asked, \"Make room\" offered, naming the sample", u.asked.length === 1 &&
     u.asked[0].choices.join() === "room,skip,cancel" && /<b>big<\/b>/.test(u.asked[0].body) && !/<b>small<\/b>/.test(u.asked[0].body));
-  check("   made room: big at 16 kHz (22 too long beside the set's 13 since 0.19), small kept byte for byte, the factory set after them",
-    now[0].name === "big" && now[0].rate === 16000 && Math.abs(now[0].n - 230000 * 16000 / 32000) < 4 &&
+  check("   made room: big at 16 kHz, small kept byte for byte, the factory set after them",
+    now[0].name === "big" && now[0].rate === 16000 && Math.abs(now[0].n - 150000 * 16000 / 32000) < 4 &&
     now[1].name === "small" && same(now[1].adpcm, was[1].adpcm) && now.slice(2).length === L.NFENT);
 }
 {
@@ -290,12 +291,12 @@ const wrote = (dev) => Object.entries(WRITES).map(([c, nm]) => [nm, dev.cmds.fil
   }
 }
 {
-  // 0.18's bank: three windows (216 KB), its header made for them; the user's sample and the set, 211 KB in all
+  // 0.18's bank: three windows (216 KB), its header made for them; the user's sample and the set exceed 200 KB
   const src = LIB.replace("const REGIONS = [[0xC1000, 0x1B000], [0xE5000, 0x17000]];",
                           "const REGIONS = [[0xC1000, 0x1B000], [0xE5000, 0x17000], [0x93000, 0x4000]];");
   if (src === LIB) throw new Error("0.18's bank: the library's REGIONS line moved");
   const L18 = new Function(src + "\nreturn { userBank };")();
-  const img = L18.userBank([{ name: "wide", s: Int16Array.from({ length: 190000 }, rnd), root: 60, loop: null, bars: 0,
+  const img = L18.userBank([{ name: "wide", s: Int16Array.from({ length: 120000 }, rnd), root: 60, loop: null, bars: 0,
     rate: 32000 }, ...L.keptOf(FACTORY)]);
   const dev = new Fake(img);
   const { u } = await run(dev, "room");
@@ -322,7 +323,7 @@ const wrote = (dev) => Object.entries(WRITES).map(([c, nm]) => [nm, dev.cmds.fil
   check("7. slice points: the set added beside them, the points kept (and a sample without none)", u.asked.length === 0 &&
     now[0].name === "chop" && JSON.stringify(now[0].cuts) === "[0,20000,40000]" && now[1].cuts === null &&
     same(now[0].adpcm, L.keptOf(img)[0].adpcm) && now.slice(2).length === L.NFENT);
-  const img2 = L.userBank([pts(230000, 32000, [0, 20000, 40000], "bigchop"), pts(20000, 16000, [0, 65536 - 20000], "smallchop")]);
+  const img2 = L.userBank([pts(150000, 32000, [0, 20000, 40000], "bigchop"), pts(20000, 16000, [0, 65536 - 20000], "smallchop")]);
   const dev2 = new Fake(img2);
   await run(dev2, "room");
   const now2 = L.keptOf(dev2.image());
@@ -418,6 +419,31 @@ import make_pages; sys.stdout.write(make_pages.card_js("install_card.js"))`], { 
     !err && u3.asked.length === 1 && u3.asked[0].choices.join() === "mcard,drive" && /m-card/.test(u3.asked[0].body) &&
     tree2 === "FM1/FM-1_16/FACTORY/9hh.csp 700,FM1/FM-1_16/FACTORY/kick.wav 3000" && /CARD to USB drive/.test(u3.said.at(-1)));
   delete globalThis.showDirectoryPicker;
+  // 13. the Sampler onto the card (app/web/sampler_app.js): its folder made and filled; there already: nothing written;
+  // a newer one stays; one damaged on the way, or not on the site: nothing on the card
+  const { addSampler, SAMPLER_CARD, DriveFiles } = new Function(PORTS + "\n" + src + "\nreturn { addSampler, SAMPLER_CARD, DriveFiles };")();
+  const app = { "BOOT.APP": Uint8Array.from({ length: 5000 }, (_, i) => (i * 7) & 0xFF), "META.TXT": new TextEncoder().encode("name=Sampler\nversion=0.9\n") };
+  const site = (damaged) => async (url) => {
+    const n = url.split("/").pop();
+    if (n === "index.json") return { ok: true, json: async () => Object.entries(app).map(([name, d]) => ({ name, size: d.length, crc: L.crc32(d) })) };
+    const d = app[n].slice(); if (damaged) d[0] ^= 1;
+    return { ok: true, arrayBuffer: async () => d.buffer };
+  };
+  globalThis.fetch = site(false);
+  const root = new FakeDir("CARD"), smp = new DriveFiles(root), at = "MBOOT/APPS/SAMPLER/";
+  const first = await addSampler(smp, "x/"), again = await addSampler(smp, "x/"), t13 = root.tree().join();
+  check(`13. the Sampler copied, then there (${first}, ${again}: ${t13})`,
+    first === "copied" && again === "there" && t13 === `${at}BOOT.APP 5000,${at}META.TXT ${app["META.TXT"].length}`);
+  await smp.write(SAMPLER_CARD + "/META.TXT", new TextEncoder().encode("name=Sampler\nversion=0.10\n"));
+  await smp.write(SAMPLER_CARD + "/BOOT.APP", new Uint8Array(9));
+  check("13. a newer Sampler on the card (0.10 over 0.9) stays", await addSampler(smp, "x/") === "newer" && /BOOT.APP 9,/.test(root.tree().join()));
+  await smp.write(SAMPLER_CARD + "/META.TXT", new TextEncoder().encode("name=Sampler\nversion=0.8\n"));
+  check("13. an older one replaced", await addSampler(smp, "x/") === "copied" && root.tree().join() === t13);
+  globalThis.fetch = site(true);
+  const blank = new FakeDir("CARD");
+  err = null;
+  try { await addSampler(new DriveFiles(blank), "x/"); } catch (e) { err = e; }
+  check(`13. damaged on the way: an error, nothing on the card (${err && err.message})`, !!err && /damaged/.test(err.message) && !blank.tree().length);
   globalThis.fetch = was;
 }
 console.log(bad ? "INSTALL WEB FAILED" : "install web: the factory set added as the installer adds it");

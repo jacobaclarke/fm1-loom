@@ -43,10 +43,11 @@ if os.environ.get("LOOM_CARD") == "1":
     # the factory rows as files on the card (CS_DIR/FACTORY, tools/factory_files.py): numbers 32.. (app/lcard.c)
     # (and the 909 cymbals: three rows the sample knob never shows); then the multisample engine's regions, lean (only
     # their start in flash: app/lmulti.c, synth.h MS_NREG)
-    print("card_fixed = %d" % (20 + 48))
+    print("card_fixed = %d" % (21 + 48))
     print("card_lean = 48")
     # the card's files over USB (fm1-base device/files.c): the installer writes the factory files with it
     print("card_files = true")
+    print("mapps = true")                       # RECORD SAMPLE: the sampler m-app and back (fm1-base lib/mapp.h)
     # a USB stick or card reader as the card (Setup's CARD; fm1-base usb_drive, felucca-bsp's mass-storage host): the
     # port a host while it is chosen. LOOM_USB_DRIVE=0: a build without it
     if os.environ.get("LOOM_USB_DRIVE", "1") != "0":

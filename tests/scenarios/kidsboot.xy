@@ -1,0 +1,83 @@
+# Device lock persists separately from the song and survives a restart without a pad.
+wait 500
+press FX
+press ARP
+wait 3100
+release ARP
+release FX
+wait 100
+expect kids 1
+expect whiteleds 1057
+power
+wait 450
+expect kids 1
+expect whiteleds 1057
+tap PLAY
+expect playing 0
+# Solo play. Master still turns the game all the way down.
+master 0
+peakreset
+strum 0 10 20
+wait 60
+expect whiteleds 65535
+expect blackleds 11
+expect peak_db_max -100
+wait 1000
+expect whiteleds 8460
+# One row after power-up. A late connection mirrors the current round, not a new one.
+smcpeer Other
+wait 100
+midi BLE-DEV 90 57 7F
+wait 50
+expect whiteleds 8460
+tapkey w3
+out
+smcpeer SMC-PAD
+wait 100
+expect whiteleds 8452
+expect_out BLE-DEV BF 6E 03
+expect_out BLE-DEV 90 57 00
+expect_out BLE-DEV 90 5C 7F
+midi BLE-DEV 90 5C 7F
+wait 40
+expect whiteleds 8196
+smcpeer off
+wait 100
+expect whiteleds 8196
+tapkey w2
+expect kidsleft 1
+expect whiteleds 8192
+out
+smcpeer SMC-PAD
+wait 100
+expect whiteleds 8192
+expect kidsleft 1
+expect_out BLE-DEV BF 6E 03
+expect_out BLE-DEV 90 56 00
+expect_out BLE-DEV 90 57 00
+expect_out BLE-DEV 90 5C 00
+expect_out BLE-DEV 90 61 7F
+# Repeat a cleared pad, wait through a complete refresh, then finish on the pad.
+out
+midi BLE-DEV 90 5C 7F
+wait 1100
+expect kidsleft 1
+expect whiteleds 8192
+expect_out BLE-DEV BF 6E 03
+expect_out BLE-DEV 90 61 7F
+midi BLE-DEV 90 61 7F
+wait 80
+expect kidsleft 0
+expect whiteleds 65535
+press ARP
+press FX
+wait 3200
+release FX
+release ARP
+wait 200
+expect kids 0
+power
+wait 500
+expect kids 0
+expect dirty 0
+expect page Steps

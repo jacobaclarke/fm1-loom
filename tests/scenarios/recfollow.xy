@@ -21,9 +21,17 @@ expect plen2 32
 expect bar 2
 wait 2000
 expect bar 3
-release REC
-wait 2100
-expect bar 3
-tap PLAY
+# Keep the last bar: REC trims trailing bars with no notes on release.
+key 7 down
 wait 100
-expect bar 3
+key 7 up
+release REC
+# Releasing REC keeps the transport running: the three bars now wrap to 1.
+expect plen2 48
+wait 2100
+expect bar 1
+wait 2000
+expect bar 2
+tap PLAY
+wait 2100
+expect bar 2

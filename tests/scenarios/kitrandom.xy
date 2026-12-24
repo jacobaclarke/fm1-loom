@@ -1,5 +1,6 @@
 # RANDOMIZE KIT (a kit's SEL list on EDIT): every sound's knobs, each keeping its model, whichever sound is shown
 wait 300
+knob 1 engine kit
 listen
 expect trk 1
 tap SEQ

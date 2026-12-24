@@ -1,0 +1,23 @@
+# A shared MOD pattern must remain untouched, including the other lane's later page.
+wait 300
+projnew
+preset 2 acid_line acid
+scenedef 2 1 1
+scenemod 1 1
+scenemod 2 1
+modpat 1 80 2
+modlane 1 2 cut glide
+modval 1 2 cut 1 10 65 90
+modlane 1 2 res step
+modval 1 2 res 1 7 65 28
+tap SEQ
+spin ALGO 12
+expect page Lanes
+tap SEL
+expect listopen 1
+norow SAVE FAVORITE
+norow LOAD FAVORITE
+row LANE 1
+shot lanes-menu.png
+row LANE 2
+expect smod1 1

@@ -1,0 +1,11 @@
+# Run with the format 39 host: both lanes share the pattern timing, including a value on page two.
+wait 300
+bpm 120
+scenemod 1 1
+modpat 1 80 4
+modlane 1 2 cut step
+modval 1 2 cut 1 20 2 40 3 60 65 90
+modlane 1 2 res linear
+modval 1 2 res 1 10 5 90
+projsave 1 v39_mod
+storesave tests/fixtures/store_v39.bin

@@ -1,0 +1,37 @@
+# The red cursor is after the last note. Two REC gestures edit the same lock.
+wait 300
+spin ALGO 1
+notes 2 1 3 4 100 60
+param 2 e1 3
+tap EDIT
+tap REC
+press REC
+spin K1 1
+release REC
+expect lock 2 1 4 e1 4
+press REC
+spin K1 1
+release REC
+expect lock 2 1 4 e1 5
+expect par2.1 3
+expect note 2 1 4 0
+# Still armed: the next note lands on the same step.
+midi 91 40 50
+wait 20
+midi 81 40 00
+wait 60
+expect note 2 1 4 64
+# Steps retains the REC settings even with the cursor armed.
+tap SEQ
+press REC
+expect knobnum3 0
+spin K3 6
+expect knobnum3 6
+release REC
+tap EDIT
+tap REC
+press REC
+spin K1 1
+release REC
+expect lane 2 1 e1 1
+expect par2.1 3

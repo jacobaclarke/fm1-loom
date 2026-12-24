@@ -124,8 +124,9 @@ def main():
     os.makedirs(DIR, exist_ok=True)
     looks = []
     for large in (0, 1):
-        L = ["wait 300", "large %d" % large, "samples build/gen/cuts_sizes.bin", "projnew", "spin ALGO 2", "param 3 0 7",
-             "param 3 1 20", "param 3 2 4", "param 3 3 64", "param 3 4 127", "param 3 brain 0", "tap EDIT",
+        # Fix playback speed so the playhead clears the selection dot at the first x1 capture.
+        L = ["wait 300", "large %d" % large, "samples build/gen/cuts_sizes.bin", "projnew", "bpm 120", "spin ALGO 2", "param 3 0 7",
+             "knob 3 e1 u4", "param 3 2 4", "param 3 3 64", "param 3 4 127", "param 3 brain 0", "tap EDIT",
              "turn SELECT 1", "expect page Slices", "expect large %d" % large, "wait 1500"]
         n = 0
 
@@ -187,7 +188,7 @@ def main():
         L += ["key 8 up", "wait 2500"]
         shot(pts, None, 1)
         # another bank with the same numbers: its picture at once, on both pages (five slices, then eight even ones)
-        L += ["cuts 3 clear", "param 3 1 17"]
+        L += ["cuts 3 clear", "knob 3 e1 u1"]
         shot([k * 8192 for k in range(8)], None, 1, None, None)
         L += ["samples build/gen/cuts_bank.bin"]
         shot(CUT, None, 1, None, (lambda i: 12000 if i > 2100 else i, 16384))

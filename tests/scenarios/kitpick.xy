@@ -3,6 +3,7 @@
 # sound page SEQ's release then stays there); stopped, the same keys sound it. On EDIT's pages a white key writes the key shown on its step (tests/scenarios/kitedit.xy);
 # with EDIT held it plays, while playing too
 wait 300
+knob 1 engine kit
 expect trk 1
 tap PLAY
 wait 200

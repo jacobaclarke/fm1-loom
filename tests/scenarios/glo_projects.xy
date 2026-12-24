@@ -1,6 +1,16 @@
 # GLO's projects (docs/superpowers/specs/2026-11-22-glo-projects-design.md): each slot's tempo and scene count, read
 # from its saved settings (the scene count written by every save into rsv[8])
 wait 300
+# One SEL from Global opens the root, even when nothing has been saved yet.
+tap GLO
+tap SEL
+expect listopen 1
+rowval Projects = Proj 1 open
+row Settings
+row Projects
+shot glo_root.png
+tap HOME
+expect listopen 0
 bpm 122
 wait 50
 expect used 1
@@ -16,10 +26,13 @@ wait 50
 projsave 2
 expect slot 2 985 2
 expect projslot 2
-# GLO's list: the projects first, the open one marked
+# Exercise the real two-press route, not the simulator's automatic submenu lookup.
 tap GLO
 tap SEL
 expect listopen 1
+rowval Projects = Proj 2 open
+row Projects
+tap SEL
 rowval PROJ 1 = 122 bpm, 1 scene
 rowval PROJ 2 (OPEN) = 98.5 bpm, 2 scenes
 rowval PROJ 3 = empty
@@ -63,3 +76,11 @@ norow LOAD PROJECT
 norow NEW PROJECT
 norow SAVE TO
 row RANDOMIZE T2 TO T8
+# The hardware regression also hit the shared menu path from Steps.
+tap SEQ
+expect page Steps
+tap SEL
+expect listopen 1
+shot steps_sel.png
+tap HOME
+expect listopen 0

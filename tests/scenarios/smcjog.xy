@@ -1,0 +1,26 @@
+wait 300
+smcpeer SMC-PAD
+wait 100
+bpm 90
+midi BLE-DEV BF 76 43
+wait 30
+expect tempo 93
+midi BLE-DEV BF 76 3F
+wait 30
+expect tempo 92
+turn ALGO 1
+turn K2 16
+tap PLAY
+wait 100
+midi BLE-DEV BF 75 52
+wait 50
+expect playing 1
+expect bar 2
+midi BLE-DEV BF 75 25
+wait 50
+expect playing 1
+expect bar 1
+tap PLAY
+midi BLE-DEV BF 75 41
+wait 50
+expect playing 0

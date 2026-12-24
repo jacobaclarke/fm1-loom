@@ -1,0 +1,47 @@
+# Untouched starts stay clean; saved music is not the startup scratchpad.
+wait 4000
+expect dirty 0
+expect projslot 1
+expect par1.engine 3
+expect par2.engine 2
+expect par3.engine 8
+bpm 123
+tap SAVE
+reboot
+wait 4000
+expect projslot 2
+expect tempo 90
+expect slot 1 1230 1
+reboot
+wait 300
+expect projslot 2
+bpm 132
+tap GLO
+tap SEL
+row NEW ON BOOT
+turn ALGO -1
+wait 200
+reboot
+wait 300
+expect projslot 2
+expect tempo 132
+tap GLO
+tap SEL
+row NEW ON BOOT
+turn ALGO 1
+wait 200
+reboot
+wait 300
+expect projslot 3
+bpm 144
+tap SAVE
+reboot
+wait 300
+expect projslot 0
+expect tempo 90
+bpm 155
+wait 4000
+expect dirty 1
+expect slot 1 1230 1
+expect slot 2 1320 1
+expect slot 3 1440 1

@@ -1,0 +1,19 @@
+# First boot does not grab an arbitrary discoverable MIDI device.
+wait 2000
+expect mididevice 0
+# Simulate a successful manual connection to the host's single discoverable peer.
+smcpeer BLE-MIDI
+wait 100
+expect mididevice 1
+power
+wait 1100
+ble connect
+wait 35000
+expect mididevice 0
+ble disconnect
+wait 16000
+expect mididevice 1
+# A pad restart after an established link also reconnects.
+smcpeer off
+wait 16000
+expect mididevice 1

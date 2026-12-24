@@ -1,0 +1,126 @@
+# Sketchbook PadRelay, id 1. Real BLE SysEx input: 50 = request, 51 = reply;
+# MIDI statuses inside these frames have bit 7 stripped.
+wait 1300
+usb unplug
+ble connect
+param 1 0 8
+bpm 60
+wait 60
+ble_sysex F0 7D 46 4C 50 01 00 00 01 F7
+wait 60
+expect_sysex F0 7D 46 4C 51 01 00 00 01 F7
+expect_sysex F0 7D 46 4C 51 01 00 00 3F 6D 01 F7
+# One Purple strike shared with the panel. Cyan commits on release, not on
+# press or a different relay's release. Check both velocity and LED feedback.
+ble_sysex F0 7D 46 4C 50 01 00 00 10 46 64 F7
+key b2 down
+wait 40
+ble_sysex F0 7D 46 4C 50 01 00 00 00 46 00 F7
+key b2 up
+wait 40
+expect drumhits 1
+ble_sysex F0 7D 46 4C 50 01 00 00 10 54 18 F7
+ble_sysex F0 7D 46 4C 50 02 00 00 00 54 00 F7
+expect smask 1 1 0
+ble_sysex F0 7D 46 4C 50 01 00 00 10 54 00 F7
+wait 40
+expect smask 1 1 4
+expect_sysex F0 7D 46 4C 51 01 00 00 10 54 17 F7
+# Amber selects T2. Blue supplies the note; two Cyan edges set its length.
+ble_sysex F0 7D 46 4C 50 01 00 00 10 35 64 F7
+wait 40
+expect trk 2
+ble_sysex F0 7D 46 4C 50 01 00 00 1F 41 64 F7
+wait 40
+ble_sysex F0 7D 46 4C 50 01 00 00 0F 41 00 F7
+ble_sysex F0 7D 46 4C 50 01 00 00 10 55 64 F7
+ble_sysex F0 7D 46 4C 50 01 00 00 10 58 64 F7
+ble_sysex F0 7D 46 4C 50 01 00 00 00 55 00 F7
+ble_sysex F0 7D 46 4C 50 01 00 00 00 58 00 F7
+wait 40
+expect note 2 1 2 65
+expect slen 2 2 16
+# A panel modifier edits the relayed hold instead of toggling the note.
+ble_sysex F0 7D 46 4C 50 01 00 00 10 55 64 F7
+wait 40
+tap ARP
+turn K1 11
+ble_sysex F0 7D 46 4C 50 01 00 00 00 55 00 F7
+expect comp 2 2 11
+expect note 2 1 2 65
+# Record while playing, then Pause + Cyan in the same batch. Release must
+# consume the pick, not resume or erase it. Resume the pad cue on the panel.
+ble_sysex F0 7D 46 4C 50 01 00 00 01 F7
+ble_sysex F0 7D 46 4C 50 01 00 00 3F 70 7F F7
+ble_sysex F0 7D 46 4C 50 01 00 00 3F 70 00 F7
+wait 40
+ble_sysex F0 7D 46 4C 50 01 00 00 3F 72 7F F7
+ble_sysex F0 7D 46 4C 50 01 00 00 3F 72 00 F7
+wait 40
+expect rec 1
+expect_sysex F0 7D 46 4C 51 01 00 00 3F 6B 03 F7
+ble_sysex F0 7D 46 4C 50 01 00 00 3F 71 7F F7
+ble_sysex F0 7D 46 4C 50 01 00 00 10 55 64 F7
+ble_sysex F0 7D 46 4C 50 01 00 00 00 55 00 F7
+ble_sysex F0 7D 46 4C 50 01 00 00 3F 71 00 F7
+wait 40
+expect playing 0
+expect rec 0
+expect note 2 1 2 65
+expect wlight2 3
+press HOME
+tap SEL
+release HOME
+expect playing 1
+expect step 2 1
+# Panel pause, relayed jog and Pause-up resume the new cue.
+press HOME
+tap SEL
+release HOME
+expect playing 0
+ble_sysex F0 7D 46 4C 50 01 00 00 3F 75 42 F7
+wait 40
+expect wlight4 3
+ble_sysex F0 7D 46 4C 50 01 00 00 3F 71 7F F7
+expect playing 0
+ble_sysex F0 7D 46 4C 50 01 00 00 3F 71 00 F7
+wait 40
+expect playing 1
+expect step 2 3
+tap PLAY
+# C2 on Amber 10: Cyan is immediate, and Pause + Cyan only cues the clip.
+ble_sysex F0 7D 46 4C 50 01 00 00 10 3D 64 F7
+ble_sysex F0 7D 46 4C 50 01 00 00 10 56 64 F7
+wait 40
+expect page Clips
+expect clipslot 2
+expect wlight3 2
+ble_sysex F0 7D 46 4C 50 01 00 00 00 56 00 F7
+ble_sysex F0 7D 46 4C 50 01 00 00 3F 71 7F F7
+ble_sysex F0 7D 46 4C 50 01 00 00 10 56 64 F7
+ble_sysex F0 7D 46 4C 50 01 00 00 00 56 00 F7
+ble_sysex F0 7D 46 4C 50 01 00 00 3F 71 00 F7
+wait 40
+expect playing 0
+expect wlight3 3
+expect smask 1 1 4
+expect nsteps 1 1
+# Direct takeover cancels a pending relayed length; stale releases and
+# renewals cannot steal the direct hold or trigger an extra tap.
+ble_sysex F0 7D 46 4C 50 01 00 00 10 35 64 F7
+ble_sysex F0 7D 46 4C 50 01 00 00 10 55 64 F7
+ble_sysex F0 7D 46 4C 50 01 00 00 10 56 64 F7
+smcpeer SMC-PAD
+wait 60
+expect_out BLE-DEV BF 6D 01
+expect slen 2 2 16
+midi BLE-DEV 90 55 64
+wait 40
+ble_sysex F0 7D 46 4C 50 01 00 00 01 F7
+ble_sysex F0 7D 46 4C 50 01 00 00 00 55 00 F7
+spin K2 1
+midi BLE-DEV 80 55 00
+wait 40
+expect slen 2 2 17
+expect note 2 1 2 65
+expect nsteps 2 1

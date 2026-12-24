@@ -16,9 +16,13 @@ wait 200
 tap GLO
 tap SEL
 expect listopen 1
+rowval Projects = not saved
 wait 1000
 expect slot_reads <4
-# every slot's summary shown at once: still cached, however long the list stays up
+# Enter with SEL: every slot's summary shown at once, cached however long the list stays up.
+row Projects
+tap SEL
+rowval PROJ 1 = 90 bpm, 1 scene
 wait 1000
 expect slot_reads <4
 tap HOME

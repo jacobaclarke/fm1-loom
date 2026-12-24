@@ -1,6 +1,10 @@
 # the USB audio input's ten channels (fm1.toml usb_audio_channels = 10): the master on 1 and 2, tracks 1..8 on 3..10.
 # A beat on T1, a melody on T2; recorded as a computer gets them (tests/usbtracks_check.py reads the files)
 wait 200
+bpm 120
+master 4096
+knob 1 engine kit
+preset 2 sub
 expect page Steps
 tapkey w0
 tapkey w4

@@ -1,0 +1,60 @@
+# Bank B selection is the actual instrument, not an echo of incoming notes.
+wait 300
+smcpeer SMC-PAD
+wait 50
+expect_out BLE-DEV BF 6D 01
+expect_out BLE-DEV BF 6C 01
+expect_no_out USB BF 6C 01
+expect_no_out BLE BF 6C 01
+expect_no_out TRS BF 6C 01
+out
+wait 100
+expect_no_out BLE-DEV BF 6C 01
+# Amber pad 8. No feedback notes at pitches shared with the Blue bank.
+midi BLE-DEV 90 3B 64
+midi BLE-DEV 80 3B 00
+wait 50
+expect trk 8
+expect_out BLE-DEV BF 6C 08
+expect_no_out BLE-DEV 90 3B 7F
+out
+turn ALGO 1
+wait 50
+expect trk 9
+expect_out BLE-DEV BF 6C 00
+out
+turn ALGO -7
+wait 50
+expect trk 2
+expect_out BLE-DEV BF 6C 02
+# Two empty tracks share a blank Cyan view but still need different highlights.
+scenedef 1 1 - - 1 1 1 1 1 1 1
+wait 50
+expect_out BLE-DEV BF 6F 00
+out
+turn ALGO 1
+wait 50
+expect trk 3
+expect_out BLE-DEV BF 6C 03
+out
+wait 1100
+expect_out BLE-DEV BF 6C 03
+out
+# MOD is not instrument 1, even though sel_trk() falls back to it.
+track 14
+wait 50
+expect trk 14
+expect_out BLE-DEV BF 6C 00
+expect_no_out BLE-DEV BF 6C 01
+smcpeer off
+wait 50
+smcpeer Other
+wait 50
+out
+track 4
+wait 1100
+expect trk 4
+expect_no_out BLE-DEV BF 6C 04
+smcpeer SMC-PAD
+wait 50
+expect_out BLE-DEV BF 6C 04

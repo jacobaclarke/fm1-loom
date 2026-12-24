@@ -57,7 +57,7 @@ def x(n): return [int(12000 * math.sin(i * 0.11) * (1 + (i >> 14 & 3)) / 4) for 
 open('build/gen/cuts_sizes.bin', 'wb').write(s.user_bank([('n100', x(100), 53, None, 1, 22050), ('n200', x(200), 53, None, 1, 22050),
     ('n300', x(300), 60, None, 1, 22050), ('sea sunrises', x(240000), 60, None, 4, 4000, 0, [k * 5900 + (k & 1) * 700 for k in range(11)])]))"
 # the units' own tests, written beside them (their WAVs in build/host/)
-for t in cuts live synth braids drumline fx seq miditime factory slew mixmute res sfz; do   # (cstream: fm1-base's cards-stream since 2026-12-07)
+for t in cuts live synth braids drumline fx seq record miditime factory slew mixmute res sfz; do   # (cstream: fm1-base's cards-stream since 2026-12-07)
     run "$t" sh "tests/host/${t}_test.sh"
 done
 # a track's slice points edited while two threads render them, under sanitizers
@@ -95,6 +95,7 @@ else
     echo "  skip update path (no $B/loom.fwsc: ./build.sh)"
 fi
 run host-build sh build.sh --host
+run core2-handoff "$PY" tests/host/c2_test.py $B/host/loom_host
 run lookahead sh tests/host/lookahead_test.sh    # (needs the simulator just built)
 
 # a bank image larger than the bank's windows is refused by the simulator's loader (as the tool and the FM-1 refuse it)
@@ -110,15 +111,25 @@ else
 fi
 for s in tests/scenarios/*.xy; do
     n=$(basename "$s" .xy)
+    case "$n:${LOOM_KIDS:-0}" in kidsoff:1|kids*:0) [ "$n:${LOOM_KIDS:-0}" = kidsoff:0 ] || continue;; esac
     rm -rf "$B/scenarios/$n" && mkdir -p "$B/scenarios/$n"
     run "scenario-$n" $B/host/loom_host "$s" "$B/scenarios/$n"
 done
+run step-numbers "$PY" tests/step_numbers.py "$B/scenarios"
 run audition-plain "$PY" tests/host/audition_same.py "$B/scenarios/audition"
+run clip-audition "$PY" tests/host/clip_audition.py "$B/host/loom_host" "$B/scenarios/clip-audition"
+run clip-record "$PY" tests/host/clip_record.py "$B/host/loom_host" "$B/scenarios/clip-record"
+run clip-pattern-kits "$PY" tests/host/clip_pattern_kits.py "$B/host/loom_host" "$B/scenarios/clip-pattern-kits"
+run clip-fx sh tests/host/clip_fx_test.sh
+run clip-transport "$PY" tests/host/clip_transport.py "$B/host/loom_host" "$B/scenarios/clip-transport"
+run clip-compare "$PY" tests/host/clip_compare.py "$B/host/loom_host" "$B/scenarios/clip-compare"
+run reference-panel "$PY" tests/host/reference_panel.py "$B/host/loom_host" "$B/scenarios/reference-panel"
 # the WAV export page's render in the browser build: the fixture's backup (export_fixture.xy) restored, its song and a
 # scene played to their ends
 if command -v emcc >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
     run export-wasm node tests/host/export_wasm.mjs $B/emu/app.wasm $B/scenarios/export_fixture/export.bkp \
-        $B/scenarios/export_len/export_len.bkp
+        $B/scenarios/export_len/export_len.bkp $B/scenarios/song_pickup/pickup.bkp $B/scenarios/song_longest/longest.bkp \
+        $B/scenarios/scene_pickup/pickup.bkp
     # the page's worker code: the song to a WAV at the host's level; a backup with build/gen/user_bank.bin as its samples
     run export-web node tests/host/export_web.mjs $B/emu/app.wasm $B/scenarios/export_fixture build/gen/user_bank.bin "$PY"
 else

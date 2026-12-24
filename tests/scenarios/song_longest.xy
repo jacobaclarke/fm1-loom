@@ -1,0 +1,50 @@
+# The slot's longest instrument determines its length; K4 still sets stop/loop on the end tile.
+wait 300
+bpm 120
+pat 1 2 16
+hits 1 1 1 x...x...x...x...
+hits 1 2 3 x.......x.......
+pat 2 1 96
+hits 2 1 1 x...............
+scenedef 1 1 1 1 1 1 1 1 1
+scenedef 2 2 2 1 1 1 1 1 1
+song 1:1 2:1
+songloop 1
+tap HOME
+tap HOME
+expect page Song
+turn K4 1
+expect songlen1 96
+turn K3 -4
+expect songlen1 96
+turn K4 -1
+expect songlen1 96
+turn K3 -1
+expect songlen1 80
+turn K4 1
+expect songlen1 96
+wait 50
+shot longest-track.png
+turn K1 2
+turn K4 -1
+expect songlen2 16
+projsave 1
+backup out:longest.bkp
+song 1:1
+expect songlen1 16
+restore out:longest.bkp
+expect restore_rc 0
+wait 150
+expect songlen1 96
+expect songlen2 16
+tap HOME
+tap HOME
+turn K1 -4
+tap PLAY
+wait 11000
+expect songpos 1
+wait 1700
+expect songpos 2
+expect playing 1
+wait 1600
+expect playing 0

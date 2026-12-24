@@ -5,17 +5,22 @@ samples build/gen/cuts_bank.bin
 storeload tests/fixtures/store_v37.bin
 reboot
 wait 400
+projload 1
+wait 100
 expect tempo 101
 expect par1.ap1 32
 expect par2.ap1 114
 expect lock 2 1 5 ap1 64
 expect par3.ap1 2
 expect par4.ap1 0
+expect par5.e1 19
 expect cutsrc 5 track
 expect cut 5 1 750
 projsave 1 v37_test
 reboot
 wait 400
+projload 1
+wait 100
 expect par1.ap1 32
 expect par2.ap1 114
 expect lock 2 1 5 ap1 64

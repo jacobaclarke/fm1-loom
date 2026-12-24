@@ -184,3 +184,8 @@ P("sync loop", "lead", "knit", knobs=dict(wave=0, detune=10, voices=1, width=0),
   volume=84, amp=(0, 70, 120, 40), fenv=(0, 64, 0, 64), filter=("lp24", 92, 10, 64, 64), sends=(25, 10),
   x=(64, 110, 0, 0), osc2=("saw", 0, 64), mod=(True, 0, 0, "sine"),
   menv=(("X1", 0, 72, 0, 50, 110, True),), genres=("synthpop",))
+
+# A detuned two-oscillator polysynth with a quick filter sweep for chord stabs.
+P("vint poly", "keys", "knit", knobs=dict(wave=0, detune=12, voices=1, width=0), volume=83,
+  amp=(3, 85, 91, 67), fenv=(7, 72, 24, 60), filter=("lp24", 78, 20, 88, 64),
+  osc2=("pulse", 84, 74), x=(70, 64, 9, 0), analog=37, genres=("synthpop",))

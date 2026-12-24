@@ -32,6 +32,7 @@ wait 20
 expect mst.level 103
 # a new project keeps it (the FM-1's setting, as CC OUT)
 projnew
+knob 1 engine kit
 knob 2 cut 60
 midi B1 4A 42
 wait 20

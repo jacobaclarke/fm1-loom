@@ -2,6 +2,7 @@
 # track selected; ignore: notes, CCs and CC 113-116 there do nothing, so other gear can have channels 12-16
 wait 300
 projnew
+preset 2 sub
 spin ALGO 1
 expect trk 2
 tap EDIT
