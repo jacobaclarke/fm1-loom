@@ -17,19 +17,19 @@ cardload 3 3:/samples/long3.wav
 cardload 4 3:/samples/long4.wav
 wait 300
 param 2 0 7
-param 2 1 17
+param 2 1 18
 param 2 2 2
 param 2 3 64
 param 2 4 127
 expect cardval 2 1 long1
 param 3 0 7
-param 3 1 18
+param 3 1 19
 param 3 2 2
 param 3 3 64
 param 3 4 127
 expect cardval 3 1 long2
 param 4 0 7
-param 4 1 19
+param 4 1 20
 param 4 2 2
 param 4 3 64
 param 4 4 127
@@ -39,7 +39,7 @@ expect cardcuts 1 15+
 expect cardcuts 2 15+
 expect cardcuts 3 15+
 param 5 0 7
-param 5 1 20
+param 5 1 21
 param 5 2 2
 param 5 3 64
 param 5 4 127
