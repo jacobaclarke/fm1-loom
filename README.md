@@ -1,6 +1,12 @@
 # LOOM-8 for the M-VAVE FM-1
 
-**Private SMC-PAD preview:** [bank map, first beat, setup and testing](docs/SMC-PAD.md).
+**This is Jacob Clarke's fork of [charlesvestal/fm1-loom](https://github.com/charlesvestal/fm1-loom)** (branch
+`clips`). It adds CLIPS (audio clip lanes recorded and played by the Sketchbook iPhone app over a USB cable), the
+Sketchbook phone link, SMC-PAD support ([bank map and setup](docs/SMC-PAD.md)), Kids Mode, favourites and other
+sequencer changes. Its projects use a newer format than upstream's, so a project saved here does not open on
+upstream LOOM-8. Releases: <https://github.com/jacobaclarke/fm1-loom/releases> (Sketchbook can follow them under
+Firmware). It builds on the matching forks [jacobaclarke/fm1-base](https://github.com/jacobaclarke/fm1-base/tree/clips)
+and [jacobaclarke/felucca-bsp](https://github.com/jacobaclarke/felucca-bsp/tree/clips).
 
 
 LOOM-8 turns the M-VAVE FM-1 into a pocket groovebox: eight instrument tracks, each in its own colour, on
