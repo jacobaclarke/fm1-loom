@@ -230,6 +230,8 @@ On a drum track, press a black key to choose the sound, then press white keys.
 
 To play along without writing anything, tap **SEQ**. The keys now play the track while the steps stay on screen, and **SEQ** blinks. Tap it again to go back to writing steps.
 
+**Try it, then write it.** While the song is stopped, free play shows the red cursor, placed after the last step written. Play a chord on the keys or a MIDI keyboard, as many times as you like. Nothing is written. When one is right, tap **REC**. The last chord you played (held or let go) replaces the cursor step at the Step Entry velocity, and the cursor moves on. Free play stays on, so you can try the next chord. On a drum track the sounds you last played together are written. To rest on a step, hold **REC** and tap **OCT+**. Hold **REC** and tap **OCT−** to go back; the next chord replaces that step. **OCT** alone still moves the keyboard. **REC** says NOTHING PLAYED until you have played a chord since free play started or the track changed. To record each note as you play it, turn free play off and tap **REC**, as in Step by step below. Starting the song hides the cursor, and **REC** records live as usual.
+
 ### Edit a step
 
 Hold a step's white key, and the four knobs change that step.

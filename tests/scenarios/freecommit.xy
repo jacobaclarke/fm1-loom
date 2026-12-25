@@ -1,0 +1,116 @@
+# free play, REC tapped: the keys only try a chord; REC writes the last one played (held, or let go) at the red cursor
+# step, in the Step Entry velocity, and moves the cursor on. Free play stays on. REC held + OCT moves the cursor.
+wait 300
+turn ALGO 1
+expect trk 2
+tap EDIT
+tap SEQ
+expect page Steps
+listen
+tap SEQ
+said FREE PLAY on
+# nothing played yet: REC writes nothing
+tap REC
+said NOTHING PLAYED
+expect note 2 1 1 0
+# try a chord: it sounds, nothing is written
+midi 91 3C 5A
+midi 91 40 70
+midi 91 43 70
+wait 60
+expect voices 3
+midi 81 3C 00
+midi 81 40 00
+midi 81 43 00
+wait 300
+expect note 2 1 1 0
+expect note 2 1 2 0
+# REC: the chord goes on step 1 (let go of already), the cursor on, free play still on
+tap REC
+wait 40
+said WRITTEN
+expect noteat 2 1 1 1 60
+expect noteat 2 1 1 2 64
+expect noteat 2 1 1 3 67
+expect stepvel 2 1 1 90      # (the first strike: the Played setting)
+shot free_commit.png
+expect note 2 1 2 0
+key w0 down 90
+wait 60
+expect voices 1
+key w0 up
+wait 300
+expect note 2 1 2 0
+# another chord, held while REC is tapped: step 2
+midi 91 3E 46
+midi 91 41 46
+wait 40
+tap REC
+wait 40
+midi 81 3E 00
+midi 81 41 00
+wait 100
+expect stepvel 2 1 2 70
+expect noteat 2 1 2 1 62
+expect noteat 2 1 2 2 65
+expect noteat 2 1 2 3 0
+expect note 2 1 3 0
+# a rest: REC held + OCT+ skips step 3; step 4 takes the same chord again
+press REC
+tap OCT+
+release REC
+wait 40
+expect note 2 1 3 0
+tap REC
+wait 40
+expect stepvel 2 1 4 70
+expect noteat 2 1 4 1 62
+expect noteat 2 1 4 2 65
+expect note 2 1 3 0
+# REC held + OCT- goes back, and the next one replaces what the step held
+press REC
+tap OCT-
+release REC
+midi 91 45 28
+wait 40
+midi 81 45 00
+wait 100
+tap REC
+wait 40
+expect noteat 2 1 4 1 69
+expect noteat 2 1 4 2 0
+expect stepvel 2 1 4 40
+# the keyboard octave is still OCT alone
+tap OCT+
+said OCTAVE +1
+# the panel's own keys (no strike: the default velocity) write too
+key w0 down 100
+key w2 down 100
+wait 40
+tap REC
+wait 40
+key w0 up
+key w2 up
+wait 100
+expect stepvel 2 1 5 100
+expect noteat 2 1 5 1 65
+expect noteat 2 1 5 2 69
+# a kit: its sounds tried on the black keys, then written together; another track starts with nothing tried
+turn ALGO -1
+expect trk 1
+tap REC
+said NOTHING PLAYED
+expect note 1 1 1 0
+key b0 down 100
+key b2 down 100
+wait 60
+key b0 up
+key b2 up
+wait 100
+expect note 1 1 1 0
+tap REC
+wait 40
+said WRITTEN
+expect noteat 1 1 1 1 66
+expect noteat 1 1 1 2 70
+expect noteat 1 1 1 3 0

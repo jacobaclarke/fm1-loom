@@ -349,6 +349,9 @@ static struct {
     int8_t oct;                                      /* the keys' octave -4..4 */
     uint8_t rem[SN], nrem, rem_vel;                           /* the remembered notes (the last keys held together) */
     uint8_t rem_fx;                                  /* PUNCH: the remembered effect + 1 */
+    uint16_t rem_dm;                                 /* a kit: the sounds of the last keys held together (bits 0..10) */
+    uint8_t rem_dv[NDRUM];                           /* ...and each one's strike */
+    uint8_t fp_trk, fp_pat, fp_have;                          /* free play: the track and pattern its cursor was placed on; keys tried since */
     uint8_t chord[8], nchord;                        /* the keys held together now (notes) */
     uint16_t held;                                   /* Steps: the white keys down as steps (bit = cell) */
     uint32_t scrub_view;                             /* stopped cue: scene, pattern, track and lane; 0 none */
@@ -366,7 +369,7 @@ static struct {
     uint8_t chordmode;                               /* a step held, SEQ tapped: the keys write its chord, and stay
                                                       * doing so even if the step is let go (chord_held is who they
                                                       * write to). SEQ tapped again turns it off */
-    uint8_t freeplay;                                /* Steps, SEQ tapped: the keys play the track (REC records them),
+    uint8_t freeplay;                                /* Steps, SEQ tapped: the keys play the track (REC writes their chord at the cursor),
                                                       * the steps still shown; SEQ tapped again, or leaving Steps, ends it */
     uint16_t chord_held;                             /* chord mode: the steps it writes to (ui.held's snapshot when
                                                       * it turned on), in chord_bar of pattern chord_pat: a scene
@@ -6618,7 +6621,7 @@ static __attribute__((noinline)) void draw_steps_as(void)
     uint32_t h = hash_u(hash_tag(0x57u), (uint32_t)trk | (uint32_t)pt << 4 | (uint32_t)ui.bar << 8 |
                                           (uint32_t)ui.held << 10 | (uint32_t)ui.dsound << 26);
     char t[40];
-    h = hash_u(h, (uint32_t)(ph + 1) | (uint32_t)playing() << 10 | (uint32_t)ui.rec_armed << 9 | (uint32_t)ui.cursor << 16 |
+    h = hash_u(h, (uint32_t)(ph + 1) | (uint32_t)playing() << 10 | (uint32_t)(ui.rec_armed || (ui.freeplay && !playing())) << 9 | (uint32_t)ui.cursor << 16 |
                       (uint32_t)ui.lockpg << 24 | (uint32_t)(seq.rec_wait != 0) << 30);
     h = hash_u(h, ui.trickpg | (uint32_t)(ui.px_mode & PXB_ON) << 8 | (uint32_t)ui.rem_fx << 16 | (uint32_t)(ui.frame / 8 & 1u) << 31);
     const int bar_h = 2 * (int)seq_bar_six(&pats);
@@ -6716,7 +6719,7 @@ static __attribute__((noinline)) void draw_steps_as(void)
         if (in && !on && eu_step(trk, s))           /* Euclid's hit: an inset outline, not a step of yours */
             ui_fr(x + 3, y + 13, ST_CW - 8, HFR(ST_CH - 16, 3, bg == CK_NOW_T ? CK_BG : CK_TEXT, bg));   /* (under the number's
                                                       * ink, 3-11) */
-        if ((ui.rec_armed && s == ui.cursor) || (seq.rec_wait && s == pickup_start() && (ui.frame / 8 & 1u)))
+        if (((ui.rec_armed || (ui.freeplay && !playing())) && s == ui.cursor) || (seq.rec_wait && s == pickup_start() && (ui.frame / 8 & 1u)))
             ui_fr(x, y, ST_CW - 2, HFR(ST_CH, 4, CK_REC, bg));
     }
     draw_step_bars(tp, drum, lane, plen, b0, 0, mask);     /* non-held stacked bars behind cell text & marks */

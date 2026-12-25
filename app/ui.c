@@ -17,6 +17,7 @@
 
 static void speak(void);
 static void step_rec_start(void);
+static void free_commit(void);
 static void sp_msg(const char *a, const char *b, uint32_t flags);
 static uint8_t sp_said;
 static uint32_t sp_in_t;
@@ -1246,6 +1247,10 @@ static void rec_tap(void)                        /* REC released, unused, while 
         return;
     if (playing() || mod_sel())                  /* (the MOD track: no step record; REC held while playing writes) */
         return;
+    if (ui.freeplay && !ui.rec_armed && ui.page == P_STEPS && is_seqt(sel_trk()) && !is_aux(sel_trk())) {
+        free_commit();                           /* free play: REC writes the chord tried, at the cursor */
+        return;
+    }
     ui.rec_armed = (uint8_t)!ui.rec_armed;
     if (ui.rec_armed) {
         step_rec_start();
@@ -2168,6 +2173,40 @@ static void step_rec_key_up(void)
     if (ui.srec_down && !--ui.srec_down)
         step_rec_move(1);
 }
+/* free play, REC tapped: what the keys last played together (held now, or let go) replaces the cursor step, in the
+ * Step Entry velocity, and the cursor moves on. Free play stays on, so the next one can be tried first */
+static void free_commit(void)
+{
+    int trk = sel_trk(), drum = is_drum(trk), len, s;
+    step_t *st;
+    char t[16];
+    if (pat_none(trk)) {
+        say_no_bb(S_NO_PATTERN, S_TURN_KNOB_1);
+        return;
+    }
+    if (!ui.fp_have) {
+        say_no_bb(S_NOTHING_PLAYED, S_PLAY_A_CHORD_FIRST);
+        return;
+    }
+    len = tp_len(tpat(trk)) ? tp_len(tpat(trk)) : 1;
+    if (ui.cursor >= len)
+        ui.cursor = 0;
+    s = ui.cursor;
+    step_rec_clear();                            /* (the step's own notes, length and locks go: a new chord) */
+    st = pstw(tpat(trk), s);
+    if (drum) {
+        for (int k = 0; k < NDRUM; k++)
+            if (ui.rem_dm >> k & 1u) {
+                kit_add(st, k + 1);
+                kit_velocity(trk, s, k, entry_velocity(ui.rem_dv[k]));
+            }
+    } else
+        step_set_notes(st, ui.rem, pl_type(trk) == PL_RAND ? 1 : ui.nrem, entry_velocity(ui.rem_vel));
+    mark_dirty();
+    s_num(t, "step ", step_label(s));
+    say("WRITTEN", t);
+    step_rec_move(1);
+}
 /* chord mode (a step held, SEQ tapped to turn it on): the keys write the chord onto chord_held's steps instead
  * of playing or picking a step (a drum track already toggles its sounds with the held step's black keys: this
  * is melodic tracks only) - on, even past the step's own release, until SEQ turns it off. A fresh group of keys
@@ -2602,6 +2641,14 @@ static void keyboard_down(int k, int played)
         ui.knote[k] = (uint8_t)note;
         if (!tk_take(k, trk, note))              /* (the tick played it at its press: app_tick) */
             engine_key(trk, note, 1, 127);
+        if (is_drum(trk) && note >= 1 && note <= NDRUM) {   /* (a fresh group of sounds: the last ones played together) */
+            if (!ui.nchord) {
+                ui.rem_dm = 0;
+                memset(ui.rem_dv, 0, sizeof ui.rem_dv);
+            }
+            ui.rem_dm |= (uint16_t)(1u << (note - 1));
+            ui.rem_dv[note - 1] = (uint8_t)played;
+        }
         if (is_drum(trk) || is_aux(sel_trk()))
             chord_add(note);
         if (is_drum(trk)) {                      /* a drum key: its sound is the one shown (Steps with SEQ held; a
@@ -3031,6 +3078,7 @@ static __attribute__((noinline)) void key_down(int k, int played)
         if (!is_seqt(trk))
             return;
         if (free_keys()) {                       /* free play: a keyboard (SEQ held: as without it, below) */
+            ui.fp_have = 1;
             keyboard_down(k, played);
             return;
         }
@@ -3418,6 +3466,13 @@ static void page_button(int b)
     }
     if (b == B_SEQ && ui.page == P_STEPS && !ui.held && is_seqt(sel_trk()) && !is_aux(sel_trk())) {
         ui.freeplay = (uint8_t)!ui.freeplay;     /* free play: the keys play, the steps stay shown (SEQ blinks) */
+        if (ui.freeplay) {                       /* (its cursor, as step record's: after the last step written) */
+            ui.rec_armed = 0;
+            ui.fp_have = 0;
+            step_rec_start();
+            ui.fp_trk = (uint8_t)sel_trk();
+            ui.fp_pat = (uint8_t)cur_pat(sel_trk());
+        }
         say_bb(S_FREE_PLAY, ui.freeplay ? S_ON_2 : S_OFF);
         return;
     }
@@ -3584,6 +3639,14 @@ static void button_up(int b)
                 }
                 if (d > 0 && step_rec_tie(sel_trk()))
                     break;
+                step_rec_move(d);
+                num_s((uint32_t)ui.cursor + 1u, t);
+                say(d > 0 ? "SKIP" : "BACK", t);
+                break;
+            }
+            if (ui.freeplay && !ui.rec_armed && !playing() && ui.page == P_STEPS && is_seqt(sel_trk()) && !is_aux(sel_trk()) &&
+                (ui.btn >> B_REC & 1u)) {        /* free play, REC held + OCT: the cursor a step on (a rest) or back */
+                ui.btn_used |= 1u << B_REC;
                 step_rec_move(d);
                 num_s((uint32_t)ui.cursor + 1u, t);
                 say(d > 0 ? "SKIP" : "BACK", t);
@@ -9041,6 +9104,13 @@ void ui_frame(void)
     smc_link_poll();
     if (ui.freeplay && (ui.page != P_STEPS || !is_seqt(sel_trk()) || is_aux(sel_trk())))
         ui.freeplay = 0;                         /* (free play lives on Steps: any way off it ends it) */
+    else if (ui.freeplay && !playing() && !ui.rec_armed &&
+             (ui.fp_trk != (uint8_t)sel_trk() || ui.fp_pat != (uint8_t)cur_pat(sel_trk()))) {
+        step_rec_start();                        /* (another track or pattern: the cursor goes after its last step) */
+        ui.fp_have = 0;
+        ui.fp_trk = (uint8_t)sel_trk();
+        ui.fp_pat = (uint8_t)cur_pat(sel_trk());
+    }
     if (ui.chordmode && (ui.page != P_STEPS || !is_seqt(sel_trk()) || is_drum(sel_trk()) ||
                          (pl_type(sel_trk()) == PL_RAND) != ui.chord_pool)) {
         ui.chordmode = 0;                        /* (chord mode lives on a melodic track's Steps page only: any way off

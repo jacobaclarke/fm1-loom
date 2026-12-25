@@ -160,12 +160,14 @@ static void cc_scene(int n)                   /* as a white key on Arrange: made
  *    the project's fixed value; a kit's sounds on notes 36-46 (C1 up);
  *  - chord mode (a step held, SEQ tapped: ui.chordmode on Steps): it writes the chord onto the held steps
  *    (step_chord_key; with the pool picker, the pitch class);
+ *  - free play (SEQ tapped on Steps): the last notes down together are what REC writes at the cursor (ui.c
+ *    free_commit), besides the next bullet's;
  *  - else the notes a step writes: the notes down are what the next step tap writes (chord_add, ui.rem: what the
  *    keys do with SEQ held, "the line above the grid says the notes a step will write"; a MIDI keyboard needs no SEQ,
  *    its keys never pick steps).
  * Only a note counted here is let go here (md: what counted it): an off from before a mode, or on another track's
  * channel, moves nothing; a mode left is not let go into */
-enum { MD_SREC = 1, MD_CHORD = 2, MD_MEM = 4 };   /* what counted the note down */
+enum { MD_SREC = 1, MD_CHORD = 2, MD_MEM = 4, MD_KIT = 8 };   /* what counted the note down */
 static uint8_t md[128];
 static void key_midi(int ch, int note, int on, int vel)
 {
@@ -199,6 +201,21 @@ static void key_midi(int ch, int note, int on, int vel)
     if (!is_drum(trk) && !(*m & MD_MEM)) {
         *m |= MD_MEM;
         chord_remember(note, vel);
+    }
+    if (ui.freeplay && ui.page == P_STEPS && !ui.rec_armed) {   /* free play: what REC writes (ui.c free_commit) */
+        ui.fp_have = 1;
+        if (is_drum(trk) && !(*m & MD_KIT)) {      /* (a kit's: the sounds down together, as the keys') */
+            int held = 0;
+            for (int i = 0; i < 128; i++)
+                held |= md[i] & MD_KIT;
+            if (!held) {
+                ui.rem_dm = 0;
+                memset(ui.rem_dv, 0, sizeof ui.rem_dv);
+            }
+            *m |= MD_KIT;
+            ui.rem_dm |= (uint16_t)(1u << (note - 1));
+            ui.rem_dv[note - 1] = (uint8_t)vel;
+        }
     }
     if (srec && !(*m & MD_SREC)) {
         *m |= MD_SREC;
