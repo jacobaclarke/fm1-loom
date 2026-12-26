@@ -102,6 +102,10 @@ else
 fi
 run host-build sh build.sh --host
 run core2-handoff "$PY" tests/host/c2_test.py $B/host/loom_host
+# saved files both ways against upstream/main's own simulator, built offline from the `upstream` remote in a temporary
+# worktree (docs/upstream-interchange.md); skipped when its commits aren't fetched
+run upstream-interchange "$PY" -B tests/host/upstream_interchange.py
+grep -h '^SKIP' "$OUT/upstream-interchange.log" 2>/dev/null | sed 's/^SKIP/  skip/'
 run lookahead sh tests/host/lookahead_test.sh    # (needs the simulator just built)
 run chordhead-speak sh tests/host/chordhead_speak.sh
 run chordline sh tests/host/chordline.sh

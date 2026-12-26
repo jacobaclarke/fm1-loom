@@ -11,6 +11,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 import export_upstream as export  # noqa: E402
+import import_upstream  # noqa: E402
 
 FORK = ROOT / 'app/build/host/loom_host'
 FIXTURES = ROOT / 'tests/fixtures'
@@ -102,6 +103,62 @@ def roundtrips(public, work, helper):
     check_headers(work, 'export', False)
 
 
+GUARDS = [
+    ('pat 2 1 16 15', 'private scale'),
+    ('modpat 1 16 11', 'private scale'),
+    ('track 1\ntap SEQ\nspin ALGO 8\nturn ALGO 1\nexpect page Clips\ntapkey w0', 'CLIPS'),
+    ('song 1:1\ntap HOME\ntap HOME\nexpect page Song\nturn K3 -1', 'fractional'),
+    ('song 1:1\ntap HOME\nexpect page Arrange\npress HOME\nturn K3 4\nrelease HOME', 'pickup'),
+]
+
+
+def same_project(a, b, music):
+    # Two projdumps of one build: every byte but the save counter (settings rsv[4..7]).
+    count = music + 36
+    assert len(a) == len(b) > count + 4 and a[:count] == b[:count] and a[count + 4:] == b[count + 4:]
+
+
+def companions(public, work, helper):
+    # Lossless saves need no companion; the upstream file alone is the whole project.
+    plain, extra, lost = export.split((work / 'private.loom8').read_bytes(), helper)
+    assert extra is None and not lost and plain == export.convert((work / 'private.loom8').read_bytes(), helper)
+    assert import_upstream.join(plain, None) == plain
+    for k, (script, reason) in enumerate(GUARDS + [('favorite', 'favorites')]):
+        if script == 'favorite':
+            # A library object the exporter can't read (its records are the fork's): companion only.
+            parts, flags, _ = export.read_backup((work / 'private.loom8').read_bytes())
+            parts[26] = b'library'
+            source = export.backup.build(parts.items(), flags, b'LM8B', 4)
+        else:
+            simulate(FORK, work, 'projnew\n' + script + '\nwait 300\n' + save('private-only'))
+            simulate(FORK, work, load('private-only', 'loom8') + 'projdump original')
+            source = (work / 'private-only.loom8').read_bytes()
+        source = export.backup.join(source, [('LSMP', bytes(range(256)))])
+        up, extra, lost = export.split(source, helper)
+        assert extra and any(reason in what for what in lost), (reason, lost)
+        assert struct.unpack_from('<HH', up, 4) == (2, 24) and export.backup.split(up)[1] == [('LSMP', bytes(range(256)))]
+        assert [tag for tag, _ in export.backup.split(extra)[1]] == [export.PAIR]  # samples stay in the upstream file
+        (work / f'flat{k}.loom8').write_bytes(export.backup.split(up)[0])
+        # Upstream restores the nearest equivalent and saves it again.
+        simulate(public, work, load(f'flat{k}', 'loom8') + 'expect projslot 2\n' + save(f'flat-returned{k}'))
+        # The fork gets its original back, samples from the upstream file.
+        whole = import_upstream.join(up, extra)
+        assert whole == source, 'companion did not restore the original'
+        (work / f'joined{k}.loom8').write_bytes(export.backup.split(whole)[0])
+        if script != 'favorite':
+            simulate(FORK, work, load(f'joined{k}', 'loom8') + 'projdump joined')
+            same_project((work / 'original').read_bytes(), (work / 'joined').read_bytes(), 72140)
+        # A companion is tied to its upstream file: a changed or different one is refused.
+        changed = export.convert((work / f'flat-returned{k}.loom8').read_bytes(), helper)
+        try:
+            import_upstream.join(changed, extra)
+        except ValueError as e:
+            assert 'different or since-changed' in str(e)
+        else:
+            raise AssertionError('stale companion accepted')
+    print('PASS fork-only data: upstream restores the upstream file, the fork its companion; stale companions refused')
+
+
 def refused(data, helper, reason):
     try:
         export.convert(data, helper)
@@ -183,13 +240,7 @@ expect lock 3 1 5 e1 48
 
 
 def guards(work, helper):
-    for script, reason in [
-        ('pat 2 1 16 15', 'private scale'),
-        ('modpat 1 16 11', 'private scale'),
-        ('track 1\ntap SEQ\nspin ALGO 8\nturn ALGO 1\nexpect page Clips\ntapkey w0', 'CLIPS'),
-        ('song 1:1\ntap HOME\ntap HOME\nexpect page Song\nturn K3 -1', 'fractional'),
-        ('song 1:1\ntap HOME\nexpect page Arrange\npress HOME\nturn K3 4\nrelease HOME', 'pickup'),
-    ]:
+    for script, reason in GUARDS:
         simulate(FORK, work, 'projnew\n' + script + '\nwait 300\n' + save('unsupported'))
         refused((work / 'unsupported.loom8').read_bytes(), helper, reason)
     data = (work / 'private.loom8').read_bytes()
@@ -209,21 +260,39 @@ def guards(work, helper):
     (work / 'future.bin').write_bytes(unknown)
     simulate(FORK, work, load('future', 'bin') + 'expect projslot 0')
     refused(unknown, helper, 'unsupported format 41')
-    print('PASS private-only features, SD sections, library, future formats and corrupted inputs refused')
+    print('PASS strict export: private-only features, SD sections, library, future formats and corrupted inputs refused')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('upstream_host', type=Path, help='68b855f app/build/host/loom_host')
-    public = parser.parse_args().upstream_host.resolve(strict=True)
-    assert not public.samefile(FORK), 'supply a separate upstream simulator'
+    parser.add_argument('upstream_host', type=Path, nargs='?',
+                        help='upstream app/build/host/loom_host (default: build upstream/main in a temporary folder)')
+    given = parser.parse_args().upstream_host
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
-        helper = export.compile_helper(work)
-        roundtrips(public, work, helper)
-        legacy(public, work, helper)
-        samples(public, work, helper)
-        guards(work, helper)
+        if given:
+            public = given.resolve(strict=True)
+        else:
+            built = subprocess.run([ROOT / 'tests/host/upstream_build.sh', work / 'upstream'],
+                                   capture_output=True, text=True)
+            if built.returncode == 2:
+                print('SKIP upstream interchange:', built.stderr.strip())
+                return
+            if built.returncode:
+                subprocess.run([ROOT / 'tests/host/upstream_build.sh', '--clean', work / 'upstream'])
+                raise SystemExit(f'upstream build failed: {built.stderr[-2000:]}')
+            public = Path(built.stdout.strip())
+        assert not public.samefile(FORK), 'supply a separate upstream simulator'
+        try:
+            helper = export.compile_helper(work)
+            roundtrips(public, work, helper)
+            legacy(public, work, helper)
+            samples(public, work, helper)
+            guards(work, helper)
+            companions(public, work, helper)
+        finally:
+            if not given:
+                subprocess.run([ROOT / 'tests/host/upstream_build.sh', '--clean', work / 'upstream'])
 
 
 if __name__ == '__main__':
