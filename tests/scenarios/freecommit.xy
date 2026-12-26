@@ -1,6 +1,12 @@
 # free play, REC tapped: the keys only try a chord; REC writes the last one played (held, or let go) at the red cursor
 # step, in the Step Entry velocity, and moves the cursor on. Free play stays on. REC held + OCT moves the cursor.
 wait 300
+oldstart
+knob 1 engine bellows
+knob 2 engine jacquard
+preset 2 digital ep
+knob 2 vmode poly
+knob 3 engine kit
 turn ALGO 1
 expect trk 2
 tap EDIT

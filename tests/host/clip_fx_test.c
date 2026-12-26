@@ -97,13 +97,13 @@ int main(void)
                 assert(!usb_ch[i][c]);
     }
     assert(eng_clip_fx && ftell(usb_rec_f) == (long)(176 * sizeof usb_ch));
-    engine_key(0, 60, 1, 100);
+    engine_key(1, 48, 1, 100);                 /* T2's sub (T1 is the kit) */
     int track = 0;
     for (int b = 0; b < 24; ++b) {
         render_blocks(1);
         for (unsigned i = 0; i < APP_BLOCK; ++i) {
-            track |= usb_ch[i][2];
-            for (int c = 3; c < 10; ++c)
+            track |= usb_ch[i][3];
+            for (int c = 4; c < 10; ++c)
                 assert(!usb_ch[i][c]);
         }
     }

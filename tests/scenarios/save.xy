@@ -1,6 +1,5 @@
 # save and reboot: the beat, the tempo and the selected track survive
 wait 200
-bpm 120
 tapkey w0
 tapkey w4
 tap HOME
@@ -12,16 +11,10 @@ tap SAVE
 expect dirty 0
 wait 40
 shot saved.png
-# Resume this song instead of opening the default fresh project.
-tap GLO
-tap SEL
-row NEW ON BOOT
-turn ALGO -1
-wait 100
 reboot
 wait 300
-expect note 1 1 1 60
-expect note 1 1 5 60
+expect note 1 1 1 1
+expect note 1 1 5 1
 expect tempo 130
 expect dirty 0
 press SAVE
@@ -30,7 +23,7 @@ release SAVE
 wait 100
 shot save_slot.png
 tap GLO
-turn SELECT 7
+turn SELECT 4
 tap SEL
 wait 40
 shot setup_list.png

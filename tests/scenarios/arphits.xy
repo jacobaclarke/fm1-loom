@@ -2,7 +2,6 @@
 # kept with the project; HOME + the knob puts either back; another player takes no hits along
 wait 300
 knob 1 engine kit                    # (this fork starts new projects on bellows: upstream's kit on track 1)
-bootlast                             # (and a reboot resumes it, as upstream's)
 master 0
 bpm 120
 turn ALGO 1

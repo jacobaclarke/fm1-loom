@@ -1,5 +1,11 @@
 # The red cursor is after the last note. Two REC gestures edit the same lock.
 wait 300
+oldstart
+knob 1 engine bellows
+knob 2 engine jacquard
+preset 2 digital ep
+knob 2 vmode poly
+knob 3 engine kit
 spin ALGO 1
 notes 2 1 3 4 100 60
 param 2 e1 3

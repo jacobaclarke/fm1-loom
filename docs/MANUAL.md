@@ -473,7 +473,7 @@ To write a lock at the red step-record cursor, tap **REC** while stopped to ente
 
 ### The record settings
 
-A new project starts at **90 BPM**, with **CLICK = rec only** (silent on ordinary playback) and **QUANT = 0%** on every pattern. Opening a saved project restores its own settings.
+A new project starts at **120 BPM**, with **CLICK = rec only** (silent on ordinary playback), **QUANT = 100%** and notes half a step long on every pattern. Opening a saved project restores its own settings.
 
 On an instrument track, hold **REC** while stopped to change how recording works. During playback, holding **REC** on that track records instead. For audio, see [Sing with the backing tracks](#sing-with-the-backing-tracks).
 
@@ -1538,15 +1538,13 @@ LOOM-8 saves by itself a few seconds after you stop. It waits until it's quiet, 
 
 You have three projects. To see them, press **GLO**, press **SEL** and choose PROJECTS. Choose one to load it, or choose an empty one to start something new there. Stop the music first.
 
-By default LOOM-8 starts a fresh project in the first free slot. Booting alone does not save it. If all slots are full, use SAVE TO to choose a destination. To resume the last project saved or loaded instead, turn **GLO → SEL → SETTINGS → PLAYING → NEW ON BOOT** off. Change this while stopped with a slot open to save the setting immediately.
+At power-on LOOM-8 opens the project you saved or loaded last.
 
 To delete a project, choose it in PROJECTS, press **REC**, then press **SEL** to confirm or **HOME** to keep it. You can't undo this. If you delete the project you have open, LOOM-8 opens the one you used last, or starts a new one if there are no others.
 
 To save a copy in another place, choose SAVE TO. You can also hold **SAVE** on Steps, Arrange or Mix and press white key 1, 2 or 3.
 
-By default, NEW PROJECT and empty slots start with the Bellows jazz organ on T1, Jacquard’s digital ep wavetable on T2 and the Loom kit on T3. T4 to T8 get a random pad, lead, keys, effect and pluck, bell or voice. RANDOMIZE T2 TO T8 keeps your patterns and mix but replaces the sounds on T2 and T3 too. A project saves every knob as you left it, not the preset it came from.
-
-Under **SETTINGS → PLAYING**, **NEW TEMPO**, **NEW QUANT** and **NEW NOTE LENGTH** set the defaults for future projects, independently of NEW ON BOOT. Turn ALGORITHM right for the stock choice (120 BPM, 100%, half a step) or left for the customized choice (90 BPM, 0%, one step). These settings do not change the timing of the open project. **NEW COUNT-IN** sets **off** or **1 bar** for note recording in future projects. Hold **REC** and turn **2** to change **COUNT** for the current project, without changing the default. As with NEW ON BOOT, change these while stopped with a slot open to save immediately.
+NEW PROJECT and empty slots start at 120 BPM with the Loom kit on T1 and Knit's sub on T2. T3 to T8 get a random pad, lead, keys, effect and pluck, bell or voice. RANDOMIZE T2 TO T8 keeps your patterns and mix but replaces the sounds. A project saves every knob as you left it, not the preset it came from. Hold **REC** and turn **2** to change **COUNT** for the current project.
 
 To save only when you say so, turn AUTOSAVE off in [the settings](#settings), under PLAYING.
 

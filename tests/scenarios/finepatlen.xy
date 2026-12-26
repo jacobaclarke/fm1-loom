@@ -42,11 +42,6 @@ release HOME
 expect page Steps
 expect plen1 163
 projsave 1 exact
-tap GLO
-tap SEL
-row NEW ON BOOT
-turn ALGO -1
-wait 100
 reboot
 wait 400
 expect plen1 163

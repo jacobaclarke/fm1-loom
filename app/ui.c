@@ -5611,17 +5611,6 @@ static void list_change_do(int32_t e)
         if (list_reset(id))
             return;
     }
-    if (id >= A_NEW_TEMPO && id <= A_NEW_LENGTH) {
-        unsigned bit = NEW_STOCK_TEMPO << (id - A_NEW_TEMPO);
-        unsigned value = d > 0 ? proj.new_stock | bit : proj.new_stock & ~bit;
-        if (value != proj.new_stock) {
-            proj.new_stock = (uint8_t)value;
-            proj.rsv[9] |= NEW_PREFS_VALID;
-            mark_dirty();
-            if (!playing() && proj_slot < NPROJ) save_project(proj_slot);
-        }
-        return;
-    }
     for (uint32_t i = 0; i < sizeof BIT_SET / sizeof BIT_SET[0]; i++)
         if (BIT_SET[i].id == id) {
             const bit_set_t *b = &BIT_SET[i];
@@ -5632,7 +5621,7 @@ static void list_change_do(int32_t e)
             if (id == A_LOOP_FREE)
                 seq.loop_free = (uint8_t)((proj.rsv[2] & LOOP_FREE) != 0);
             mark_dirty();
-            if ((id == A_AUTOSAVE || id == A_NEW_BOOT || id == A_NEW_COUNT) && !playing() && proj_slot < NPROJ)
+            if (id == A_AUTOSAVE && !playing() && proj_slot < NPROJ)
                 save_project(proj_slot);
             return;
         }

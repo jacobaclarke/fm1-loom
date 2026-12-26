@@ -16,14 +16,8 @@
 extern const int16_t SYNC_MS[16];
 #define AUD_ALWAYS 4u                            /* proj.rsv[9]: AUDITION on, 8: off; neither: when stopped (pages.c audition) */
 #define AUD_NEVER 8u
-#define NEW_PREFS_VALID 64u                     /* rsv[9]: former swing byte now stores template preferences */
-/* Bit 0 was the retired sound-layout preference; keep the timing bits stable. */
-#define NEW_STOCK_TEMPO 2u
-#define NEW_STOCK_QUANT 4u
-#define NEW_STOCK_LENGTH 8u
-#define BOOT_LAST 16u                           /* rsv[9]: zero starts fresh, including on upgrade */
+#define NEW_PREFS_VALID 64u                     /* rsv[9]: the former swing byte (new_stock) holds SYNC */
 #define HELP_CARDS_OFF 32u                      /* rsv[9]: show help on a long press unless switched off */
-#define NEW_COUNT_ONE 128u                      /* rsv[9]: start new projects with a one-bar count-in */
 #include "plat.h"
 #include "diag.h"                             /* LOOM_DIAG: the diagnostics, development builds only */
 #include "seq/pattern.h"
@@ -412,7 +406,7 @@ typedef struct {
                                          * [4..7] the save count (project.c: the slot saved or loaded last opens at
                                          * power-on); [8] the scenes used, written by every save (GLO's list shows
                                          * it without unpacking the patterns); [9] bits: 1 DRIVE_USB, 2 USB_HOST_ON,
-                                         * 4 AUD_ALWAYS, 8 AUD_NEVER, 16 BOOT_LAST, 32 HELP_CARDS_OFF */
+                                         * 4 AUD_ALWAYS, 8 AUD_NEVER, 16 reserved (former NEW ON BOOT), 32 HELP_CARDS_OFF */
     uint8_t master[NMS];                /* fx.h MS_*: format 4's twelve end where these sixteen end (MS_NMS29; the
                                          * slot's five more since 30, MS_NMS30; the filter's four since 31) */
     trk_t trk[NALLTRK];

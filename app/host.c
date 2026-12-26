@@ -956,7 +956,7 @@ static int cuts_kept(const cuts_t *want, const char *what, int a)   /* (cutsweep
 }
 static void cuts_sweep(void)
 {
-    static const uint8_t NOT[] = {A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_PASTE_SOUND, A_SAVE_PRESET, A_NEW_PROJ, A_USB_AUDIO, A_SAVE_TO, A_AUTOSAVE, A_NEW_BOOT, A_SAVE_KIT,
+    static const uint8_t NOT[] = {A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_PASTE_SOUND, A_SAVE_PRESET, A_NEW_PROJ, A_USB_AUDIO, A_SAVE_TO, A_AUTOSAVE, A_SAVE_KIT,
                                   A_USB_HOST, A_BT_MIDI, A_BT_DEVICE, A_BT_DEV, A_BT_DISCONNECT, A_LARGE_TYPE, A_THEME, A_CPU,
 #if FM1B_MAPPS
                                   A_REC_SAMPLE,
@@ -2261,6 +2261,17 @@ static int song_cmd(const char *cmd)
     char buf[512], *w[80];
     int n = words(buf, w, 80), t, k;
     host_env();
+    if (!strcmp(cmd, "oldstart")) {                 /* oldstart: the fork's former pattern defaults (90 BPM, QUANT 0%,
+                                                     * one-step notes) for tests written for them */
+        proj.tempo_x10 = 900;
+        for (int t = 0; t < NSEQT; t++)
+            for (int q = 0; q < NPATT; q++) {
+                pats.pat[t][q].quant = 0;
+                pats.pat[t][q].nlen = 100;
+            }
+        project_apply();
+        return;
+    }
     if (!strcmp(cmd, "knob")) {                     /* knob T PARAM VALUE (a name of words: "filter free") */
         static char val[80];
         if (n < 4)
@@ -2809,8 +2820,6 @@ static int song_cmd(const char *cmd)
             host_die("riser SLOT 0|1|2|4 [cut|beat|bar|2bars]", "");
         pats.song.slot[k].rise = (uint8_t)(b == 4 ? 3 : b);
         slot_tail_set(&pats.song.slot[k], tl < 0 ? 0 : tl);
-    } else if (!strcmp(cmd, "bootlast")) {          /* bootlast: a reboot resumes the last project, as upstream's does */
-        proj.rsv[9] |= BOOT_LAST | NEW_PREFS_VALID;
     } else if (!strcmp(cmd, "songcut")) {           /* songcut SLOT 0..3: the cut at the end of song slot SLOT (from 1): off, 1, 2 beats, a bar */
         int k = n > 2 ? atoi(w[1]) - 1 : -1;
         if (k < 0 || k >= pats.song.len || pats.song.slot[k].rise || atoi(w[2]) < 0 || atoi(w[2]) >= NCUT)
@@ -3071,7 +3080,6 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     } else if (!strcmp(cmd, "cardfixture")) {       /* upstream streaming cases: kit on T1, melodic T3, resume last */
         project_defaults();
         proj.tempo_x10 = 1200;
-        proj.rsv[9] |= BOOT_LAST | NEW_PREFS_VALID;
         project_apply();
         after_load();
     } else if (!strcmp(cmd, "cardcheck")) {         /* cardcheck: the slots' files read again (as at boot) */

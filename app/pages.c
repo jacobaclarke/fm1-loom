@@ -464,8 +464,8 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_DU
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2,
        A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, A_RISE, A_TAIL, A_DEL_BAR, A_CLEAR_STEP,
-       A_AUDITION, A_METER, A_CLEAR_SOUND, A_KNOTE, A_SYNC, A_NEW_BOOT, A_HELP_CARDS, A_NEW_TEMPO, A_NEW_QUANT, A_NEW_LENGTH,
-       A_ENTRY_VEL, A_FIXED_VEL, A_NEW_COUNT, A_LOOP_BAR, A_CUT,
+       A_AUDITION, A_METER, A_CLEAR_SOUND, A_KNOTE, A_SYNC, A_HELP_CARDS,
+       A_ENTRY_VEL, A_FIXED_VEL, A_LOOP_BAR, A_CUT,
 #if FM1B_USB_DRIVE
        A_CARD,                                      /* (LOOM-8 SD: CARD, with USB PORT host) */
 #endif
@@ -499,7 +499,7 @@ static int pick_sets(int a)
     PS_BIT(A_MOD_TRK, w) | PS_BIT(A_MOD_PG, w) | PS_BIT(A_MOD_KNOB, w) | PS_BIT(A_MOD_KIND, w) | \
     PS_BIT(A_MOD_TTRK, w) | PS_BIT(A_MOD_TPG, w) | PS_BIT(A_MOD_TKNOB, w) | PS_BIT(A_K1LEVEL, w) | \
     PS_BIT(A_KSWTO, w) | PS_BIT(A_METER, w) | PS_BIT(A_LOOP_LEAD, w) | PS_BIT(A_RISE, w) | PS_BIT(A_TAIL, w) | \
-    PS_BIT(A_NEW_BOOT, w) | PS_BIT(A_AUDITION, w) | PS_BIT(A_SLOT_X1, w) | PS_BIT(A_SLOT_X2, w) | PS_BIT(A_SLOT_X3, w) | \
+    PS_BIT(A_AUDITION, w) | PS_BIT(A_SLOT_X1, w) | PS_BIT(A_SLOT_X2, w) | PS_BIT(A_SLOT_X3, w) | \
     PS_BIT(A_SLOT_X4, w) | PS_BIT(A_ME_TGT1, w) | PS_BIT(A_ME_SUS1, w) | PS_BIT(A_ME_LOOP1, w) | \
     PS_BIT(A_ME_TGT2, w) | PS_BIT(A_ME_SUS2, w) | PS_BIT(A_ME_LOOP2, w) | PS_BIT(A_KNOTE, w) | PS_BIT(A_SYNC, w) | \
     PS_BIT(A_CUT, w) | PS_BIT(A_BT_AUDIO, w) | PS_BIT(A_BT_MIDI, w) | \
@@ -508,7 +508,6 @@ static int pick_sets(int a)
 #undef PS_WORD
 #undef PS_CARD
 #undef PS_BIT
-    if (a >= A_NEW_TEMPO && a <= A_NEW_COUNT) return 1;
     return (unsigned)a < NACTIONS && (M[(unsigned)a >> 5] >> (a & 31) & 1u);
 }
 /* a MIDI track's eight rows of A_MIDI_CC: each knob's CC (ui.c list_midi_knob reads the digit back) */
@@ -4774,9 +4773,7 @@ static const bit_set_t BIT_SET[] = {
     {A_MOD_VIEW,   3, MOD_VIEW_OFF,  1, S_OFF,           S_ON_2},
     {A_AUTOSAVE,   2, AUTOSAVE_OFF,  1, S_OFF,           S_ON_2},
     {A_LOOP_FREE,  2, LOOP_FREE,     0, S_BACK_IN_TIME,  S_WHERE_IT_LEFT},
-    {A_NEW_BOOT,   9, BOOT_LAST,     1, S_OFF,           S_ON_2},
     {A_HELP_CARDS, 9, HELP_CARDS_OFF, 1, S_OFF,          S_ON_2},
-    {A_NEW_COUNT,  9, NEW_COUNT_ONE,  0, S_OFF,          S_1_BAR},
 };
 /* SWITCH SCENES AT: when a scene's key lands (engine.h SCENE_*), in the list's order */
 static const uint8_t SCENE_AT[4] = {SCENE_BAR, SCENE_BARS2, SCENE_BARS4, SCENE_END};
@@ -5518,16 +5515,11 @@ static void list_settings(int sm)
         list_pick_b(A_LARGE_TYPE, !large_type() ? S_OFF : loom_l ? S_ON_2 : S_ON_REINSTALL);
         list_two(large_type());
         list_bit_sets(4, 1);                         /* SHOW MODULATION */
-        list_bit_sets(8, 1);                         /* HELP CARDS */
+        list_bit_sets(7, 1);                         /* HELP CARDS */
         break;
     case SM_PLAYING:
         list_bit_sets(5, 2);
         list_pick(A_AUDITION, AUDITION_TEXT[audition()]);
-        list_bit_sets(7, 1);                         /* NEW ON BOOT */
-        list_pick(A_NEW_TEMPO, proj.new_stock & NEW_STOCK_TEMPO ? "120 BPM" : "90 BPM");
-        list_pick(A_NEW_QUANT, proj.new_stock & NEW_STOCK_QUANT ? "100%" : "0%");
-        list_pick(A_NEW_LENGTH, proj.new_stock & NEW_STOCK_LENGTH ? "1/2 auto" : "1 auto");
-        list_bit_sets(9, 1);                         /* NEW COUNT-IN */
         break;
     case SM_ADVANCED:                                /* (a debug build's: releases run at 360 MHz, project.c) */
         if (DEBUG_BUILD) {                           /* the CPU's clock from the next start (project.c app_cpu_396): as

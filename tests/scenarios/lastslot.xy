@@ -1,10 +1,5 @@
-# With NEW ON BOOT off, power-on opens the project saved or loaded last (the save count in its settings: project.c)
+# Power-on opens the project saved or loaded last (the save count in its settings: project.c)
 wait 300
-tap GLO
-tap SEL
-row NEW ON BOOT
-turn ALGO -1
-wait 100
 reboot
 wait 300
 bpm 120

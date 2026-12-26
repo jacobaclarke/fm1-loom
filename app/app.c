@@ -116,30 +116,6 @@ static void res_load(void)
 #if LOOM_CARD
 static uint8_t boot_none;                           /* the flash had no project at power-on (card_up) */
 #endif
-/* Boot reads the last project's device preferences, never edits its music. */
-static void boot_free_slot(void)
-{
-    proj_slot = PROJ_NOSLOT;
-    for (int s = 0; s < NPROJ; s++) {
-#if LOOM_CARD
-        if (project_away(s) || lproj_head(s, io_buf, 4) >= 0)
-#else
-        if (plat_store_size(OBJ_SLOT(s, 0)) > 4)  /* keep even unsupported formats */
-#endif
-            continue;
-        proj_slot = (uint8_t)s;
-        break;
-    }
-}
-static void boot_project(void)
-{
-    if (proj.rsv[9] & BOOT_LAST)
-        return;
-    uint8_t core = proj.one_core;
-    project_new(plat_ms() * 2654435761u ^ count_max);
-    proj.one_core = core;
-    boot_free_slot();                              /* clean until the first edit */
-}
 
 void app_init(void)
 {
@@ -185,7 +161,6 @@ void app_init(void)
     kids_mode = (uint8_t)plat_panel_locked();      /* before audio, MIDI or the 1 kHz key tick starts */
 #endif
     engine_init(&pats, proj_par);
-    boot_project();
     project_apply();
 #ifndef PLAT_HOST
     if (!DEBUG_BUILD)                               /* a release: two cores, unless the second was given up */
@@ -281,11 +256,8 @@ static void card_up(void)                           /* the card (or the USB driv
             engine_transport(0);
             engine_panic();
             project_load(project_last_slot());
-            boot_project();
             after_load();
         }
-        if (proj_slot == PROJ_NOSLOT && !ui_dirty())
-            boot_free_slot();
         boot_none = 0;
         cse_check();
         clib_scan();

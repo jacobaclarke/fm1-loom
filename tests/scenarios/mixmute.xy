@@ -138,11 +138,6 @@ expect amute 4
 # saved with the project, kept over a restart
 projsave 1
 # Resume the saved project rather than creating a new one at boot.
-tap GLO
-tap SEL
-row NEW ON BOOT
-turn ALGO -1
-wait 100
 reboot
 wait 400
 expect mix3 1

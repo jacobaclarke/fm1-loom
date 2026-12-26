@@ -46,14 +46,14 @@ tap EDIT
 wait 100
 turn SELECT 1
 wait 100
-expect page Notes
+expect page Sound
 turn ALGO 10
 wait 100
 expect page Throws
 turn ALGO -10
 wait 100
 expect trk 1
-expect page Notes
+expect page Sound
 # Throws opened by hand: ALGORITHM keeps it, there and back
 tap FX
 wait 100

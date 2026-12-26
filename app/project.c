@@ -452,7 +452,7 @@ static void random_sounds(uint32_t seed, int first_track)
 #ifndef USB_HOST_ON
 #define USB_HOST_ON 0u
 #endif
-#define DEV_BITS9 (DRIVE_USB | USB_HOST_ON | AUD_ALWAYS | AUD_NEVER | BOOT_LAST | HELP_CARDS_OFF | NEW_PREFS_VALID | NEW_COUNT_ONE)
+#define DEV_BITS9 (DRIVE_USB | USB_HOST_ON | AUD_ALWAYS | AUD_NEVER | 16u | HELP_CARDS_OFF | NEW_PREFS_VALID)
 static struct { uint8_t theme, bits, bits3, bits9, lights, clock, notes, usb, new_stock; } dev;
 void project_device_get(void)
 {
@@ -488,7 +488,7 @@ _Static_assert(NMS == 25, "a new master value: its default here");
 int project_master_def(int m) { return m >= 0 && m < NMS ? MS_DEF[m] : 0; }
 void project_random_sounds(uint32_t seed) { random_sounds(seed, 1); }
 
-static void init_project(int starter)
+void project_defaults(void)
 {
     static const uint8_t ORDER[NTRK] = {EG_DRUMLINE, EG_KNIT, EG_RAYON, EG_JACQUARD, EG_KNIT, EG_BELLOWS, EG_CANE,
                                         EG_VOILE};
@@ -508,7 +508,7 @@ static void init_project(int starter)
     proj.name[3] = 0;
     proj.entry_mode = ENTRY_PLAYED;
     proj.fixed_vel = ENTRY_DEFAULT_VEL;
-    proj.tempo_x10 = 900;                                 /* new projects start at 90 BPM */
+    proj.tempo_x10 = 1200;
     proj.groove = GR_SWING;                               /* the project's groove type; each track's amount is 0 */
     proj.metronome = SEQ_METRO_REC;                       /* while recording */
     proj.lights = 1;
@@ -522,8 +522,7 @@ static void init_project(int starter)
     proj.trk_sel = 0;
     for (t = 0; t < NTRK; t++) {
         trk_t *tr = &proj.trk[t];
-        static const uint8_t START[] = {EG_BELLOWS, EG_JACQUARD, EG_DRUMLINE};
-        int engine = starter && t < 3 ? START[t] : ORDER[t];
+        int engine = ORDER[t];
         sound_default(tr->par, engine);
         if (engine == EG_DRUMLINE) {
             for (k = 0; k < DL_NSOUND; k++) {
@@ -536,8 +535,6 @@ static void init_project(int starter)
             tr->par[TP_S] = 0;
             tr->par[TP_R] = 64;
             set_name(tr, "kit");
-        } else if (starter && t == 1) {
-            apply_preset(tr, preset_named(engine, "digital ep"));
         } else if (t == 1) {
             apply_preset(tr, preset_named(EG_KNIT, "sub"));     /* knit's round sub under everything */
         } else {
@@ -557,21 +554,10 @@ static void init_project(int starter)
     patterns_init(&pats);
 }
 
-/* Keep the load/format fallback independent of the user's New Project template. */
-void project_defaults(void) { init_project(0); }
 void project_new(uint32_t seed)
 {
-    init_project(1);
-    random_sounds(seed, 3);
-    if (proj.new_stock & NEW_STOCK_TEMPO)
-        proj.tempo_x10 = 1200;
-    if (proj.rsv[9] & NEW_COUNT_ONE)
-        proj.rsv[0] |= 1u;
-    for (int t = 0; t < NSEQT; t++)
-        for (int p = 0; p < NPATT; p++) {
-            if (proj.new_stock & NEW_STOCK_QUANT) pats.pat[t][p].quant = 100;
-            if (proj.new_stock & NEW_STOCK_LENGTH) pats.pat[t][p].nlen = 50;
-        }
+    project_defaults();
+    random_sounds(seed, 1);                       /* upstream's new project: a band of its own each time */
 }
 
 /* ---- validation ----------------------------------------------------------------------------- */
@@ -699,7 +685,7 @@ static void patterns_clamp(void)
             if (tp->groove < -99 || tp->groove > 99)      /* the track's groove amount */
                 tp->groove = 0;
             if (tp->nlen > 100)                           /* the note length, % of a step */
-                tp->nlen = 100;
+                tp->nlen = 50;
             if (tp->quant > 100)
                 tp->quant = 100;
             for (k = 0; k < NSTEP; k++) {

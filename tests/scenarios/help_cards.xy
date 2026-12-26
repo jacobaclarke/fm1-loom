@@ -30,7 +30,7 @@ wait 3500
 expect dirty 0
 reboot
 wait 300
-# A fresh project inherits the setting. Shortcuts and confirmation prompts still work.
+# The reopened project keeps the setting. Shortcuts and confirmation prompts still work.
 expect page Steps
 press REC
 wait 1000
@@ -44,15 +44,8 @@ tapkey b2
 release GLO
 expect mix3 1
 expect page Steps
-tap GLO
-tap SEL
-row PROJ 1
-tap SEL
-expect ask 1
-tap SEL
-wait 200
 expect projslot 1
-# Loading a project saved with help on must not bring it back.
+# Reopening a project saved with help on must not bring it back.
 press SEQ
 wait 1000
 expect helpcard 0

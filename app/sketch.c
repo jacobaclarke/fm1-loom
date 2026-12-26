@@ -211,10 +211,7 @@ static int pi_apply(int t)
     pattern_init(&empty);
     for (int p = 0; p < NPATT; p++) {
         if (p == cur_pat(t) || p == pats.scene[cur_scene()].pat[t] || pi_referenced(t, p)) continue;
-        /* A New Project template can also initialize two fields on every unused pattern. */
         tpat_t *dst = &pats.pat[t][p], before = *dst;
-        if ((proj.new_stock & NEW_STOCK_QUANT) && dst->quant == 100) dst->quant = 0;
-        if ((proj.new_stock & NEW_STOCK_LENGTH) && dst->nlen == 50) dst->nlen = 100;
         int k = 0;
         while (k < NLANE && !pi_mine(&pats.lane[k], t, p)) k++;
         if (k < NLANE || memcmp(dst, &empty, sizeof empty)) { *dst = before; continue; }

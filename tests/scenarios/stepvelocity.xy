@@ -1,5 +1,11 @@
 # Steps > SEL: the project's entry preference. Existing steps, held-step edits and live input are independent.
 wait 300
+oldstart
+knob 1 engine bellows
+knob 2 engine jacquard
+preset 2 digital ep
+knob 2 vmode poly
+knob 3 engine kit
 track 2
 expect page Steps
 listen
