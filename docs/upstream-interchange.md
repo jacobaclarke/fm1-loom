@@ -1,4 +1,4 @@
-# Exchanging LOOM-8 projects with upstream `68b855f`
+# Exchanging LOOM-8 projects with upstream LOOM-8
 
 Keep your original backup. **Do not open a private store directly with upstream**, even if the settings say 40. Older private builds used that number for different pattern layouts: upstream can read the tempo but lose the notes. Use the exporter below instead. It works offline and does not install firmware or write to the instrument.
 
@@ -21,7 +21,9 @@ The exporter checks every slot and fails the entire conversion if any cannot tra
 - The factory sample bank and factory presets are upstream's (17 sample rows, user samples at 17..48), so public projects load unchanged and export unchanged.
 - Private saves of format 168, and untagged private v40 saves with MOD lane timings, were written while the fork had an 18th factory row (Steinway B at 17, user samples at 18..49). On load, and in the exporter, their user-sample references move down by one, and Steinway B becomes the factory piano (row 5). Tracks, drum keys, step locks and MOD pages follow the same mapping; sample data is never touched. In an untagged v40 save, a track's own reference to user sample 32 was out of range before the mapping and falls back to its default. User presets and kits are stored in upstream's presets format and are not remapped: a private one that picked a user sample, or Steinway B, plays the next sample up; pick it again.
 - Every MOD pattern must have one common timing across all its lanes. The exporter uses the actual lane timing, not the default for newly added lanes. It preserves continuation pages and trick conditions.
-- Private-only track/MOD scales, CLIPS rows, scene pickups/trims, AUTO or fractional song slots, and a populated private library have no safe equivalent. Conversion stops rather than muting, flattening or throwing them away. Keep such projects in the fork.
+- Fork-only content has no upstream equivalent: track/MOD scales beyond 1/16, CLIPS rows, scene pickups/trims, AUTO or fractional song slots, MOD patterns whose lanes use different timings, a populated pattern library, and fork preferences (CLIPS count-in, new-project template, help cards, step entry). By default the exporter writes upstream's nearest equivalent into `public.loom8` (nearest shared scale, AUTO as the scene's longest pattern in whole bars, fractional slots as one bar, pickups and trims cleared, CLIPS rows removed, the first lane's MOD timing, no library) and lists each change. It also writes the **companion** `public.loom8clips`: the fork's original backup image, without its sample bank, tagged with the SHA-256 of the upstream image. Upstream never sees the companion. Pass `--strict` to refuse such projects instead.
+- `python3 tools/import_upstream.py public.loom8 back.loom8` rebuilds the fork's original from the pair, using the sample bank in `public.loom8`. It refuses a companion whose upstream file was changed (for example re-saved on upstream); `--upstream-only` takes the upstream file as it is. Without a companion it copies the upstream file, which the fork restores directly. Simulator stores work the same way (`public.binclips`).
+- The device and the backup page still write the fork's own `LM8B` v4 with object 26. Upstream rejects that, so share via the exporter.
 - Use complete standard backups, not SD images or partial restores. Unsupported versions, unknown sections, invalid checksums, inconsistent streams and projects exceeding the target capacity are refused. For pre-39 projects, load and resave in the fork first. The tool expects valid firmware-generated projects; it is not a repair tool.
 
 ## Wire formats
@@ -41,10 +43,6 @@ The new private `LM8B` backup is version 4: the 24 upstream objects plus object 
 
 ## Repeatable cross-build test
 
-Use separate source trees for the fork and upstream `68b855f`, each with its own pinned dependencies. Build each host with `./build.sh --host`. From the fork:
+`tests/run_tests.sh` runs `tests/host/upstream_interchange.py`. With no argument it builds upstream's simulator offline from the `upstream` remote (`tests/host/upstream_build.sh`: detached worktrees of `upstream/main` and its pinned base/bsp in a temporary folder, removed afterwards). It prints `SKIP` if those commits are not fetched. Pass an upstream `app/build/host/loom_host` to use your own.
 
-```sh
-python3 -B tests/host/upstream_interchange.py /absolute/path/to/upstream/app/build/host/loom_host
-```
-
-The test starts fresh simulator processes for the two directions and both containers. It checks notes on multiple pages, MOD, song structure, continuation records, conditional trick playback, legacy imports, refusal cases and a full upstream project dump before and after the round trip (excluding the save counter). No device or network is needed.
+The test starts fresh simulator processes for both directions and both containers. It checks notes on multiple pages, MOD, song structure, continuation records, conditional trick playback, legacy imports, refusal cases and a full upstream project dump before and after the round trip (excluding the save counter). For each kind of fork-only content it checks that upstream restores the exported file, that the companion rebuilds the fork's original byte for byte, and that a stale companion is refused. No device or network is needed.

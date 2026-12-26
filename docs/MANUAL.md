@@ -1574,6 +1574,8 @@ You can also save one project by itself: choose it next to Save. To restore only
 
 From a terminal, use `python3 base/tools/fm1_backup.py backup FILE --magic LM8B` for projects and presets, and `python3 tools/loom_samples.py backup FILE` for samples. Put `restore` in place of `backup` to send them back.
 
+**Sharing with upstream LOOM-8.** This firmware's backups restore here, not on upstream LOOM-8. To give one to upstream, run `python3 tools/export_upstream.py mine.loom8 shared.loom8`. Restore `shared.loom8` on upstream. If the backup uses anything upstream lacks, such as CLIPS, AUTO song slots, pickups, extra scales or the pattern library, the exporter also writes `shared.loom8clips` and lists what upstream gets instead. Keep the two files together. To bring the project back here, run `python3 tools/import_upstream.py shared.loom8 back.loom8` and restore `back.loom8`. Upstream's own backups restore here directly. See [docs/upstream-interchange.md](upstream-interchange.md).
+
 ## Export a song
 
 The export page turns a project into audio on your computer, faster than it plays. Open [the export page](https://charlesvestal.github.io/fm1-loom/export/), press Read from the FM-1, or open a backup. Choose the song or a scene, and then what you want:
