@@ -11,6 +11,20 @@ _Static_assert(SMP_NFROWS == 17 && SMP_NUSER == 32, "review the format 168 sampl
 #define PROJ_FORMAT_STEINWAY 168u          /* private saves with Steinway B at factory row 17 */
 #define STEINWAY_ROW 17u
 #define STEINWAY_PIANO 5u                  /* the factory piano (tools/gen_samples.py) */
+#define STEINWAY_TOP (STEINWAY_ROW + SMP_NUSER)   /* user sample 32 then: one past today's last row */
+
+/* is knob k of a track with parameters p a sample row? */
+static int sample_knob(const uint8_t *p, int k)
+{
+    int e = p[TP_ENGINE];
+    if (e == EG_SAMPLE || e == EG_TULLE || e == EG_SLICE)
+        return k == TP_E1;
+    if (e == EG_DRUMLINE)
+        for (int j = 0; j < NDRUM; ++j)
+            if (k == TP_DRUM(j, DP_K1))
+                return p[TP_DRUM(j, DP_MODEL)] == DM_SAMPLE;
+    return 0;
+}
 
 static void sample_index(uint8_t *v)
 {

@@ -586,6 +586,17 @@ static void keys_fix(uint8_t *p, int dev)
     }
 }
 
+/* after the remap: a row settings_valid let through that was no Steinway-era save's */
+static void sample_settle(settings_t *s)
+{
+    for (int t = 0; t < NTRK; t++) {
+        uint8_t *p = s->trk[t].par;
+        for (int k = 0; k < NTP; k++)
+            if (p[k] == STEINWAY_TOP && sample_knob(p, k))
+                p[k] = tp_info_par(k, p)->def;
+    }
+}
+
 static int settings_valid(settings_t *s)
 {
     int t, k;
@@ -623,6 +634,9 @@ static int settings_valid(settings_t *s)
                 const tp_info_t *i = tp_info_par(k, p);   /* the ranges depend on the player and LFO type */
                 if (k == TP_AP1 && s->format < 38u && p[TP_PLAYER] == PL_ARP)
                     continue;                             /* (the arp's length before its gate: project_load's arp_gate) */
+                if (s->format <= 40u && p[k] == STEINWAY_TOP && sample_knob(p, k))
+                    continue;                             /* (user 32 of a Steinway-era save: until the patterns
+                                                           * say whose it is, sample_settle) */
                 if (i && (p[k] < i->lo || p[k] > i->hi))
                     p[k] = i->def;
             }
@@ -1413,6 +1427,7 @@ int project_load(int slot)
                 bad = 1;
             }
         }
+        sample_settle(&proj);
         patterns_clamp();
     } else {
         bad = 1;

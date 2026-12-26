@@ -236,7 +236,19 @@ expect lock 3 1 5 e1 48
     simulate(FORK, work, load('steinway', 'loom8') + moved)
     (work / 'steinway-public.bin').write_bytes(export.convert(old.with_suffix('.bin').read_bytes(), helper))
     simulate(public, work, load('steinway-public', 'bin', 1) + moved)
-    print('PASS user samples, kit key and step lock round-trip; format 168 Steinway B saves moved to upstream rows')
+    # The same save as the private format 40 wrote it: user 32 (row 49) is past today's last row, and is kept.
+    # (A backup of this build's, its slot 1 replaced by the fixture's as format 40: the CRCs made anew.)
+    store = export.read_store(old.with_suffix('.bin').read_bytes())
+    assert store[2][:8] == b'LOM8\xa8\0\0\0'
+    parts, flags, sections = export.read_backup((work / 'steinway.loom8').read_bytes())
+    parts.update((i, store[i] or b'') for i in range(2, 9))
+    parts[2] = b'LOM8(\0\0\0' + store[2][8:]
+    older = export.backup.join(export.backup.build(parts.items(), flags, b'LM8B', 4), sections)
+    (work / 'older.loom8').write_bytes(older)
+    simulate(FORK, work, load('older', 'loom8', 1) + moved)
+    (work / 'older-public.loom8').write_bytes(export.convert(older, helper))
+    simulate(public, work, load('older-public', 'loom8', 1) + moved)
+    print('PASS user samples, kit key and step lock round-trip; Steinway B saves (168, 40) moved to upstream rows')
 
 
 def guards(work, helper):
