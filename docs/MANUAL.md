@@ -1595,7 +1595,10 @@ With Bluetooth MIDI enabled and LOOM-8 running, the FM-1 shows up as a Bluetooth
 - On a Mac, open Audio MIDI Setup, choose Window > Show MIDI Studio, click the Bluetooth button and connect to it.
 - On an iPhone or iPad, connect from the music app you use. Look for Bluetooth MIDI in its settings.
 
-Use **GLO → SEL → SETTINGS → BLUETOOTH** to set up Bluetooth MIDI. The standard firmware has no Bluetooth audio output. Use the FM-1's speaker, wired headphones, or USB audio. The [separate upstream A2DP build](../BUILDING.md#optional-upstream-a2dp-output) adds headphone and speaker pairing but omits fork-specific features.
+Use **GLO → SEL → SETTINGS → BLUETOOTH** to set up Bluetooth MIDI. The standard firmware has no Bluetooth audio output, because its RAM goes to the Sketchbook link. The [Bluetooth audio edition](../BUILDING.md#bluetooth-audio-edition) (`loom-bta`) swaps the Sketchbook link for headphone and speaker output and keeps everything else; either edition installs over the other and your projects stay.
+
+- **BT AUDIO** (Bluetooth audio edition) turns Bluetooth audio on or off, independently of BT MIDI. It persists across restarts, and the last device reconnects at power-on.
+- **AUDIO DEVICE** (Bluetooth audio edition) shows the device playing. Press **SEL** to open the list: put the headphones in pairing mode, choose the device and press **SEL**. **LOOK AGAIN** searches again; **FORGET** removes a pairing. While streaming, the speaker and headphone jack are silent; use the jack for live playing, since Bluetooth adds latency.
 
 - **BT MIDI** turns Bluetooth MIDI on or off. Turn **ALGORITHM** or press **SEL**. Switching it off ends Bluetooth MIDI connections and stops the FM-1 advertising. It is on by default, and your setting persists across projects and restarts.
 - **MIDI DEVICE** shows the connected controller. Press **SEL** to choose one. If BT MIDI is off, turn it on first.

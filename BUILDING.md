@@ -83,42 +83,25 @@ inlined beside a load, and the image, RAM and pool sizes.
 
 Kids Mode is omitted by default. Prefix a build command with `LOOM_KIDS=1` to include the game, its audio and its persistent panel lock, e.g. `LOOM_KIDS=1 ./build.sh --release 0.37-t3`. Install the resulting package normally. An ordinary build ignores any saved game lock. Use a separate copy of the package if keeping both variants; their filenames are the same.
 
-## Optional upstream A2DP output
+## Bluetooth audio edition
 
-Use this **separate firmware** to listen through Bluetooth headphones or speakers. The default build stays on the
-fork, with Bluetooth MIDI and no Bluetooth audio. Enabling the A2DP stack alone with the fork's features exceeded
-FM-1 SRAM by 30,592 bytes before adding the pairing UI. The selector builds the entire upstream tree instead.
-
-**Back up the device before switching.** Don't assume that projects, presets, kits or favorites round-trip between
-editions. Upstream keeps Bluetooth MIDI (including controller pairing) and ten USB recording channels, but not the
-fork's USB playback, Sketchbook extensions, SMC-PAD integration, MIDI controller auto-reconnect or other fork-only
-changes. This is not an SD, Kids Mode or development build.
-
-Put `--upstream-a2dp` first. With the normal build tools, Python 3.12+ and pi32v2 LLVM 23.1.8-4
-(`FM1B_OPEN_TC` points to its `bin` directory), run:
+Bluetooth audio out (A2DP) needs about 25 KB of SRAM that the standard build spends on the Sketchbook link (the taller
+canvas, USB audio out and the tracks' USB channels). So it is a second build of the same fork:
 
 ```sh
-./build.sh --upstream-a2dp --release 0.37-t3 && ./build.sh --upstream-a2dp --host
+./build.sh --bt-audio && ./build.sh --bt-audio --host
 ```
 
-The selector uses `git archive` on these local commits, never the checked-out files. It doesn't fetch or change
-branches. For a source snapshot or shallow clone, set `LOOM_A2DP_REPO` to the absolute path of a full LOOM-8
-repository with both submodules initialized and these objects available. Missing objects stop the build.
+That makes `app/build/loom-bta.fwsc` (and `app/build/host/loom-bta_host`): everything the standard build has, with
+Bluetooth audio instead of the Sketchbook link. Both have the same package identity and the same project format, so
+either installs over the other and the projects, presets, kits and favourites stay. `tests/run_tests.sh` builds its
+simulator and runs upstream's Bluetooth scenario on it unchanged (`tests/scenarios/bta/`).
 
-- [fm1-loom](https://github.com/charlesvestal/fm1-loom) `68b855fbd844fe1d308ca1afea5926a2be8ba007`
-- [base](https://github.com/charlesvestal/fm1-base) `b38f0492c91aed6a43e5172a44e4ce0c5085af0a`
-- [base/bsp](https://github.com/hugelton/felucca-bsp) `7b1d4cb99dbc1570870c827359c53f8c47fe743d`
-
-Find `loom-upstream-a2dp-0.37-t3.fwsc`, the matching resource and app binaries, `sizes.json` and `firmware.json`
-in `build/upstream-a2dp/`. Keep them separate: the same numeric release has the same package identity as the fork.
-The host build runs upstream's `tests/scenarios/bluetooth.xy` automatically, including discovery, playback state,
-reconnection after reboot and Bluetooth MIDI pairing. Screenshots go in `build/upstream-a2dp/bluetooth/`.
-The simulator uses a stand-in speaker. Verify sound, latency and radio performance on hardware.
-
-To pair, put the headphones in pairing mode. Press **GLO → SEL → SETTINGS → BLUETOOTH → AUDIO DEVICE**,
-choose the device and press **SEL**. Save to reconnect on startup. **BT AUDIO** switches playback independently
-of **BT MIDI**. Use **FORGET** in the device list to remove a pairing. While streaming, the internal speaker
-and headphone jack are silent. For live playing, use the jack instead to avoid Bluetooth latency.
+To pair, put the headphones in pairing mode. Press **GLO → SEL → SETTINGS → BLUETOOTH → AUDIO DEVICE**, choose the
+device and press **SEL**. **BT AUDIO** switches playback independently of **BT MIDI** and is kept over a restart (the
+last device reconnects). **FORGET** in the device list removes a pairing. While streaming, the internal speaker and
+headphone jack are silent; for live playing use the jack (Bluetooth adds latency). Verify sound, latency and radio
+performance on hardware: the simulator uses a stand-in speaker.
 
 ## Tests
 

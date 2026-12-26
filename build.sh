@@ -9,11 +9,6 @@
 #   PYTHON           a Python with Pillow (and libraqm, for the fonts; on macOS Homebrew's)
 set -e
 case $0 in */*) cd -- "${0%/*}";; esac      # (the repository: this script's folder, wherever it is called from)
-# Separate upstream profile: dispatch before exporting any fork-specific flags.
-if [ "${1-}" = --upstream-a2dp ]; then
-    shift
-    exec "${PYTHON:-python3}" tools/upstream_a2dp.py "$@"
-fi
 : "${JIELI_TOOLCHAIN:=$HOME/.jieli/toolchain}" "${AC79_SDK:=$HOME/fw-AC79_AIoT_SDK}"
 # ld.lld (the open toolchain, fm1.toml): strings that end another share its bytes (-O2), and functions of the same code
 # are kept once (--icf=safe: never one whose address is taken, -faddrsig's tables). 3.7 KB of flash (2026-12-04)
