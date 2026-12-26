@@ -39,7 +39,7 @@ midi BLE-DEV 90 3E 64
 midi BLE-DEV 90 56 64
 midi BLE-DEV 80 56 00
 wait 40
-expect page Clip_trim
+expect page Clip_Trim
 expect_out BLE-DEV 90 56 7F
 tap SEQ
 expect clipslot 3

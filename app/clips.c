@@ -2376,7 +2376,7 @@ static __attribute__((noinline)) void clip_pattern_knob(int k, int d, int one)
     }
     int old = k ? clip_feel(row, i, k - 1) : clip_bank(&pats.song, row, i);
     /* Only legacy songs can step left past the dash to recover Local. */
-    int lo = !k && pats.song.clip_default != 1 ? -1 : 0;
+    int lo = !k && song_clip_default(&pats.song) != 1 ? -1 : 0;
     int next = clampi(old + (k ? d : one), lo, !k ? NPATT : k == 1 ? 50 : 100);
     if (next == old) return;
     int index = k ? clip_pattern(scene, i) : scene;
@@ -2384,7 +2384,7 @@ static __attribute__((noinline)) void clip_pattern_knob(int k, int d, int one)
     uint8_t *p = clip_row(index, 1);
     if (!p) return;
     p[40 + 4 * k + clip_col(i)] = (uint8_t)(k ? next : !next ? NPATT + 1 :
-        next < 0 || next == pats.song.clip_default ? 0 : next);
+        next < 0 || next == song_clip_default(&pats.song) ? 0 : next);
     if (!k) {
         scrub_clear();
         clips.visible = NSCENE;

@@ -258,7 +258,7 @@ tap PLAY''', [RUN, HIT, PAUSE, RESUME, STOP])
 frames = check('clip-mix-live', '''tap PLAY
 wait 400
 tap GLO
-expect page Clip_mix
+expect page Clip_Mix
 tapkey w0
 turn K4 -1
 tapkey w0

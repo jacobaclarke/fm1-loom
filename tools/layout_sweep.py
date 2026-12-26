@@ -3,8 +3,8 @@
 """The layout sweep: a simulator script (tests/run_tests.sh runs it) that turns through every page of every track,
 for each engine, every effect in a track's two slots, LFO type, player and filter type, and every effect of FX I, FX II
 and Master FX, and the Slices page (its bank: run_tests.sh cuts-bank-sizes). The
-simulator's layout audit (app/gfx_loom.c) checks each screen drawn: no label clipped, cut to fit, at the screen's
-edge, overlapping another or crossing a box.
+simulator's layout audit (app/gfx_loom.c) checks each screen drawn: no label clipped, cut to fit, past the
+screen's edge, overlapping another or crossing a box.
 The numbers of engines, effects and types are read from the headers, so a new one is swept too.
   tools/layout_sweep.py OUT.xy"""
 import re
@@ -59,7 +59,7 @@ for f in range(NFT):
     L.append(f"knob 2 ftype {f}")
     visit(["ENV"], 3)
 L += ["tap GLO", "tap GLO", "expect page Mix"]
-for page in ("Clip_mix", "Clip_FX_I", "Clip_FX_II", "FX_I"):
+for page in ("Clip_Mix", "Clip_FX_I", "Clip_FX_II", "FX_I"):
     L += ["turn SELECT 1", f"expect page {page}", "wait 40"]
 # every effect on FX I, FX II and Master FX (PRESET: the next)
 L += ["turn PRESET 1", "wait 60"] * NEF

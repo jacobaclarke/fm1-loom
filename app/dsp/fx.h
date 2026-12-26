@@ -92,7 +92,7 @@ enum { MS_EQ_LO, MS_EQ_MID, MS_EQ_HI, MS_CLIP, MS_CTYPE, MS_CAMT, MS_CTONE, MS_C
 #define MS_NMS29 16                   /* (format 29's values: up to MS_LEVEL) */
 #define MS_NMS30 21                   /* (format 30's: up to the slot's extras) */
 typedef struct master master_t;
-/* the master filter (the page Master filter, format 31; three since 33): DJ filters on the drums (MS_DFILT: every
+/* the master filter (the page Master Filter, format 31; three since 33): DJ filters on the drums (MS_DFILT: every
  * kit's pair and its two sends, before they meet the rest: master_group_filter, the engine's), on the melodic group
  * (MS_MELF: the synth tracks' sum and their share of the sends, before the kits add theirs and before the FX returns
  * join it: master_group_filter) and on the whole mix (MS_MFILT: after the returns, the compressor and the pump, before
@@ -140,7 +140,8 @@ int master_room(const master_t *m);                         /* its memory holds 
 float master_pump_ms(int v);                                /* the pump's release, ms */
 /* a hit on pump source src (PB_*), velocity 1..127: the pump drops if it follows src (the audio interrupt) */
 void master_key(master_t *m, int src, int vel, int kit);   /* kit: a kit's hit (only the melodic group ducks) */
-/* perc and mel: the two groups (stereo, in place), summed with the fx returns (added into mel) */
+/* perc and mel: the two groups (stereo, in place), summed with the fx returns (added into mel). mel_l and mel_r are
+ * worked on in place, each its own buffer */
 void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, float *mel_r, float *out_l, float *out_r,
                     uint32_t n);
 /* the profiler's detail (engine.c sets both; 0: not timed): master_process's parts, running totals in master_clock's

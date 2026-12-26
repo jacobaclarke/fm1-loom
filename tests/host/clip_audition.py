@@ -35,7 +35,7 @@ spin K3 -3
 spin K4 {mode}
 wait 1200
 tap EDIT
-expect page Clip_trim
+expect page Clip_Trim
 sysex_log out:{name}.syx
 {commands}
 wait 200
@@ -55,7 +55,7 @@ row Clear Clip C1
 tap SEL
 tap SEL
 wait 2400
-expect page Clip_trim
+expect page Clip_Trim
 shot clip-waveform-cleared.png''', [])
 for name, populated in [('before', True), ('cleared', False)]:
     with Image.open(out / f'clip-waveform-{name}.png') as screen:
@@ -91,7 +91,7 @@ run('live-waveform', f'''sysex f0 7d 4c 43 01 52 f7
  tap SEQ
  expect page Clips
  tap EDIT
- expect page Clip_trim
+ expect page Clip_Trim
  expect cliprec 1
  wait 250
  shot live-waveform-returned.png
@@ -130,7 +130,7 @@ turn ALGO -1
 wait 200
 shot clip-list-edit.png
 row PAN
-tap SEL
+tap HOME
 expect listopen 0
 expect knobnum3 99
 tap SEQ
@@ -144,7 +144,7 @@ wait 200
 shot clip-list-steps.png
 row MODE
 turn ALGO 1
-tap SEL
+tap HOME
 expect knobnum3 2
 expect knobnum4 1
 tap SEQ
@@ -153,13 +153,13 @@ row PATTERN
 row SWING %
 row GATE %
 row USB FX
-tap SEL
+tap HOME
 key w3 down
 tap SEL
 row CHANCE
 row LEVEL
 row PAN
-tap SEL
+tap HOME
 key w3 up
 wait 120
 expect wlight4 0''', [])
@@ -177,7 +177,7 @@ tapkey w0
 tapkey w0
 tap SEL
 expect listopen 1
-tap SEL
+tap HOME
 expect listopen 0''', [HIT, STOP, HIT, STOP, HIT, STOP])
 assert all(f[6] == 0 and f[8] == 42 and f[12:14] == bytes([24, 107]) for f in hits)
 # Continuous motion must be audible before the knob stops. In each 120 ms
@@ -469,7 +469,7 @@ spin K2 1
 wait 100
 shot trim-k2.png
 tap SEL
-tap SEL
+tap HOME
 wait 100
 shot trim-sel.png
 key w1 up
@@ -534,9 +534,9 @@ assert trim_area('clip-held') == trim_area('clip-released')
 for name, held in [('held-take', True), ('released', False)]:
     with Image.open(out / f'clip-{name}.png') as screen:
         rgb = screen.convert('RGB')
-        assert all((min(rgb.getpixel((x, 65))) > 180) == held for x in (149, 150)), name
+        assert all((min(rgb.getpixel((x, 65))) > 180) == held for x in (151, 152)), name  # (the held step's outline; upstream's grid gaps)
         if held:
-            assert len(rgb.crop((153, 49, 165, 59)).getcolors()) > 1, name  # step number stays visible
+            assert len(rgb.crop((155, 49, 167, 59)).getcolors()) > 1, name  # step number stays visible
 locks = [f for f in (out / 'scale-held.syx').read_bytes().split(b'\xf7') if f.startswith(b'\xf0\x7dLC\x01\x12')]
 assert [f[7] for f in locks] == [2]  # once at step 6, not on every underlying clock
 

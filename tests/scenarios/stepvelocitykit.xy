@@ -37,7 +37,7 @@ row VELOCITY
 turn ALGO 1
 row FIXED VEL
 turn ALGO -10
-tap SEL
+tap HOME
 key w0 down
 wait 40
 midi BLE-DEV 90 46 17
@@ -70,7 +70,7 @@ expect page Steps
 tap SEL
 row VELOCITY
 turn ALGO -1
-tap SEL
+tap HOME
 midi BLE-DEV 90 56 22
 wait 40
 midi BLE-DEV 80 56 00

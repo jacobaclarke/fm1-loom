@@ -234,7 +234,7 @@ expect playing 0''', [(PUNCH, 0, 2, 0), (CANCEL, 0, 2, 0), (PUNCH, 10, 4, 0), (C
 peaks = [21, 48, 98, 102, 70, 46, 12, 29, 102, 71, 30, 15] * 8
 run('retry-take', f'''sysex f0 7d 4c 43 01 52 f7
 tap EDIT
-expect page Clip_trim
+expect page Clip_Trim
 tap REC
 {ready}
 wait 700

@@ -370,8 +370,36 @@ uint32_t plat_cycles(void)   /* the profiler's clock: nanoseconds / 10 here (LOO
 /* the store's copy before the current one (storage.c keeps two on the FM-1): kept here beside fm1-base's store */
 static uint8_t store_prev[OBJ_NOBJ][PLAT_STORE_MAX];
 static int store_prev_len[OBJ_NOBJ] = {[0 ... OBJ_NOBJ - 1] = -1};
+/* storecut N: the store's writes after the next N are lost, as when the power goes (cut: till storecut -1), or fail with
+ * the power still on (storecut N fail: the N + 1st alone) */
+static int store_cut = -1, store_cut_fail, store_cut_set;
+static int store_lost(void)
+{
+    if (store_cut < 0)
+        return 0;
+    if (store_cut) {
+        store_cut--;
+        return 0;
+    }
+    if (store_cut_fail)
+        store_cut = -1;
+    return 1;
+}
+int plat_store_revert(uint32_t obj)
+{
+    if (obj >= OBJ_NOBJ || store_prev_len[obj] < 0)
+        return 0;
+    if (store_lost())
+        return -1;
+    memcpy(store[obj], store_prev[obj], (size_t)store_prev_len[obj]);
+    store_len[obj] = store_prev_len[obj];
+    store_prev_len[obj] = -1;
+    return 0;
+}
 int loom_store_save(uint32_t obj, const void *src, uint32_t len)
 {
+    if (store_lost())
+        return -1;
     int n = obj < OBJ_NOBJ ? plat_store_size(obj) : -1, rc;
     if (n > 0) {
         memcpy(store_prev[obj], store[obj], (size_t)n);
@@ -495,7 +523,7 @@ static void mod_target(const char *tw, const char *pw, int *tgt, int *param);
 static const char *const MN[NMS] = {"lo", "mid", "hi", "clip", "color", "camount", "ctone", "cmix", "perc", "mel",
                                     "comp", "pump", "pumpby", "release", "accent", "level", "ck3", "cx1", "cx2",
                                     "cx3", "cx4", "dfilt", "melf", "mfilt", "fres"};   /* (color .. cmix, ck3 .. cx4:
-                                    * the slot, Master FX; dfilt .. fres: Master filter, the drums', the melodic
+                                    * the slot, Master FX; dfilt .. fres: Master Filter, the drums', the melodic
                                     * group's, the mix's, their resonance) */
 /* fm1-base's expect, for LOOM-8's own state with one value */
 /* what a key let go must not leave: the voices still held, the keys, notes and drums the players have down, the notes on
@@ -588,6 +616,15 @@ int app_expect(const char *what, int *got)
         *got = (int8_t)seq.brain_deg;
     else if (!strcmp(what, "glfo"))                 /* the shared LFO now, -100..100 (a pump: -depth at a hit) */
         *got = (int)(engine_glfo_now() * 100.0f);
+    else if (!strcmp(what, "lfocyc") || !strcmp(what, "lfocyc0"))   /* the LFO page's curve: cycles gone by since the last ask,
+                                                     * x10 (lfocyc0: counted from now, always 0) */
+    {
+        static float was;
+        *got = what[6] ? 0 : (int)((lfo_scroll - was) * 10.0f + 0.5f);
+        was = lfo_scroll;
+    }
+    else if (!strncmp(what, "mixbar", 6))           /* mixbarT: track T's meter on the Mix page, its height in pixels */
+        *got = (int)mix_y(wells[(atoi(what + 6) - 1) & 7].db);
     else if (!strcmp(what, "sounding")) {           /* the selected track's lowest note on, as MIDI out has it (0: none) */
         const int trk = sel_trk();
         *got = 0;
@@ -776,6 +813,10 @@ int app_expect(const char *what, int *got)
         *got = (seq.cl_left + bar - 1) / bar;
     } else if (!strncmp(what, "songlen", 7) && atoi(what + 7) > 0 && atoi(what + 7) <= pats.song.len)
         *got = song_slot_six(&pats, atoi(what + 7) - 1, (int)seq_bar_six(&pats));
+    else if (!strcmp(what, "songcut"))              /* in the cut at a slot's end */
+        *got = seq.cut;
+    else if (!strcmp(what, "saveparts"))            /* the objects a save writes: the settings and the patterns' */
+        *got = save_objects();
     else if (!strcmp(what, "used"))                 /* the scenes that exist: bit s-1 for scene s */
         for (int i = *got = 0; i < NSCENE; i++)
             *got |= (pats.scene[i].used != 0) << i;
@@ -1509,6 +1550,17 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
                bad ? ", expected " : "", bad ? b : "");
         host_fails += bad;
         lst.sub = (uint8_t)keep;
+    } else if (!strcmp(what, "label")) {           /* expect label NAME SHOWN: a knob's name as the screen has it
+                                                     * ('_' for a space in both) */
+        char in[LABEL_MAX], nm[LABEL_MAX];
+        snprintf(in, sizeof in, "%s", a);
+        for (char *c = in; *c; c++)
+            *c = *c == '_' ? ' ' : *c;
+        label(in, nm);
+        for (char *c = nm; *c; c++)
+            *c = *c == ' ' ? '_' : *c;
+        printf("%s label %s: %s\n", strcmp(nm, b) ? "FAIL" : "  ok", a, nm);
+        host_fails += strcmp(nm, b) != 0;
     } else if (!strcmp(what, "modvals")) {         /* expect modvals PAT TARGET PARAM N: the steps a MOD lane has values on */
         char pt[16] = {0}, tw[16] = {0}, pn[24] = {0}, v[16] = {0};
         int tg, pm, ln, got = -1;
@@ -1693,7 +1745,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
  *   mst NAME VALUE               a master knob (lo mid hi clip, perc mel comp pump), Master FX's slot (color: the
  *                                effect, a number or its name; camount ctone ck3 its knobs, cmix its mix, cx1..cx4 its
  *                                extras), the out page's list (pumpby kick|t1..t8|metro, release, accent on|off,
- *                                level) or Master filter's (dfilt melf mfilt: the drums', the melodic group's and the
+ *                                level) or Master Filter's (dfilt melf mfilt: the drums', the melodic group's and the
  *                                mix's filters, 64 off; fres their resonance)
  *   groove NAME                  the project's groove type (swing lilt weave ...)
  *   play T NOTE on|off [VEL]     a key on track T (through its player and the conductor), at any octave
@@ -2673,7 +2725,7 @@ static int song_cmd(const char *cmd)
         run_ms(5);
     } else if (!strcmp(cmd, "legacyclips")) {
         /* Simulate projects saved before the reserved song byte selected P1. */
-        pats.song.clip_default = 0;
+        song_clip_default_set(&pats.song, 0);
     } else if (!strcmp(cmd, "rawlane")) {
         lane_t *l = pats.lane;
         while (l < pats.lane + NLANE && l->used)
@@ -2746,7 +2798,7 @@ static int song_cmd(const char *cmd)
             slot_tail_set(&pats.song.slot[pats.song.len], 0);
             pats.song.slot[pats.song.len++].rep = (uint8_t)r;
         }
-    } else if (!strcmp(cmd, "riser")) {             /* riser SLOT RISE TAIL: a riser into song slot SLOT (from 1): RISE
+    } else if (!strcmp(cmd, "riser")) {             /* riser SLOT RISE TAIL: a riser at the end of song slot SLOT (from 1): RISE
                                                      * 0 off, 1, 2, 4 (bars); TAIL cut, beat, bar, 2bars */
         static const char *const TN[NTAIL] = {"cut", "beat", "bar", "2bars"};
         int k = n > 1 ? atoi(w[1]) - 1 : -1, b = n > 2 ? atoi(w[2]) : -1, tl = -1;
@@ -2757,6 +2809,15 @@ static int song_cmd(const char *cmd)
             host_die("riser SLOT 0|1|2|4 [cut|beat|bar|2bars]", "");
         pats.song.slot[k].rise = (uint8_t)(b == 4 ? 3 : b);
         slot_tail_set(&pats.song.slot[k], tl < 0 ? 0 : tl);
+    } else if (!strcmp(cmd, "bootlast")) {          /* bootlast: a reboot resumes the last project, as upstream's does */
+        proj.rsv[9] |= BOOT_LAST | NEW_PREFS_VALID;
+    } else if (!strcmp(cmd, "songcut")) {           /* songcut SLOT 0..3: the cut at the end of song slot SLOT (from 1): off, 1, 2 beats, a bar */
+        int k = n > 2 ? atoi(w[1]) - 1 : -1;
+        if (k < 0 || k >= pats.song.len || pats.song.slot[k].rise || atoi(w[2]) < 0 || atoi(w[2]) >= NCUT)
+            host_die("songcut SLOT 0..3 (a slot without a riser)", "");
+        slot_tail_set(&pats.song.slot[k], atoi(w[2]));
+    } else if (!strcmp(cmd, "songold")) {           /* the song as before 0.44 (song_ends): a slot's riser leads into it; turned at the load */
+        pats.song.ends = 0;
     } else if (!strcmp(cmd, "songloop"))
         pats.song.loop = (uint8_t)(atoi(w[1]) != 0);
     else if (!strcmp(cmd, "mst")) {                 /* mst NAME VALUE (MN: the knobs, then pumpby, release, accent,
@@ -3357,6 +3418,25 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         printf("projdump: pats %u B, proj %u B, proj_par %u B\n", (unsigned)sizeof pats, (unsigned)sizeof proj,
                (unsigned)sizeof proj_par);
     }
+    else if (!strcmp(cmd, "storecut")) {
+        store_cut = atoi(a);
+        store_cut_set = store_cut >= 0;            /* (a save that fails is no error of the scenario then) */
+        store_cut_fail = !strcmp(b, "fail");
+    } else if (!strcmp(cmd, "patnoise")) {         /* patnoise SEED: patterns that pack badly (a project of several parts),
+                                                    * T4's first step the note SEED */
+        uint32_t r = (uint32_t)atoi(a) * 7919u + 1u;
+        for (int t = 0; t < NTRK; t++)
+            for (int p = 0; p < 8; p++)
+                for (int i = 0; i < 16; i++) {
+                    step_t *st = pat_stw(&pats, &pats.pat[t][p], i);
+                    if (!st)
+                        continue;
+                    for (int k = 0; k < 3; k++)
+                        st->note[k] = (uint8_t)(36u + ((r = r * 1103515245u + 12345u) >> 16) % 60u);
+                    st->vel = (uint8_t)(1u + ((r = r * 1103515245u + 12345u) >> 16) % 127u);
+                }
+        pat_stw(&pats, &pats.pat[3][0], 0)->note[0] = (uint8_t)atoi(a);
+    }
     else if (!strcmp(cmd, "projsave")) {           /* projsave SLOT [NAME]: saved into slot 1..3 (as SAVE there) */
         int slot = atoi(a) - 1;
         if (slot < 0 || slot >= NPROJ) {
@@ -3370,7 +3450,9 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         }
         if (save_project(slot) != 0) {
             printf("projsave: slot %s not saved\n", a);
-            exit(2);
+            if (!store_cut_set)
+                exit(2);
+            return 1;
         }
         printf("projsave: slot %d \"%.*s\", %d %% of the slot\n", slot + 1, (int)sizeof proj.name, proj.name, project_mem_pct());
     }

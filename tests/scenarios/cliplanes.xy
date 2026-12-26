@@ -100,7 +100,7 @@ turn ALGO -1
 expect clipslot 11
 # Clip mix gives direct access above bit 15 without affecting lower lanes or writing steps.
 tap GLO
-expect page Clip_mix
+expect page Clip_Mix
 wait 350
 tapkey w9
 wait 100

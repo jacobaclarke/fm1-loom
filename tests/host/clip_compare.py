@@ -800,7 +800,7 @@ tap HOME''')
 assert [f[7] for f in frames if f[5] == LOCK] == [3, 2, 3], frames
 with Image.open(out / 'clip-compare-bars.png') as screen:
     for cell, active in enumerate([1] * 4 + [3] * 4 + [2] * 4 + [3] * 4):
-        x, y = 15 + 29 * (cell % 8), 64 + 50 * (cell // 8)
+        x, y = 15 + 30 * (cell % 8), 59 + 52 * (cell // 8)   # (upstream's Steps grid: 30 x 52 cells)
         bars = [screen.getpixel((x, y + i * 7)) for i in range(4)]
         assert len(set(bars)) == 2 and bars.count(bars[active - 1]) == 1, (cell, bars)
 
@@ -816,7 +816,7 @@ expect foot LOOP_1-16|SEL_confirm_take_16
 shot clip-compare-dense-large.png''', count=16)
 assert not any(f[5] in (PICK, HIT, LOCK, LAUNCH, SEEK, PREVIEW, RUN) for f in frames)
 with Image.open(out / 'clip-compare-dense.png') as screen:
-    bars = [screen.getpixel((15, 59 + 2 * i)) for i in range(16)]
+    bars = [screen.getpixel((15, 55 + 2 * i)) for i in range(15)] + [screen.getpixel((15, 86))]   # (upstream's grid)
     assert len(set(bars[:15])) == 1 and bars[-1] != bars[0], bars
 
 frames = run('compare-use', f'''{enter}

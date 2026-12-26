@@ -1209,6 +1209,49 @@ static void t_song(void)
     printf("ok %s\n", cur);
 }
 
+/* a Song Position Pointer inside a bar: the scene changes at the song's bar line, not a whole bar after the start; with
+ * no song, the metronome's downbeat and a scene cued to the bar come on the bar line too */
+static void t_song_position(void)
+{
+    cur = "song-position";
+    for (int six = 0; six < 32; six += 5) {
+        reset();
+        P.scene[1].used = 1;
+        P.scene[1].pat[0] = 1;
+        pat_stw(&P, &P.pat[0][1], 0)->note[0] = 72;
+        pat_stw(&P, &P.pat[0][1], 0)->vel = 100;
+        P.song.len = 2;
+        P.song.loop = 1;
+        P.song.slot[0].scene = 0;
+        P.song.slot[0].rep = 2;
+        P.song.slot[1].scene = 1;
+        P.song.slot[1].rep = 1;
+        S.song_on = 1;
+        seq_song_position(&S, six);
+        seq_continue(&S);
+        run(40 * L16);
+        CHECK(count(E_ON, 0) >= 1 && on_n(0)->a == 72 && near(on_n(0)->t, (uint32_t)(32 - six) * L16, 32));
+    }
+    for (int cue = 0; cue < 2; cue++) {
+        reset();
+        P.scene[1].used = 1;
+        P.scene[1].pat[0] = 1;
+        pat_stw(&P, &P.pat[0][1], 0)->note[0] = 72;
+        pat_stw(&P, &P.pat[0][1], 0)->vel = 100;
+        S.metronome = SEQ_METRO_ON;
+        seq_song_position(&S, 20);    /* bar 2's fifth sixteenth */
+        seq_continue(&S);
+        run(2 * L16);
+        if (cue)
+            seq_cue_scene(&S, 1, 0);
+        run(20 * L16);
+        CHECK(count(E_METRO, -1) >= 4 && nth(E_METRO, -1, 0)->a == 0 && nth(E_METRO, -1, 3)->a == 1);
+        CHECK(near(nth(E_METRO, -1, 3)->t, 12 * L16, 32));
+        CHECK(!cue || (count(E_ON, 0) >= 1 && on_n(0)->a == 72 && near(on_n(0)->t, 12 * L16, 32)));
+    }
+    printf("ok %s\n", cur);
+}
+
 /* a song slot counts bars of 16 sixteenths, whatever track 1's length: a 64-step pattern on track 1 plays two
  * bars of it under repeats 2, then the next slot (its pattern from the top); a track whose pattern stays goes on */
 static void t_song_bars(void)
@@ -1709,6 +1752,66 @@ static void t_arp(void)
     run(2 * L16 - L16 / 2);
     CHECK(count(E_ON, 0) == 2 && on_n(0)->a == 62 && on_n(1)->a == 62);
     seq_key(&S, 0, 62, 0, 0);
+    /* HITS over STEPS: 3 over 8 plays x..x..x. and the order waits at a rest: C E G, then C on step 9; a new key starts
+     * the rhythm again; as many hits as steps, or none, is every step */
+    for (int c = 0; c < 4; c++) {
+        static const uint8_t AT[6] = {0, 3, 6, 8, 11, 14}, NT[3] = {60, 64, 67};
+        const int all = c == 1 || c == 2;
+        reset();
+        par[0][TP_PLAYER] = PL_ARP;
+        par[0][TP_AP1] = 127;             /* (the longest gate: a rest is still silent) */
+        par[0][TP_P1] = 7;
+        par[0][TP_P3] = 1;
+        par[0][TP_RUP] = c == 1 ? 0 : c == 2 ? 8 : 3;
+        S.player[0].arp_steps = 8;
+        if (c == 3)                       /* (playing: on the grid too) */
+            start();
+        nev = 0;
+        for (int i = 0; i < 3; i++)
+            seq_key(&S, 0, NT[i], 1, 100);
+        run(16 * L16 - L16 / 2);
+        CHECK(count(E_ON, 0) == (all ? 16 : 6));
+        for (int i = 0; i < (all ? 16 : 6) && i < count(E_ON, 0); i++)
+            CHECK(on_n(i)->a == NT[i % 3] && near(on_n(i)->t - on_n(0)->t, (all ? i : AT[i]) * L16, 8));
+        CHECK(count(E_OFF, 0) >= count(E_ON, 0) - (all ? 1 : 0));
+        for (int i = 0; i < 3; i++)
+            seq_key(&S, 0, NT[i], 0, 0);
+        run(2 * L16);
+        nev = 0;
+        seq_key(&S, 0, 60, 1, 100);
+        run(3 * L16 + L16 / 2);
+        CHECK(all || count(E_ON, 0) == (c == 3 ? 1 : 2));
+        seq_key(&S, 0, 60, 0, 0);
+    }
+    /* a chord on a step: the rhythm counts from the step */
+    reset();
+    par[0][TP_PLAYER] = PL_ARP;
+    par[0][TP_P1] = 7;
+    par[0][TP_P3] = 1;
+    par[0][TP_RUP] = 3;
+    S.player[0].arp_steps = 8;
+    note(0, 4, 60, 100);
+    pat_stw(&P, &P.pat[0][0], 4)->note[1] = 64;
+    pat_stw(&P, &P.pat[0][0], 4)->len = 32;    /* 8 steps */
+    start();
+    run(15 * L16);
+    CHECK(count(E_ON, 0) == 3 && near(on_n(1)->t - on_n(0)->t, 3 * L16, 8) && near(on_n(2)->t - on_n(0)->t, 6 * L16, 8));
+    /* a random track's octaves up are no hits on a step locked to the arp */
+    reset();
+    par[0][TP_PLAYER] = PL_RAND;
+    par[0][TP_RUP] = 2;
+    par[0][TP_P1] = 7;
+    par[0][TP_P3] = 1;
+    P.lane[0].used = 1;
+    P.lane[0].trk = 0;
+    P.lane[0].pat = 0;
+    P.lane[0].param = TP_PLAYER;
+    memset(P.lane[0].val, PL_ARP, sizeof P.lane[0].val);
+    note(0, 0, 60, 100);
+    pat_stw(&P, &P.pat[0][0], 0)->len = 32;
+    start();
+    run(8 * L16 - L16 / 2);
+    CHECK(count(E_ON, 0) == 8);
     /* while playing, the first note waits for the grid */
     reset();
     par[0][TP_PLAYER] = PL_ARP;
@@ -4497,7 +4600,7 @@ static void t_meter(void)
     P.song.loop = 0;
     for (int k = 0; k < 4; k++)
         P.song.slot[k].scene = k & 1, P.song.slot[k].rep = k ? 1 : 2;
-    P.song.slot[1].rise = 1;
+    P.song.slot[0].rise = 1;
     S.song_on = 1;
     start();
     run_to(T16(12) + 100);
@@ -5013,9 +5116,9 @@ static void t_song_longest(void)
     /* A legacy start with no length or scale byte stays a sixteenth.
      * Its unused neighbours, even in the same row, default to quarters. */
     CHECK(clip_row_scale(NULL, 0) == TS_4);
-    CHECK(P.song.clip_default == 1);
+    CHECK(song_clip_default(&P.song) == 1 && P.song.ends == SONG_ENDS);
     CHECK(clip_bank(&P.song, NULL, 0) == 1);
-    P.song.clip_default = 0; /* legacy project */
+    song_clip_default_set(&P.song, 0); /* legacy project */
     P.lane[scene].val[8] = 1;
     CHECK(clip_row_scale(P.lane[scene].val, 1) == TS_1);
     CHECK(clip_row_scale(P.lane[scene].val, 2) == TS_4);
@@ -5032,7 +5135,7 @@ static void t_song_longest(void)
     CHECK(song_slot_six(&P, 0, 14) == 33);
     P.lane[scene].val[43] = NPATT + 1; /* '-' bypasses both Local and P1 */
     CHECK(song_slot_six(&P, 0, 14) == 14);
-    P.song.clip_default = 1;
+    song_clip_default_set(&P.song, 1);
     P.lane[bank].pat = clip_base(0, 1);
     P.lane[more].pat = clip_more(P.lane[bank].pat, 1);
     CHECK(song_slot_six(&P, 0, 14) == 14);
@@ -5121,9 +5224,9 @@ static void t_riser(void)
     P.song.slot[1].rep = 1;
     P.song.slot[2].scene = 0;
     P.song.slot[2].rep = 4;
-    P.song.slot[1].rise = 2;          /* 2 bars into slot 2, its tail a bar */
-    slot_tail_set(&P.song.slot[1], 2);
-    P.song.slot[2].rise = 3;          /* 4 bars into slot 3 (back across slot 2, into slot 1), its tail cut */
+    P.song.slot[0].rise = 2;          /* 2 bars into slot 2, its tail a bar */
+    slot_tail_set(&P.song.slot[0], 2);
+    P.song.slot[1].rise = 3;          /* 4 bars into slot 3 (back across slot 2, into slot 1), its tail cut */
     S.song_on = 1;
     start();
     CHECK(rise_is(0, 0, 0, 0) && rise_is(15, 0, 0, 0));
@@ -5138,7 +5241,7 @@ static void t_riser(void)
     CHECK(S.rise_kind == 0);
     /* a tail: slot 2 longer now, a bar of tail from its start */
     P.song.slot[1].rep = 8;
-    P.song.slot[2].rise = 0;
+    P.song.slot[1].rise = 0;
     S.song_pos = 0;
     start();
     CHECK(rise_is(64, 2, 0, 16) && rise_is(79, 2, 15, 16) && rise_is(80, 0, 0, 0));
@@ -6060,8 +6163,113 @@ static void t_mod_master(void)
     printf("ok %s\n", cur);
 }
 
+static int midi_ev_note(int status, int k)
+{
+    for (int i = 0; i < nev; i++)
+        if (ev[i].kind == E_MIDI && ev[i].a == status && !k--)
+            return ev[i].b;
+    return -1;
+}
+
+/* the cut at a song slot's end (#126): a held note ends as it starts, an arp stops, a key still plays, the next slot starts
+ * on time */
+static void t_song_cut(void)
+{
+    cur = "song-cut";
+    for (int c = 0; c < 4; c++) {                 /* no cut; 1 beat; a bar; 1 beat on an arp */
+        const int cut = c == 0 ? 0 : c == 2 ? 3 : 1, from = c == 0 ? 32 : c == 2 ? 16 : 28;
+        int late = 0;
+        reset();
+        P.scene[1] = P.scene[0];
+        P.scene[1].used = 1;
+        if (c == 3) {
+            par[0][TP_PLAYER] = PL_ARP;
+            par[0][TP_AP1] = 64;
+            par[0][TP_P1] = 7;
+            par[0][TP_P3] = 1;
+        }
+        note(0, 0, 60, 100);
+        pat_stw(&P, &P.pat[0][0], 0)->len = 60;   /* (held for the whole bar) */
+        P.song.len = 2;
+        P.song.slot[0].rep = 2;
+        P.song.slot[1].scene = 1;
+        P.song.slot[1].rep = 1;
+        slot_tail_set(&P.song.slot[0], cut);
+        S.song_on = 1;
+        start();
+        run(33 * L16);
+        for (int i = 0; i < nev; i++)
+            if (ev[i].kind == E_ON && ev[i].t > ev[0].t + (uint32_t)from * L16 - 100 && ev[i].t < ev[0].t + 32u * L16 - 100)
+                late++;
+        CHECK(late == 0 || c == 0);
+        CHECK(count(E_ON, 0) >= (c == 2 ? 2 : 3));
+        CHECK(near(on_n(count(E_ON, 0) - 1)->t - on_n(0)->t, 32 * L16, 300));   /* the next slot, on time */
+        if (c == 1)                               /* the note held through the bar: off as the cut starts */
+            CHECK(near(nth(E_OFF, 0, 1)->t - on_n(0)->t, 28 * L16, 300));
+    }
+    printf("ok %s\n", cur);
+}
+
+static void t_heard_octave(void)
+{
+    cur = "heard-octave";
+    /* MIDI 54 and 86 share (note & 31) == 22; both release cleanly in either order */
+    for (int low_first = 0; low_first < 2; low_first++) {
+        reset();
+        par[0][TP_ENGINE] = EG_MIDI;
+        par[0][TP_PLAYER] = PL_OFF;
+        par[0][TP_BRAIN] = 0;
+        seq_key(&S, 0, 54, 1, 100);
+        seq_key(&S, 0, 86, 1, 100);
+        run(10);
+        CHECK(count(E_ON, 0) == 2 && on_n(0)->a == 54 && on_n(1)->a == 86);
+        CHECK(midi_ev_note(0x90, 0) == 54 && midi_ev_note(0x90, 1) == 86);
+        if (low_first) {
+            seq_key(&S, 0, 54, 0, 0);
+            run(10);
+            CHECK(count(E_OFF, 0) == 1 && nth(E_OFF, 0, 0)->tag == on_n(0)->tag && midi_ev_note(0x80, 0) == 54);
+            seq_key(&S, 0, 86, 0, 0);
+            run(10);
+            CHECK(count(E_OFF, 0) == 2 && nth(E_OFF, 0, 1)->tag == on_n(1)->tag && midi_ev_note(0x80, 1) == 86);
+        } else {
+            seq_key(&S, 0, 86, 0, 0);
+            run(10);
+            CHECK(count(E_OFF, 0) == 1 && nth(E_OFF, 0, 0)->tag == on_n(1)->tag && midi_ev_note(0x80, 0) == 86);
+            seq_key(&S, 0, 54, 0, 0);
+            run(10);
+            CHECK(count(E_OFF, 0) == 2 && nth(E_OFF, 0, 1)->tag == on_n(0)->tag && midi_ev_note(0x80, 1) == 54);
+        }
+    }
+    /* Conductor shifts while key 54 is held; key 86 pressed & released must not overwrite 54's heard note */
+    reset();
+    par[0][TP_ENGINE] = EG_MIDI;
+    par[0][TP_PLAYER] = PL_OFF;
+    par[0][TP_BRAIN] = 1;
+    start();
+    seq_key(&S, 0, 54, 1, 100);
+    run(10);
+    CHECK(count(E_ON, 0) == 1);
+    const int p54 = on_n(0)->a;
+    seq_brain_key(&S, 64, 1);         /* +2 degrees while 54 is held */
+    run(10);
+    seq_key(&S, 0, 86, 1, 100);
+    run(10);
+    CHECK(count(E_ON, 0) == 2);
+    const int p86 = on_n(1)->a;
+    CHECK(p54 != p86);
+    seq_key(&S, 0, 86, 0, 0);
+    run(10);
+    CHECK(count(E_OFF, 0) == 1 && nth(E_OFF, 0, 0)->tag == on_n(1)->tag && midi_ev_note(0x80, 0) == p86);
+    seq_key(&S, 0, 54, 0, 0);
+    run(10);
+    CHECK(count(E_OFF, 0) == 2 && nth(E_OFF, 0, 1)->tag == on_n(0)->tag && midi_ev_note(0x80, 1) == p54);
+    printf("ok %s\n", cur);
+}
+
 int main(void)
 {
+    t_heard_octave();
+    t_song_cut();
     t_mod_glide();
     t_mod_lane_time();
     t_groups();
@@ -6127,6 +6335,7 @@ int main(void)
     t_scene();
     t_ghost();
     t_song();
+    t_song_position();
     t_song_bars();
     t_scene_pickup();
     t_song_short();

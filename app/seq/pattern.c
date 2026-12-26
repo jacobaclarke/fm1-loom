@@ -243,7 +243,7 @@ void patterns_init(patterns_t *P)
     P->scene[0].used = 1;             /* scene 1: pattern 1 on every track (pat[] is already 0) */
     P->song.len = 0;
     P->song.loop = 1;
-    P->song.clip_default = 1;
+    P->song.ends = SONG_ENDS;
     modpats_init(P);
 }
 

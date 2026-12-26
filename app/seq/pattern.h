@@ -293,9 +293,9 @@ typedef struct {
 typedef struct {                      /* (two bytes: the scene and the bars in their low bits, as saved before the riser;
                                        * a project without one has the high bits 0) */
     uint8_t scene : 5;                /* 0..NSCENE-1 */
-    uint8_t rise : 2;                 /* a riser into this slot: 0 off, 1 bar, 2 bars, 4 bars (RISE_BARS) */
-    uint8_t tail_hi : 1;              /* its tail after the slot's start (slot_tail): cut, 1 beat, 1 bar, 2 bars */
-    uint8_t rep : 7;                  /* whole bars, a short slot (SONG_BARS + n), or SONG_AUTO */
+    uint8_t rise : 2;                 /* a riser at this slot's end: 0 off, 1 bar, 2 bars, 4 bars (RISE_BARS) */
+    uint8_t tail_hi : 1;              /* its tail into the next slot (slot_tail): cut, 1 beat, 1 bar, 2 bars */
+    uint8_t rep : 7;                  /* whole bars, a short slot (SONG_BARS + n), or SONG_AUTO (fork only) */
     uint8_t tail_lo : 1;
 } song_slot_t;
 _Static_assert(sizeof(song_slot_t) == 2, "a song slot is two bytes in the project");
@@ -317,9 +317,24 @@ typedef struct {
     uint8_t len;                      /* slots used, 0 = empty */
     uint8_t loop;                     /* 1 = loop, 0 = stop at the end */
     uint8_t meter;                    /* the project's time signature (METER_SIX; kept over CLEAR SONG) */
-    uint8_t clip_default;              /* 0: legacy scene-local, 1: numbered P1 */
+    uint8_t ends;                     /* SONG_ENDS: a slot's riser and cut are at its own end; less: a riser was into the
+                                       * slot (before 0.44), turned as the project loads (song_ends). Fork only, never in
+                                       * an upstream-format save: SONG_CLIP_LEGACY (song_clip_default) */
     song_slot_t slot[NSONG];
 } song_t;
+#define SONG_ENDS 2
+#define SONG_CLIP_LEGACY 0x80u        /* CLIPS rows default to their scene's own clips (a project from before P1) */
+static inline int song_clip_default(const song_t *sg) { return sg->ends & SONG_CLIP_LEGACY ? 0 : 1; }
+static inline void song_clip_default_set(song_t *sg, int v)
+{
+    sg->ends = (uint8_t)(v == 1 ? sg->ends & ~SONG_CLIP_LEGACY : sg->ends | SONG_CLIP_LEGACY);
+}
+/* a silence at the end of slot sl (its CUT), only the tails sound: 0 off, 1 beat, 2 beats, 1 bar. It is kept in the
+ * tail's bits of a slot without a riser (a slot has one or the other) */
+#define NCUT 4
+static inline int slot_cut(const song_slot_t *sl) { return sl->rise ? 0 : slot_tail(sl); }
+enum { END_NONE, END_RISER, END_CUT, NENDING };   /* how a slot ends (the Song list's ENDING) */
+static inline int slot_ending(const song_slot_t *sl) { return sl->rise ? END_RISER : slot_tail(sl) ? END_CUT : END_NONE; }
 
 /* a kit hit's own condition and tricks (as a step's: cond, comp / cval, comp2 / cval2); the project keeps the distinct
  * ones (patterns_t hit[]), the LANE_HIT0 lanes point at them. All zero: a free entry (a hit as plain is no entry) */
@@ -386,7 +401,7 @@ static inline int clip_group(int i) { return (i & ~3) * (CLIP_STRIDE / 4); }
 static inline int clip_bank(const song_t *song, const uint8_t *row, int i)
 {
     int n = row ? row[40 + clip_col(i)] : 0;
-    return n ? (n <= NPATT ? n : 0) : song->clip_default == 1 ? 1 : -1;
+    return n ? (n <= NPATT ? n : 0) : song_clip_default(song) == 1 ? 1 : -1;
 }
 static inline int clip_base(int scene, int bank)
 {

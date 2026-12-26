@@ -299,7 +299,13 @@ static void set_tp(int trk, int p, int v)
         return;
     }
     if (p == TP_PLAYER && !is_aux(trk) && !is_drum(trk))   /* another player: keep matching-name knobs */
+    {
         tp_keep_names(trk, 0, 8, p, v, 0);
+        par[TP_RUP] = 0;                         /* (random's oct up, the arp's hits) */
+        engine_set(trk, TP_RUP, 0);
+    }
+    if (p == TP_RUP && !is_aux(trk) && par[TP_PLAYER] == PL_ARP)
+        arp_steps_set(trk, arp_steps(trk));      /* (hits of this firmware's: said so) */
     par[p] = (uint8_t)v;
     if (is_drum(trk) && tp_is_dkey(p) && (p - TP_DRUM0) % DP_N == DP_MODEL) {   /* another model on a key: its
                                                                                 * own knobs from its defaults */
@@ -343,8 +349,6 @@ static void set_tp(int trk, int p, int v)
             par[TP_P1 + i] = SD[i];
             engine_set(trk, TP_P1 + i, SD[i]);
         }
-        par[TP_RUP] = 0;                                             /* (oct up) */
-        engine_set(trk, TP_RUP, 0);
     }
     if (p == TP_LDEST && !is_aux(trk) && par[TP_LX] > tp_info_par(TP_LX, par)->hi) {   /* another module: a control
                                                   * past its last (the synth's extras, #52) from its first */
@@ -5055,10 +5059,16 @@ static __attribute__((noinline)) int knob_reset(int k)
                                  (!is_aux(trk) || pg == P_MIX))) {   /* a track's parameter (as knob_do finds it) */
         if (pg == P_SENDS)
             trk = inst_trk();
+        if (pg == P_PLAYERS3 && k == 3 && !is_aux(trk) && pl_type(trk) == PL_ARP) {
+            undo_sound(trk);
+            arp_steps_set(trk, ARP_STEPS);
+            mark_dirty();
+        }
         p = tp_page_param(pg, k, trk);
-        if (p < 0)
+        if (p < 0 && !(pg == P_PLAYERS3 && k == 3))
             return 1;
-        if (!is_aux(trk) && !is_midi(trk) && (p == TP_LX || p == TP_LDEST) && lfo_aims(proj.trk[trk].par)) {
+        if (p < 0) {                             /* (the arp's STEPS: said below) */
+        } else if (!is_aux(trk) && !is_midi(trk) && (p == TP_LX || p == TP_LDEST) && lfo_aims(proj.trk[trk].par)) {
             const int o = proj.trk[trk].par[TP_LDEST];   /* (the target: the cutoff; the start: on each note) */
             lfo_put(trk, p == TP_LX ? LD_FILTER | (o & LD_FREE) : o & 3, p == TP_LX ? 0 : proj.trk[trk].par[TP_LX]);
         } else
@@ -5203,6 +5213,18 @@ static void knob_do(int k, int32_t e)
         }
         return;
     }
+    if (ui.page == P_PLAYERS3 && k >= 2 && pl_type(trk) == PL_ARP) {   /* its HITS over its STEPS */
+        const int n = arp_steps(trk), h = proj.trk[trk].par[TP_RUP], m = clampi(n + (int)e, 2, ARP_STEPS);
+        if (k == 3) {
+            if (m != n) {
+                undo_sound(trk);
+                arp_steps_set(trk, m);
+                mark_dirty();
+            }
+            return;
+        }
+        e = clampi((h < n ? h : n) + (int)e, 0, n) - h;   /* (hits past the steps play them all: down from there) */
+    }
     p = tp_page_param(ui.page, k, trk);
     if (p < 0)
         return;
@@ -5304,7 +5326,7 @@ static void presets(int32_t e)
                                                   * its groups, the next at its defaults */
         slot_effect(ui.page, 0, d);
         break;
-    case P_FILTER: case P_KITF:                  /* the filter type (a kit: the key's; Kit filter: the bus on / off) */
+    case P_FILTER: case P_KITF:                  /* the filter type (a kit: the key's; Kit Filter: the bus on / off) */
         if (!is_aux(trk)) {
             const uint8_t *par = proj.trk[trk].par;
             int q = ftype_param(trk, ui.page), n = tp_info_par(q, par)->hi + 1;
@@ -5752,13 +5774,22 @@ static void list_change_do(int32_t e)
                                 (uint32_t)((clampi(audition() + d, 0, 2) + 2) % 3) * AUD_ALWAYS);
         mark_dirty();
         break;
-    case A_RISE: case A_TAIL:                    /* the slot picked's riser, its tail */
+    case A_RISE: case A_TAIL: case A_CUT:        /* how the slot picked ends: ENDING, RISER TAIL, LENGTH */
         if (ui.name_slot < pats.song.len) {
             song_slot_t *sl = &pats.song.slot[ui.name_slot];
             undo_arr();
-            if (id == A_RISE)
-                sl->rise = (uint8_t)clampi(sl->rise + d, 0, NRISE - 1);
-            else
+            if (id == A_RISE) {                  /* ENDING: a riser or a cut starts at its shortest */
+                const int e = clampi(slot_ending(sl) + d, 0, NENDING - 1);
+                if (e != slot_ending(sl)) {
+                    sl->rise = e == END_RISER;
+                    slot_tail_set(sl, e == END_CUT);
+                }
+            } else if (id == A_CUT) {            /* LENGTH: the riser's or the cut's */
+                if (sl->rise)
+                    sl->rise = (uint8_t)clampi(sl->rise + d, 1, NRISE - 1);
+                else if (slot_tail(sl))
+                    slot_tail_set(sl, clampi(slot_tail(sl) + d, 1, NCUT - 1));
+            } else if (sl->rise)
                 slot_tail_set(sl, clampi(slot_tail(sl) + d, 0, NTAIL - 1));
             mark_dirty();
         }
@@ -6659,9 +6690,13 @@ static void act_save_kit(int slot)
 static void do_clear_song(void)
 {
     undo_arr();
-    /* Keep the project's meter and CLIPS bank format. */
-    pats.song.len = pats.song.loop = 0;
-    memset(pats.song.slot, 0, sizeof pats.song.slot);
+    {
+        const uint8_t m = pats.song.meter, legacy = pats.song.ends & SONG_CLIP_LEGACY;   /* (the project's time
+                                                  * signature and CLIPS bank default stay) */
+        memset(&pats.song, 0, sizeof pats.song);
+        pats.song.meter = m;
+        pats.song.ends = (uint8_t)(SONG_ENDS | legacy);
+    }
     ui.name_slot = 0;
     mark_dirty();
     say_bb(S_CLEARED, S_SONG);
@@ -7236,7 +7271,7 @@ static int song_slot_edit(int a)
 }
 static void action_run(int a)
 {
-    if (pick_sets(a))                            /* (ALGORITHM sets them; SEL leaves the list) */
+    if (pick_sets(a))                            /* (ALGORITHM sets them) */
         return;
     if (a >= A_PROJ1 && a <= A_PROJ_LAST) {
         act_project(a - A_PROJ1);
@@ -7545,13 +7580,16 @@ static void list_sel(void)
         list_back();
         return;
     }
-    if (lst.row[lst.sel].kind == LK_KNOB || (lst.row[lst.sel].kind == LK_PICK && pick_sets(lst.row[lst.sel].id))) {
-        if (lst.sub)                                 /* (in a submenu: SEL goes back up, as HOME) */
-            list_back();
-        else
-            lst.open = 0;                            /* (a setting or a knob: ALGORITHM changed it; SEL is back) */
+    if (lst.row[lst.sel].two) {                      /* a switch: the other value (#155) */
+        const int r = lst.sel, was = lst.row[r].two;
+        list_change(was == 1 ? 1 : -1);
+        list_build();
+        if (lst.row[r].two == was)                   /* (a knob whose values run the other way) */
+            list_change(was == 1 ? -1 : 1);
         return;
     }
+    if (lst.row[lst.sel].kind == LK_KNOB || (lst.row[lst.sel].kind == LK_PICK && pick_sets(lst.row[lst.sel].id)))
+        return;                                      /* (a setting or a knob: ALGORITHM changes it, HOME goes back: #140) */
     if (lst.row[lst.sel].kind == LK_ACTION && list_key() < 0 && !lst.bt &&
         lst.row[lst.sel].id != A_REMOVE_NOTE && lst.row[lst.sel].id != A_EFFECT)
         held_act = lst.row[lst.sel].id;
@@ -8598,11 +8636,13 @@ static void sp_row(void)
         }
         if (lst.row[i].off)
             sp_cat_b(S_NOT_AVAILABLE);
+        else if (row_opens(i))
+            sp_cat_b(S_MENU);
         else if (lst.row[i].kind == LK_ACTION)
             sp_cat_b(S_ACTION);
-        else if (lst.row[i].kind == LK_MENU)
-            sp_cat_b(S_MENU);
     }
+    if (lst.row[i].two && !lst.row[i].off)
+        sp_cat_b(S_SWITCH);
     sp_cat(", ");
     sp_of(at, n);
 }
@@ -9149,9 +9189,10 @@ void ui_frame(void)
     cc_in_drain();                               /* MIDI in: the CC map, the scenes (midicc.c) */
     sl_tick();                                   /* (a Program Change may have taken the Slices page away) */
     follow_playhead();
-    for (int t = 0; t < NTRK; t++) {             /* each synth track's group and its arp's KEYS */
+    for (int t = 0; t < NTRK; t++) {             /* each synth track's group and its arp's KEYS and STEPS */
         seq.t[t].perc = (uint8_t)(proj.trk[t].rsv[3] >> GRP_SHIFT & 3u);
         seq.player[t].arp_chords = (uint8_t)arp_chords(t);
+        seq.player[t].arp_steps = (uint8_t)arp_steps(t);
     }
     if (pat_no_room) {                           /* a step written with no page free (pattern.c pat_stw): it went nowhere */
         pat_no_room = 0;

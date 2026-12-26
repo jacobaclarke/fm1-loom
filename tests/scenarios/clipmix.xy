@@ -6,7 +6,7 @@ spin ALGO 9
 expect page Clips
 tapkey b10
 tap GLO
-expect page Clip_mix
+expect page Clip_Mix
 expect knobnum4 100
 turn K4 -18
 tapkey w10
@@ -95,7 +95,7 @@ expect solo 0
 release GLO
 expect page Clips
 tap GLO
-expect page Clip_mix
+expect page Clip_Mix
 expect knobnum4 73
 expect wlight2 2
 expect wlight9 0
@@ -132,7 +132,7 @@ expect page Debug
 turn SELECT 1
 expect page Mix
 turn SELECT 1
-expect page Clip_mix
+expect page Clip_Mix
 wait 100
 expect wlight1 0
 expect wlight8 0
@@ -154,7 +154,7 @@ track 1
 tap SEQ
 spin ALGO 9
 tap GLO
-expect page Clip_mix
+expect page Clip_Mix
 wait 120
 expect wlight9 0
 expect wlight2 2
@@ -180,7 +180,7 @@ shot clip-fx-ii.png
 turn SELECT -1
 expect knobnum4 47
 turn SELECT -1
-expect page Clip_mix
+expect page Clip_Mix
 tapkey b10
 expect knobnum4 82
 turn ALGO 1

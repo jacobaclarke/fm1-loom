@@ -22,7 +22,7 @@ wait 100
 expect rowval HELP_CARDS off
 expect rowval SHOW_MODULATION on
 shot help_cards_off.png
-tap SEL
+tap HOME
 tap HOME
 tap HOME
 expect listopen 0

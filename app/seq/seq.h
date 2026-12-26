@@ -240,6 +240,8 @@ typedef struct {                      /* a player (per track; the arp's clock ru
                                        * their notes (a direct player's in held[], an arp's stay in it) till it is up */
     volatile uint8_t arp_chords;      /* the arp's KEYS (the UI's): 1 = each key gives it the strum's chord on that key
                                        * (chord_at: in the conductor's key and scale), not its one note (#50) */
+    volatile uint8_t arp_steps;       /* the arp's STEPS (the UI's): its HITS (TP_RUP) are spread over so many, 0 = 16 */
+    uint8_t arp_st;                   /* where in them its next note is */
     uint8_t sq[SN], nsq;              /* arp: the step's notes, held with the keys for the step's length */
     uint32_t sq_to_off;               /* Q8, NEVER none */
     uint8_t sroll[SN * 2], nsroll;    /* strum: a step's chord in its order, rolled */
@@ -344,9 +346,9 @@ typedef struct {
     volatile uint8_t req_scene;       /* seq_set_scene: apply now, 0xFF none */
     volatile uint32_t kq[32];         /* the keys from the main loop, played in the interrupt */
     volatile uint8_t kq_w, kq_r;
-    uint8_t heard[32];                /* (interrupt) a key of the FM-1's: the note its press played, through the
-                                       * conductor (by note % 32: its 27 keys differ), which its release ends; the
-                                       * Slices page selects by it */
+    uint8_t heard[128];               /* (interrupt) a key of the FM-1's: the note its press played, through the
+                                       * conductor (indexed by MIDI note 0..127 so keys held across octave shifts
+                                       * don't collide), which its release ends; the Slices page selects by it */
     uint8_t quiet;                    /* (interrupt) a key from MIDI in, or its player, is playing: no MIDI notes on */
     uint32_t six_to_next;             /* samples to the next sixteenth, Q8 */
     uint32_t bar_six;                 /* sixteenths since the bar count started */
@@ -360,6 +362,7 @@ typedef struct {
     uint8_t bar_fresh;                /* the bar count just restarted: the next sixteenth is not a bar's end */
     uint16_t to_change;               /* sixteenths to the next scene change, this one counted (0 none): FILL, LAST */
     volatile uint8_t rise_kind;       /* the riser (a song slot's RISE and TAIL): 0 none, 1 rising, 2 its tail */
+    volatile uint8_t cut;             /* the song is in the CUT before its next slot: the steps of T1-T8 are quiet */
     volatile uint16_t rise_at, rise_len;   /* the sixteenths of it gone (this one's start) and its length */
     volatile uint8_t cl_on, cl_slot, cl_lead;   /* looping a change (seq_loop_change): on, the song's slot it goes
                                        * into, the bars before it */

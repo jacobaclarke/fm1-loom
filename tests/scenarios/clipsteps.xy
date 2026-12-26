@@ -61,7 +61,7 @@ expect knobnum2 32
 spin K2 -9
 expect knobnum2 23
 tap EDIT
-expect page Clip_trim
+expect page Clip_Trim
 # EDIT still has level and pan; neither changes the sequence scale.
 expect knobnum3 100
 spin K3 -12
@@ -73,7 +73,7 @@ expect knobnum2 0
 spin K4 10
 expect knobnum4 74
 tapkey b2
-expect page Clip_trim
+expect page Clip_Trim
 expect knobnum1 0
 expect knobnum2 0
 expect knobnum4 64
@@ -138,7 +138,7 @@ spin ALGO -2
 expect trk 9
 tap EDIT
 turn ALGO 1
-expect page Clip_trim
+expect page Clip_Trim
 expect knobnum3 100
 tapkey b1
 expect knobnum4 74
