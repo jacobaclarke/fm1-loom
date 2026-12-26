@@ -1,6 +1,34 @@
 # LOOM-8 for the M-VAVE FM-1
 
-**Private SMC-PAD preview:** [bank map, first beat, setup and testing](docs/SMC-PAD.md).
+**This is Jacob Clarke's fork** of [charlesvestal/fm1-loom](https://github.com/charlesvestal/fm1-loom), on the
+`clips` branch. Its `.loom8` backups stay readable by upstream LOOM-8; fork-only data goes in a companion file
+([docs/upstream-interchange.md](docs/upstream-interchange.md)).
+
+## Fork features not in upstream LOOM-8
+
+| Feature | Status | Link |
+|---|---|---|
+| CLIPS: record, align, comp and mix audio clips alongside the tracks | Fork only by design (flash and RAM) | [Manual](docs/MANUAL.md#the-clips-audio-kit) |
+| LOOM Sketchbook iPhone link over USB: backups, audio in and out, reference songs, pattern library | Declined upstream: flash and RAM are too tight and LOOM-8 should stay standalone | [#130](https://github.com/charlesvestal/fm1-loom/issues/130) |
+| SMC-PAD paged step grid and mixer over a direct Bluetooth link | Not submitted | [docs/SMC-PAD.md](docs/SMC-PAD.md) |
+| Kids Mode: a locked, simple play-along game | Not submitted | [Manual](docs/MANUAL.md#kids-mode) |
+| Pattern favourites stored in Sketchbook's library | Fork only by design (needs Sketchbook) | [docs/FAVORITES-STORAGE.md](docs/FAVORITES-STORAGE.md) |
+| Steps page follows the playing bar | Declined upstream: "I want the page to stay on the bar you picked while the pattern plays, so you can keep editing it." | [#151](https://github.com/charlesvestal/fm1-loom/pull/151) |
+| Played or Fixed velocity for step entry | Declined upstream | [#120](https://github.com/charlesvestal/fm1-loom/pull/120) |
+| Musical bar dividers in the Steps grid | Replaced upstream (bold step numbers at 1, 5, 9 and 13) | [#119](https://github.com/charlesvestal/fm1-loom/pull/119) |
+| Free-play REC commit: try a chord while stopped, then write it at the red cursor | Not submitted | [Manual](docs/MANUAL.md) |
+| Parameter locks written at the red step-record cursor | Not submitted | [Manual](docs/MANUAL.md) |
+| HOME + KNOB 2 fine-adjusts pattern length one step per detent | Not submitted | [Manual](docs/MANUAL.md) |
+| Pickups and end trim for scenes, and "longest" song slots | Not submitted | [Manual](docs/MANUAL.md#pickups-and-endings) |
+| Two firmware builds: standard (Sketchbook link) or `--bt-audio` (Bluetooth audio out) | Fork only by design (RAM) | [BUILDING.md](BUILDING.md) |
+| Steinway B factory sample and six extra keys presets (digital ep, vint poly, lace piano, fm4/tine/reed ep) | Removed for format parity | [docs/upstream-interchange.md](docs/upstream-interchange.md) |
+| New projects at 90 BPM with unquantized recording | Removed (upstream's defaults restored) | — |
+
+Merged upstream: hold HOME for exact pattern length ([#98](https://github.com/charlesvestal/fm1-loom/pull/98)),
+tie a held note or chord with OCT+ in step record ([#111](https://github.com/charlesvestal/fm1-loom/pull/111)).
+
+Last checked: 2026-12-26 (`gh pr list` / `gh issue list -R charlesvestal/fm1-loom --author jacobaclarke`).
+When you add, upstream or drop a fork feature, update this table.
 
 
 LOOM-8 turns the M-VAVE FM-1 into a pocket groovebox: eight instrument tracks, each in its own colour, on
