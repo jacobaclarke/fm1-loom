@@ -205,7 +205,7 @@ int favbank_valid(const uint8_t *p, unsigned n);
 #define APP_BACKUP_VALID(o, p, n) ((o) != OBJ_FAV || !(n) || favbank_valid((p), (n)))
 #define APP_BACKUP_VERSION_MIN 1u        /* 1's backups restore too: their presets in the presets object, moved at load */
 /* Sketchbook borrows the canvas between frames for a complete project (sketch.c). */
-#if !LOOM_CARD && !defined(PLAT_WEB)
+#if !LOOM_CARD && !defined(PLAT_WEB) && !defined(FM1B_BT_AUDIO)
 #define LOOM_SKETCH 1
 #define APP_CANVAS_PX (240u * 60u)
 #else

@@ -887,7 +887,11 @@ void app_redraw(void) { ui_redraw(); }
 #ifdef APP_BLE_SYSEX_MAX
 void app_ble_sysex(const uint8_t *p, uint32_t n)
 {
-    if (!smc_relay_frame(p, n) && !kids_mode) (void)sketch_frame(p, n, 1);  /* Never dispatch USB tooling over BLE. */
+#if LOOM_SKETCH
+    if (!smc_relay_frame(p, n) && !kids_mode) (void)sketch_frame(p, n, 1);
+#else
+    (void)smc_relay_frame(p, n);
+#endif  /* Never dispatch USB tooling over BLE. */
 }
 #endif
 int app_sysex(const uint8_t *p, uint32_t n)

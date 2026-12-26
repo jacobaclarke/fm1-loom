@@ -45,6 +45,8 @@ RAM_FAR = {
 # Keep its interrupt and effects hot paths in RAM; leave these two units in flash.
 if os.environ.get("LOOM_CARD") != "1":
     del RAM_FAR["seq/seq.c"], RAM_FAR["dsp/synth.c"]
+if os.environ.get("LOOM_BTA") == "1":      # (the Bluetooth audio build: no USB audio out, card_conf.py)
+    RAM_FAR[None].remove("ua_clear_app")
 CARD_ONLY = {"cs_cost"}                    # (the SD build's: the standard one has none)
 LEVEL = {None: "-Oz", "seq/pattern.c": "-Os", "seq/seq.c": "-Os"}   # (fm1.toml unity_opt, os; the others -O2)
 

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # Build LOOM-8 with fm1-base (base/, a git submodule) (see BUILDING.md).
 #   ./build.sh [--card] [--dev] [--release X.Y] [--host | --web]   (--card: the card build, docs/card/STREAMING.md)   (--web: fm1-base's emulator page, app/web/emu/ its LOOM-8 bits)
+#   --bt-audio: Bluetooth audio out (A2DP) instead of the Sketchbook link (USB audio out), loom-bta.fwsc
 #   --dev: a development build, no Bluetooth and the screen mirrored over USB (its RAM: Bluetooth's), NAME-usb.fwsc
 #   JIELI_TOOLCHAIN  JieLi Linux toolchain (default: ~/.jieli/toolchain)
 #   AC79_SDK         JieLi AC79 SDK checkout (default: ~/fw-AC79_AIoT_SDK)
@@ -41,6 +42,16 @@ case " $* " in                              # --dev: no Bluetooth, the screen mi
         FM1B_MIRROR=1; export FM1B_MIRROR
         args=; for x in "$@"; do [ "$x" = --dev ] && x=--no-ble; args="$args $x"; done
         set -- $args;;
+esac
+case " $* " in                              # --bt-audio: Bluetooth audio out, no Sketchbook link (tools/card_conf.py)
+    *" --bt-audio "*)
+        LOOM_BTA=1; export LOOM_BTA
+        args=; for x in "$@"; do [ "$x" = --bt-audio ] || args="$args $x"; done
+        set -- $args
+        cp firmware.json build-bta-firmware.json.keep
+        rc=0; "$PY" base/tools/build.py app "$@" || rc=$?
+        mv build-bta-firmware.json.keep firmware.json
+        exit $rc;;
 esac
 case " $* " in                              # --card: the card build (tools/card_conf.py: loom-card.fwsc, the SD card)
     *" --card "*)

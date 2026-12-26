@@ -10,6 +10,18 @@ the flash, the others on the card: app/lproj.c; the cymbals packed files on the 
 while a kit uses them: app/lcard.c)."""
 import os
 
+if os.environ.get("LOOM_BTA") == "1":
+    # The Bluetooth audio build (./build.sh --bt-audio: LOOM_BTA=1): the fork with A2DP out, without the Sketchbook link
+    # (USB audio out and the taller canvas, app.h LOOM_SKETCH): Bluetooth audio needs that SRAM (~25 KB, 2026-12-26).
+    # Same identity as the standard build: either installs over the other, the projects stay.
+    print('name = "loom-bta"')
+    print("bt_audio = true")
+    print("bt_audio_jobs = true")
+    print("bt_audio_buffer = 12")
+    print("usb_audio_out = false")
+    print("usb_audio_out_volume = false")
+    print("usb_audio_channels = 2")         # the master only over USB: the tracks' channels' scratch (4 KB) to Bluetooth
+
 if os.environ.get("LOOM_CARD") == "1":
     print('name = "loom-card"')
     print('id_prefix = "FM-1_16"')
