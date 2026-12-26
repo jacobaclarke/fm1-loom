@@ -161,6 +161,7 @@ typedef struct {                      /* one track's runtime (interrupt only) */
                                        * melodic), 1 drums, 2 melodic: seq_is_perc (the throws, fills, the filter) */
     uint32_t rec_visit;               /* nstep of the last recorded melodic onset (not a previous overdub pass) */
     uint16_t rec_pos1, rec_skip2;     /* its step + 1; a diverted onset two firings ahead + 1 (0: none) */
+    int8_t rec_nudge2;                /* that onset's nudge, written once the step before it has fired (0: none) */
     uint16_t skip_pos;                /* the step the skips are for, 0xFFFF none */
     uint16_t loop_pass, loop_grid_pass;   /* at the punch-in: the pass count, and the grid's pass (loop_release) */
     uint16_t echo_gain;               /* the loop's velocity, Q8 (echo: x 0.7 a pass) */

@@ -2409,6 +2409,7 @@ static void track_reset(seq_t *s, int t)
     seq_trk_t *tr = &s->t[t];
     int k;
     tr->rec_pos1 = tr->rec_skip2 = 0;
+    tr->rec_nudge2 = 0;
     tr->started = 0;
     tr->dir_was = DIR_FWD;
     tr->start_at = 0;
@@ -2834,7 +2835,7 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
     const step_t *st;
     uint32_t L, carry = tr->to_next < SEQ_DUE ? tr->to_next : 0, nL;
     int p, wrapped = 0, retrig = 1, happens = 0, plays, np, dummy, trig_ok = 1, lock_ok = 1, kind, cover = 0, rep = 0,
-        lp, drum = t < NTRK && is_drum(s, t), rnd = rand_track(s, t);
+        lp, drum = t < NTRK && is_drum(s, t), rnd = rand_track(s, t), nudge_p = -1;
     int32_t off, noff;
     if (!tr->started) {
         tr->started = 1;
@@ -2972,6 +2973,7 @@ next:
     skip_clear(tr);
     if (tr->rec_skip2) {              /* first the natural step skipped its keys; now arm the diverted chord */
         int pp = tr->rec_skip2 - 1;
+        nudge_p = pp;
         if (loop_after(tp, p, 0) == pp) {
             const step_t *n = pat_st(s->P, tp, pp);
             for (int j = 0; j < SN; j++)
@@ -2990,6 +2992,14 @@ next:
         tr->jump_to = save_j;
     }
     noff = step_off(s, t, np, L);
+    if (tr->rec_nudge2) {             /* the diverted onset's offset, from its next visit */
+        if (nudge_p >= 0 && pat_has(tp, nudge_p)) {
+            step_t *ns = pat_stw(s->P, tpat(s, t), nudge_p);
+            if (!step_empty(ns))
+                ns->nudge = tr->rec_nudge2;
+        }
+        tr->rec_nudge2 = 0;
+    }
     if (rnd && st_rand(tr->st_seed_rh, tr->st_step, ST_TIME) % 100u < (uint32_t)st_pct(s_pp(s, t, TP_AP1)))
         noff += (int32_t)(L / 100u) * (int32_t)(st_rand(tr->st_seed_rh, tr->st_step, ST_TIME2) % 51u);
     tr->off_q8 = noff;
@@ -3868,7 +3878,10 @@ static void rec_put(seq_t *s, int t, int note, int vel, int p, int ticks, uint32
         st->note[0] = (uint8_t)note;
         st->vel = (uint8_t)vel;
         st->len = 0;
-        st->nudge = (int8_t)ticks;
+        /* Two firings ahead, the step before has not yet read this offset: hold it until it has, so the
+         * take keeps this lap's timing with or without the look-ahead. */
+        st->nudge = ahead == 2 ? 0 : (int8_t)ticks;
+        tr->rec_nudge2 = ahead == 2 ? (int8_t)ticks : tr->rec_nudge2;
     } else {
         for (i = 0; i < SN; i++)
             if (st->note[i] == note)
