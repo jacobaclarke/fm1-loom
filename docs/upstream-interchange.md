@@ -40,7 +40,9 @@ The settings object (`LOM8`, little-endian format at byte 4) and the pattern str
 | 168 (`0xA8`) private | 72,140 | Same combined data, now tagged; Steinway B at factory row 17 |
 | 169 (`0xA9`) private | 72,140 | Same combined data; upstream's factory rows |
 
-The new private `LM8B` backup is version 4: the 24 upstream objects plus object 26, as in private v3. The exporter writes a real upstream v2 image with 24 objects, not a relabeled v4. The private Sketchbook transfer envelope still uses its existing wire identifier 40; it is neither a slot nor a v2 backup. The device validates the compressed length/layout before applying a sketch and uses 169 for new saves.
+The new private `LM8B` backup is version 4: the 24 upstream objects plus object 26, as in private v3. The exporter writes a real upstream v2 image with 24 objects, not a relabeled v4. The private Sketchbook transfer envelope still uses its existing wire identifier 40; it is neither a slot nor a v2 backup. The device validates the compressed length/layout before applying a sketch and uses 169 for new saves. Bit 7 of `rsv[8]` (`SK_ROWS17`) says an envelope's sample rows are numbered as today; an envelope of private length without it is from a Steinway B build and is moved as above.
+
+The Sketchbook app's backup reader accepts settings formats 40 and 168 only, so it counts 169 project slots as unsupported until updated. When it normalizes a 169 slot to the envelope's 40 it must also set `rsv[8]` bit 7; a 168 slot must be left without it.
 
 ## Repeatable cross-build test
 

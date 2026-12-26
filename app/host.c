@@ -2435,6 +2435,21 @@ static int song_cmd(const char *cmd)
                     printf("sysex: %u rc %u\n", (unsigned)rp.b[4], (unsigned)rp.b[6]);
                 run_ms(1);
             }
+#if LOOM_SKETCH
+    } else if (!strcmp(cmd, "sketchsave")) {        /* sketchsave FILE: the open project as Sketchbook pulls it */
+        FILE *f;
+        if (sk_snapshot() || !(f = fopen(w[1], "wb")) || fwrite(SK_BUF, 1, sk.len, f) != sk.len || fclose(f))
+            host_die("sketchsave", w[1]);
+    } else if (!strcmp(cmd, "sketchload")) {        /* sketchload FILE: ... and as Sketchbook puts it back */
+        FILE *f = fopen(w[1], "rb");
+        if (!f)
+            host_die("no file", w[1]);
+        sk.len = (uint32_t)fread(SK_BUF, 1, SK_MAX, f);
+        fclose(f);
+        if (sk_apply())
+            host_die("sketchload", w[1]);
+        run_ms(1);
+#endif
     } else if (!strcmp(cmd, "usersave")) {          /* usersave T SLOT: track T's sound as user preset SLOT (1..16) */
         t = atoi(w[1]) - 1;
         k = n > 2 ? atoi(w[2]) - 1 : -1;

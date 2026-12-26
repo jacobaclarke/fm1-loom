@@ -248,6 +248,14 @@ expect lock 3 1 5 e1 48
     simulate(FORK, work, load('older', 'loom8', 1) + moved)
     (work / 'older-public.loom8').write_bytes(export.convert(older, helper))
     simulate(public, work, load('older-public', 'loom8', 1) + moved)
+    # Sketchbook's transfer: this build's says its rows are today's; a Steinway-era one (made from the
+    # fixture as the phone makes one of a backup: the format byte 40, nothing else) is moved.
+    simulate(FORK, work, load('samples', 'loom8') + 'sketchsave now.sk\nprojnew\nsketchload now.sk\n' + check(17))
+    first = store[3]
+    plen = struct.unpack_from('<I', first, 12)[0]
+    packed = first[16:] + b''.join(part[4:] for part in (store[i] for i in range(4, 9)) if part)
+    (work / 'steinway.sk').write_bytes(struct.pack('<I', plen) + packed[:plen] + store[2][:4] + b'(' + store[2][5:])
+    simulate(FORK, work, 'projnew\nsketchload steinway.sk\n' + moved)
     print('PASS user samples, kit key and step lock round-trip; Steinway B saves (168, 40) moved to upstream rows')
 
 

@@ -12,6 +12,7 @@ _Static_assert(SMP_NFROWS == 17 && SMP_NUSER == 32, "review the format 168 sampl
 #define STEINWAY_ROW 17u
 #define STEINWAY_PIANO 5u                  /* the factory piano (tools/gen_samples.py) */
 #define STEINWAY_TOP (STEINWAY_ROW + SMP_NUSER)   /* user sample 32 then: one past today's last row */
+#define SK_ROWS17 0x80u                    /* Sketchbook's wire, rsv[RSV_SCENES]: rows numbered as today */
 
 /* is knob k of a track with parameters p a sample row? */
 static int sample_knob(const uint8_t *p, int k)

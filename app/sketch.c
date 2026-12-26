@@ -75,6 +75,7 @@ static int sk_snapshot(void)
     io_buf[offsetof(settings_t, tempo_x10) + 1u] = (uint8_t)(tempo >> 8);
     /* Sketchbook's private wire envelope is pinned to 40, not a flash slot. */
     io_buf[offsetof(settings_t, format)] = 40;
+    io_buf[offsetof(settings_t, rsv) + RSV_SCENES] |= SK_ROWS17;   /* (project_samples.h) */
     io_buf[offsetof(settings_t, scene)] = seq.scene;
     io_buf[offsetof(settings_t, metronome)] = seq.metronome;
     put32(SK_BUF, plen);
@@ -109,6 +110,8 @@ static int sk_apply(void)
     }
 
     /* Only now replace anything. Replay the same validated bytes, no more I/O. */
+    int rows17 = s->rsv[RSV_SCENES] & SK_ROWS17;   /* untagged and of private length: Steinway-era numbering */
+    s->rsv[RSV_SCENES] &= (uint8_t)~SK_ROWS17;
     engine_transport(0);
     engine_panic();
     project_device_get();
@@ -117,6 +120,9 @@ static int sk_apply(void)
     project_device_put();
     in = patterns;
     (void)lz_decompress(&src, (uint8_t *)&pats, len);
+    if (!rows17 && len != RAW_40_TRICKS)
+        project_samples(&proj, &pats, 1);
+    sample_settle(&proj);
     pattern_extensions(len);
     load_format = PROJ_FORMAT;
     packed_len = plen;
