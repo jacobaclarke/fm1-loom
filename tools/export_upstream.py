@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MPL-2.0
 """Export a standard LOOM-8 backup or simulator store to upstream 68b855f.
 
 Never edits the source, touches a device or overwrites an existing destination.

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MPL-2.0 */
 /* Host-only helper for export_upstream.py. One settings object followed by
  * the joined pattern stream, in and out. Reuse the firmware codec and types. */
 #include <stddef.h>
