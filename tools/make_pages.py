@@ -234,8 +234,41 @@ def both_extras():
            (SRC / "app" / "web" / "backup" / "extras.js").read_text(encoding="utf-8"))
     return ("const EXTRAS = (() => {\nconst STD = (() => {\n" + std + "})();\nconst SD = (() => {\n" +
             card_js("backup/parts.js", "backup/card_parts.js", "backup/card_extras.js") + "})();\n" +
-            f"return Object.assign(STD.slice(), {{ left: STD.left, parts: STD.parts, pick: (id) => (String(id).startsWith(\"{CARD_ID}\") ? SD : STD) }});\n" +
+            (SRC / "app" / "web" / "backup" / "upstream.js").read_text(encoding="utf-8") + "\n" +
+            (SRC / "app" / "web" / "backup" / "upstream_page.js").read_text(encoding="utf-8") + "\n" +
+            f"return Object.assign(STD.slice(), {{ left: STD.left, parts: STD.parts, pick: (id) => (String(id).startsWith(\"{CARD_ID}\") ? SD : STD), "
+            "publish: UPSTREAM_PAGE.publish, chosen: UPSTREAM_PAGE.chosen });\n" +
             "})();")
+
+
+# fm1-base's backup page, patched to save a whole backup as upstream LOOM-8 reads it (EXTRAS.publish: the .loom8 and,
+# for fork-only data, a .loom8clips companion) and to restore a .loom8 with its companion (EXTRAS.chosen). Each anchor
+# must be there exactly once: a changed base page stops the build rather than losing the hook.
+UPSTREAM_HOOKS = [
+    ('accept=".loom8"', 'accept=".loom8,.loom8clips" multiple'),
+    ("const file = PB.join(image, sections);",
+     "const pub = one == null && EXTRAS.publish ? await EXTRAS.publish(image, sections) : null;\n"
+     "    const file = pub ? pub.file : PB.join(image, sections);"),
+    ("setTimeout(() => URL.revokeObjectURL(url), 60000);",
+     "setTimeout(() => URL.revokeObjectURL(url), 60000);\n"
+     "    for (const x of pub ? pub.extra : []) {\n"
+     "      const u = URL.createObjectURL(new Blob([x.data], { type: \"application/octet-stream\" })), b = document.createElement(\"a\");\n"
+     "      b.href = u; b.download = name + x.suffix;\n"
+     "      document.body.append(b); b.click(); b.remove();\n"
+     "      setTimeout(() => URL.revokeObjectURL(u), 60000);\n"
+     "    }"),
+    ('.join("") + "." +', '.join("") + "." + (pub ? " " + esc(pub.note(name)) : "") +'),
+    ("const f = e.target.files && e.target.files[0];",
+     "const f = e.target.files && e.target.files.length ? (EXTRAS.chosen ? EXTRAS.chosen(e.target.files) : e.target.files[0]) : null;"),
+]
+
+
+def upstream_hooks(page):
+    for old, new in UPSTREAM_HOOKS:
+        if page.count(old) != 1:
+            raise SystemExit(f"backup page: the upstream export's anchor {old!r} is not there exactly once")
+        page = page.replace(old, new)
+    return page
 
 
 def backup_tools(conf=None):
@@ -252,13 +285,18 @@ def backup_tools(conf=None):
             "<li>To move to LOOM-8 SD, back up here, install LOOM-8 SD, then restore the backup. The restore copies its "
             "samples to the card's <code>/samples/LOOM-8 bank</code> folder. Turn the FM-1 off and on after the "
             "restore to load them.</li>\n  <li>To make a WAV of a song or a scene from a backup, use "
-            "<a href=\"../export/\">the export page</a>.</li>")
+            "<a href=\"../export/\">the export page</a>.</li>\n  <li>A backup is saved so upstream LOOM-8 can restore it too. If "
+            "the project uses something upstream has no place for, such as CLIPS or a song slot on AUTO, a second file, "
+            "<code>.loom8clips</code>, holds LOOM-8's original. Keep the two together, and choose both to restore here: "
+            "everything comes back exactly. The <code>.loom8</code> alone restores upstream's nearest equivalent.</li>")
     terminal = ("You can also do it from a terminal, in LOOM-8's repository: <code>python3 base/tools/fm1_backup.py</code> "
                 "for projects, presets, kits and pattern favorites (the same files: it leaves their samples alone), and "
                 "<code>python3 tools/loom_samples.py backup</code> / <code>restore</code> for the samples (its restore "
                 "takes this page's files too).")
-    return base_site.tool_pages(SRC / "app", dict(conf, id_prefix=conf["id_prefix"] + "|" + CARD_ID),
-                                {"NAME": "LOOM-8", "EXTRAS_JS": both_extras(), "EXTRA": note, "TERMINAL": terminal})
+    pages = base_site.tool_pages(SRC / "app", dict(conf, id_prefix=conf["id_prefix"] + "|" + CARD_ID),
+                                 {"NAME": "LOOM-8", "EXTRAS_JS": both_extras(), "EXTRA": note, "TERMINAL": terminal})
+    pages["backup/index.html"] = upstream_hooks(pages["backup/index.html"])
+    return pages
 
 
 def export_lib(backup_page=None):

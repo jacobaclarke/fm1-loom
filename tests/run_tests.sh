@@ -75,6 +75,8 @@ if command -v node >/dev/null 2>&1; then           # the samples page's bank aga
     run convert-web node tests/host/convert_web.mjs "$PY"
     # the backup page's sample section (app/web/backup/extras.js) against a simulated FM-1 and the command line
     run backup-web node tests/host/backup_web.mjs "$PY"
+    # its upstream export (app/web/backup/upstream.js) byte for byte against tools/export_upstream.py and import_upstream.py
+    run upstream-web env CC="$CC" node tests/host/upstream_web.mjs "$PY"
     # one project of a backup, on the simulator's own file; the page's choices in Chrome
     mkdir -p "$B/scenarios/onepart_make"
     run onepart-make $B/host/loom_host tests/scenarios/onepart_make.xy "$B/scenarios/onepart_make"
