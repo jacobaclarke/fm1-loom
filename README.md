@@ -3,6 +3,9 @@
 **This is Jacob Clarke's fork** of [charlesvestal/fm1-loom](https://github.com/charlesvestal/fm1-loom), on the
 `clips` branch. Its `.loom8` backups stay readable by upstream LOOM-8; fork-only data goes in a companion file
 ([docs/upstream-interchange.md](docs/upstream-interchange.md)).
+Releases: <https://github.com/jacobaclarke/fm1-loom/releases> (Sketchbook can follow them under Firmware). It builds
+on the matching forks [jacobaclarke/fm1-base](https://github.com/jacobaclarke/fm1-base/tree/clips) and
+[jacobaclarke/felucca-bsp](https://github.com/jacobaclarke/felucca-bsp/tree/clips).
 
 ## Fork features not in upstream LOOM-8
 
