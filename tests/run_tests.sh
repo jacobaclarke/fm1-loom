@@ -188,5 +188,14 @@ for sc in weavepage weavetrack modtrack; do
     rm -rf "$B/scenarios/${sc}_large" && mkdir -p "$B/scenarios/${sc}_large"
     run $sc-large $B/host/loom_host build/gen/${sc}_large.xy "$B/scenarios/${sc}_large"
 done
+# the --bt-audio build (Bluetooth audio out instead of the Sketchbook link): its own simulator, upstream's Bluetooth
+# scenario (tests/scenarios/bta/)
+run host-build-bta sh build.sh --bt-audio --host
+for s in tests/scenarios/bta/*.xy; do
+    n=bta-$(basename "$s" .xy)
+    rm -rf "$B/scenarios/$n" && mkdir -p "$B/scenarios/$n"
+    run "scenario-$n" $B/host/loom-bta_host "$s" "$B/scenarios/$n"
+done
+run host-build-again sh build.sh --host                  # (the standard build's generated files back)
 [ $FAIL -eq 0 ] && echo "all tests passed" || echo "TESTS FAILED"
 exit $FAIL

@@ -1,0 +1,175 @@
+# The --bt-audio build only (tests/run_tests.sh runs it on loom-bta_host): upstream LOOM-8's Bluetooth scenario as is.
+# Bluetooth (app/bt.c): SETTINGS > BLUETOOTH in GLO's SEL list, two pairs: BT MIDI (on or off) and MIDI DEVICE, BT AUDIO
+# (on or off) and AUDIO DEVICE (SEL: their lists, each with a first line that says what to do). The audio list with
+# the simulator's stand-in ("Speaker": found half a second into a scan, playing 0.3 s after a connect), FORGET asked
+# first; the MIDI devices' list with fm1-base's stand-in ("BLE MIDI"); a computer's link refusing devices; BT MIDI
+# off (no advertising, MIDI DEVICE refused) and audio on, both kept over a restart; a pairing's code in the header
+wait 1500
+tap GLO
+wait 100
+listen
+# SEL, then SETTINGS and BLUETOOTH: BT MIDI first; AUDIO DEVICE three below says what SEL does
+tap SEL
+row BT MIDI
+wait 300
+said BT MIDI on
+shot bt_setup.png
+row AUDIO DEVICE
+wait 300
+said AUDIO DEVICE choose, menu
+shot bt_glo_list.png
+# SEL: the audio devices, looked for while the list is up
+tap SEL
+wait 300
+said Audio Devices list. looking for devices...
+wait 600
+said choose one and press SEL. Speaker new
+shot bt_audio_list.png
+# SEL: connect it (audio turns on, kept in the project)
+tap SEL
+wait 600
+said BT AUDIO Speaker
+expect dirty 1
+wait 100
+shot bt_setup_playing.png
+# the list again: Speaker remembered and playing, no scan while it plays
+tap SEL
+row AUDIO DEVICE
+tap SEL
+wait 300
+said choose one and press SEL. Speaker playing
+row FORGET
+wait 100
+said FORGET Speaker
+shot bt_audio_forget.png
+# FORGET asks; HOME says no
+tap SEL
+wait 100
+expect ask 1
+tap HOME
+wait 100
+expect ask 0
+# HOME: back to BLUETOOTH, on AUDIO DEVICE; GLO closes the list
+tap HOME
+wait 100
+rowval AUDIO DEVICE = Speaker
+tap GLO
+# BT AUDIO: a switch (#155): ALGORITHM off, SEL on again (the last device)
+tap SEL
+row BT AUDIO
+turn ALGO -1
+wait 200
+said BT AUDIO off
+tap SEL
+wait 600
+said BT AUDIO Speaker
+tap GLO
+# BT MIDI off: no advertising, MIDI DEVICE says so and SEL there does nothing
+tap SEL
+row BT MIDI
+turn ALGO -1
+wait 200
+said BT MIDI off
+expect ble 0
+row MIDI DEVICE
+wait 100
+said MIDI DEVICE BT MIDI off
+tap SEL
+wait 100
+said BT MIDI OFF turn it on first
+wait 100
+shot bt_setup_midi_off.png
+tap GLO
+# saved, then a restart: BT MIDI stays off, audio was on so Speaker connects again once the radio is up
+tap SAVE
+wait 100
+reboot
+wait 2000
+expect ble 0
+tap GLO
+wait 100
+listen
+tap SEL
+row BT MIDI
+wait 100
+shot bt_after_reboot.png
+rowval BT MIDI = off
+rowval AUDIO DEVICE = Speaker
+# BT MIDI: SEL switches it on, off and on again (#155)
+row BT MIDI
+tap SEL
+wait 1200
+said BT MIDI on, switch
+expect ble 2
+tap SEL
+wait 200
+said BT MIDI off, switch
+expect ble 0
+tap SEL
+wait 1200
+said BT MIDI on
+expect ble 2
+# the MIDI devices: MIDI DEVICE's list looks while it is up
+row MIDI DEVICE
+wait 100
+said MIDI DEVICE choose
+tap SEL
+wait 200
+said MIDI Devices list. looking for MIDI devices...
+wait 700
+said choose one and press SEL. BLE MIDI found
+shot bt_dev_list.png
+tap SEL
+wait 600
+said CONNECTED BLE MIDI
+expect ble_dev 4
+wait 100
+shot bt_setup_device.png
+tap SEL
+row MIDI DEVICE
+tap SEL
+wait 200
+said Press SEL to disconnect. DISCONNECT BLE MIDI
+tap SEL
+wait 200
+said DISCONNECTED
+expect ble_dev 0
+# a computer connected: no devices, said plainly
+ble connect
+wait 100
+tap SEL
+row MIDI DEVICE
+wait 100
+said MIDI DEVICE computer connected
+tap SEL
+wait 200
+said NO DEVICE computer connected
+ble disconnect
+# a pairing's code: the header shows it on every page, the reader says it digit by digit
+tap SEQ
+passkey 42613
+wait 100
+said PIN 0 4 2 6 1 3
+shot bt_pin.png
+passkey -1
+wait 100
+# FORGET, yes: the devices' list stays (#156), without the device; HOME goes back to BLUETOOTH, on AUDIO DEVICE
+tap GLO
+tap SEL
+row AUDIO DEVICE
+tap SEL
+wait 300
+row FORGET
+tap SEL
+wait 100
+expect ask 1
+tap SEL
+wait 200
+expect ask 0
+said FORGOTTEN Speaker
+shot bt_audio_forgotten.png
+wait 800
+said Speaker new
+tap HOME
+wait 100
+rowval AUDIO DEVICE = choose

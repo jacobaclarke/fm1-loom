@@ -402,6 +402,7 @@ static struct {
                                                       * and when it was let go (a double tap) */
     uint32_t solo_tap_t;
     uint16_t preset_i, pick_preset;               /* (more than 255 presets and user slots) */
+    uint8_t pick_bt;                                 /* Bluetooth audio's FORGET: the remembered device */
     uint8_t pick_engine, pick_slot, pick_weave, pick_save;   /* (pick_save: SAVE TO's slot) */
     uint8_t pick_kit, pick_kslot;                    /* a kit track's KIT (0..3 factory, 4.. user; NKITS: custom) and
                                                       * SAVE KIT */
@@ -455,8 +456,8 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_DU
        A_COUNT_IN, A_PLAYMODE, A_FTYPE, A_FX_HP, A_FX_LP, A_FX_SEND, A_WEAVE, A_THEME, A_PUMP_BY, A_PUMP_REL,
        A_PUMP_ACC, A_LEVEL, A_SCENE_AT, A_SAVE_TO, A_AUTOSAVE, A_RANDOM_SOUNDS, A_MIDI_OUT, A_LOOP_FREE, A_COPY_BAR,
        A_COPY_STEP, A_PASTE_BAR, A_PASTE_STEP, A_PASTE_LOCKS, A_DOUBLE, A_CLEAR_STEP_LOCKS, A_CC_OUT, A_SCENES_OUT,
-       A_KIT, A_SAVE_KIT, A_MIDI_CC, A_USB_HOST, A_BT_MIDI, A_BT_DEVICE, A_BT_DEV,
-       A_BT_DISCONNECT, A_CLEAR, A_ROTATE, A_PASTE, A_COPY_EMPTY, A_CLEAR_BAR,
+       A_KIT, A_SAVE_KIT, A_MIDI_CC, A_USB_HOST, A_BT_MIDI, A_BT_AUDIO, A_BT_ADEV, A_BT_DEVICE, A_BT_DEV, A_BT_LOOK,
+       A_BT_FORGET, A_BT_DISCONNECT, A_CLEAR, A_ROTATE, A_PASTE, A_COPY_EMPTY, A_CLEAR_BAR,
        A_COPY_SOUND, A_PASTE_SOUND, A_COPY_KEY, A_PASTE_KEY, A_COPY_SCENE, A_PASTE_SCENE, A_DUP_SLOT, A_KIT_FILTER,
        A_SHIFT, A_LARGE_TYPE, A_CC_IN, A_OTHER_CH, A_MOD_VIEW, A_CPU, A_PROJ1, A_PROJ_LAST = A_PROJ1 + NPROJ - 1,
        A_MOD_LANE, A_MOD_REMOVE, A_MOD_CLEAR, A_MOD_TRK, A_MOD_PG, A_MOD_KNOB, A_MOD_ADD, A_MOD_LEARN,
@@ -501,7 +502,7 @@ static int pick_sets(int a)
     PS_BIT(A_NEW_BOOT, w) | PS_BIT(A_AUDITION, w) | PS_BIT(A_SLOT_X1, w) | PS_BIT(A_SLOT_X2, w) | PS_BIT(A_SLOT_X3, w) | \
     PS_BIT(A_SLOT_X4, w) | PS_BIT(A_ME_TGT1, w) | PS_BIT(A_ME_SUS1, w) | PS_BIT(A_ME_LOOP1, w) | \
     PS_BIT(A_ME_TGT2, w) | PS_BIT(A_ME_SUS2, w) | PS_BIT(A_ME_LOOP2, w) | PS_BIT(A_KNOTE, w) | PS_BIT(A_SYNC, w) | \
-    PS_BIT(A_CUT, w) | PS_BIT(A_BT_MIDI, w) | \
+    PS_BIT(A_CUT, w) | PS_BIT(A_BT_AUDIO, w) | PS_BIT(A_BT_MIDI, w) | \
     PS_CARD(w))
     static const uint32_t M[5] = {PS_WORD(0), PS_WORD(1), PS_WORD(2), PS_WORD(3), PS_WORD(4)};
 #undef PS_WORD
@@ -4710,7 +4711,7 @@ static void card_paint(int i)
 static int row_opens(int i)                       /* a row SEL opens a list from: a submenu, Bluetooth's devices */
 {
     const int k = lst.row[i].kind, id = lst.row[i].id;
-    return k == LK_MENU || (k == LK_ACTION && id == A_BT_DEVICE);
+    return k == LK_MENU || (k == LK_ACTION && (id == A_BT_ADEV || id == A_BT_DEVICE));
 }
 static const char *row_name(int i, char *buf)
 {
@@ -4800,7 +4801,7 @@ static const char *list_title(void)               /* the header's name for the l
 {
     if (clips_page()) return page_title();
     if (lst.bt)
-        return "MIDI devices";
+        return lst.bt == BT_LIST_MIDI ? "MIDI Devices" : "Audio Devices";
     if (lst.sub >= SM_PAGE)
         return page_name_of(lst.sub - SM_PAGE, sel_trk());
     if (lst.sub)
@@ -4878,6 +4879,37 @@ static void list_note_b(uint16_t off)
     bpe_cat(bt_note, off);
     list_add(bt_note, 0, LK_NOTE, 0);
 }
+#if FM1B_BT_AUDIO
+static void list_bt_audio(void)
+{
+    int st = BTA(state)(), n = 0, i, k, look = st == PLAT_BTA_SCANNING;
+    list_note("");
+    for (i = 0; n < BT_ROWS && BTA(known)(i, bt_nm[n]); i++, n++) {
+        bt_ix[n] = (uint8_t)(0x80 | i);
+        list_add(bt_nm[n], i == bt.cur && st != PLAT_BTA_OFF && st != PLAT_BTA_SCANNING && st != PLAT_BTA_NONE &&
+                           st != PLAT_BTA_FOUND ? bt_state_word(st) : "paired", LK_ACTION, A_BT_DEV);
+    }
+    k = n;
+    for (i = 0; n < BT_ROWS && BTA(found)(i, bt_nm[n]); i++) {
+        int seen = 0;
+        for (int j = 0; j < k; j++)                  /* (a remembered one found again: its row already) */
+            seen |= s_eq(bt_nm[j], bt_nm[n]);
+        if (seen)
+            continue;
+        bt_ix[n] = (uint8_t)i;
+        list_add(bt_nm[n++], "new", LK_ACTION, A_BT_DEV);
+    }
+    bpe_cat(bt_note, look ? (n ? S_CHOOSE_ONE_AND_PRESS_SEL : S_LOOKING_FOR_DEVICES) : n ? S_CHOOSE_ONE_AND_PRESS_SEL : S_NONE_FOUND_TURN_ON_PAIRING);
+    list_act(A_BT_LOOK, look ? "looking" : "");
+    if (k) {
+        char nm[17];
+        if (ui.pick_bt >= k)
+            ui.pick_bt = 0;
+        BTA(known)(ui.pick_bt, nm);
+        list_pick(A_BT_FORGET, nm);
+    }
+}
+#endif
 static void list_bt_dev(void)
 {
     int n;
@@ -5446,6 +5478,9 @@ static void list_settings(int sm)
         list_pick_b(A_USB_HOST, proj.rsv[9] & USB_HOST_ON ? S_HOST : S_STANDARD);
 #endif
         s_cat2(t, "MIDI ", bt.midi ? "on" : "off");
+#if FM1B_BT_AUDIO
+        bpe_cat(t, bt.want ? S_AUDIO_ON : S_AUDIO_OFF);
+#endif
         list_menu(SM_NAME[SM_BT], t, SM_BT);         /* (a row's name is drawn in capitals) */
         list_pick(A_USB_AUDIO, USBA_NAME[proj.usb_full < USB_AUDIO_MODES ? proj.usb_full : 0u]);
         for (int i = 0; i < (DEBUG_BUILD ? 4 : 3); i++)
@@ -5458,6 +5493,12 @@ static void list_settings(int sm)
         list_two(bt.midi);
         bt_dev_text(t, "choose", "BT MIDI off");
         list_act(A_BT_DEVICE, t);
+#if FM1B_BT_AUDIO
+        list_pick(A_BT_AUDIO, bt.want ? "on" : "off");
+        list_two(bt.want);
+        bt_adev_text(t);
+        list_act(A_BT_ADEV, t);
+#endif
         break;
     case SM_MIDI:
         list_page_knobs(P_SETUP, 6u);                /* CLOCK, NOTES OUT */
@@ -5567,6 +5608,11 @@ static __attribute__((noinline)) void list_build_other(int keep, int g)
         return;
     }
     if (lst.bt) {
+#if FM1B_BT_AUDIO
+        if (lst.bt == 1)
+            list_bt_audio();
+        else
+#endif
         list_bt_dev();
         if (lst.sel >= lst.n)
             lst.sel = (uint8_t)(lst.n ? lst.n - 1 : 0);

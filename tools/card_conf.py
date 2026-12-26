@@ -18,6 +18,7 @@ if os.environ.get("LOOM_BTA") == "1":
     print("bt_audio = true")
     print("bt_audio_jobs = true")
     print("bt_audio_buffer = 12")
+    print("bt_audio_sim = true")             # the simulator built with the audio UI (app/bt.c: upstream's stand-in, "Speaker")
     print("usb_audio_out = false")
     print("usb_audio_out_volume = false")
     print("usb_audio_channels = 2")         # the master only over USB: the tracks' channels' scratch (4 KB) to Bluetooth

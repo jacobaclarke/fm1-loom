@@ -52,7 +52,7 @@ wait 100
 said MIDI DEVICE choose
 tap SEL
 wait 200
-said MIDI devices list. looking for MIDI devices...
+said MIDI Devices list. looking for MIDI devices...
 wait 700
 said choose one and press SEL. BLE MIDI found
 shot bt_dev_list.png
