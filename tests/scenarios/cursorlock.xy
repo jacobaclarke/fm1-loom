@@ -3,7 +3,7 @@ wait 300
 oldstart
 knob 1 engine bellows
 knob 2 engine jacquard
-preset 2 digital ep
+preset 2 glass keys
 knob 2 vmode poly
 knob 3 engine kit
 spin ALGO 1
