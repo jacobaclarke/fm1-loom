@@ -68,7 +68,7 @@ static uint8_t load_format;                       /* the format of the project b
 static uint8_t migrated = 0xFF;                   /* the slot loaded from an older format and not saved since (0xFF
                                                    * none): its next touch saves it whole, never its settings alone
                                                    * beside the old format's patterns */
-#define FORMAT_OK(f) (((f) >= 10u && (f) <= 40u) || (f) == PROJ_FORMAT)   /* the formats a slot loads (migrate_old, before 13 glfo_defaults) */
+#define FORMAT_OK(f) (((f) >= 10u && (f) <= 40u) || (f) == PROJ_FORMAT_STEINWAY || (f) == PROJ_FORMAT)   /* the formats a slot loads (migrate_old, before 13 glfo_defaults) */
 typedef char raw_fits[(RAW_LEN < 0x100000u) ? 1 : -1];
 typedef char mod_last[(RAW_LEN31 + sizeof pats.mod + sizeof pats.scene_mod == RAW_LEN39 &&
                        RAW_LEN39 + sizeof pats.mod_time == RAW_40_LANES && RAW_40_TRICKS < RAW_40_LANES &&
@@ -613,6 +613,11 @@ static int settings_valid(settings_t *s)
             return 0;
         if (t < NTRK)
             keys_fix(p, s->format < 17u);
+    }
+    if (s->format == PROJ_FORMAT_STEINWAY)       /* (Steinway B's row and the user samples: before their ranges) */
+        project_samples(s, 0, 1);
+    for (t = 0; t < NALLTRK; t++) {
+        uint8_t *p = s->trk[t].par;
         if (t < NTRK)
             for (k = 0; k < NTP; k++) {
                 const tp_info_t *i = tp_info_par(k, p);   /* the ranges depend on the player and LFO type */
@@ -1112,9 +1117,12 @@ static int load_stream(int n, uint32_t prev)
         if (load_format > 36u)
             load_format = 36u;
     }
+    if (load_format == PROJ_FORMAT_STEINWAY)       /* private saves with Steinway B in the factory bank: settings_valid
+                                                   * moved the tracks' own samples */
+        project_samples(&proj, &pats, 0);
+    else if (load_format <= 40u && (len == RAW_40_LANES || len == RAW_LEN))   /* (private, untagged: user 32 clamped) */
+        project_samples(&proj, &pats, 1);
     if (len != RAW_LEN) {
-        if (len <= RAW_40_TRICKS)                  /* through v39 and public v40, before Steinway B */
-            project_samples(&proj, &pats, 1);
         if (len == RAW_40_TRICKS) {                /* upstream SYNC occupied the private preference bits */
             proj.new_stock = proj.rsv[9] & 0xF0u;
             proj.rsv[9] = (proj.rsv[9] & 15u) | NEW_PREFS_VALID;
@@ -1705,12 +1713,15 @@ int project_return(void)                          /* at the start, the card read
     if (!lp_card || f_open(&f, AWAY_FILE, FA_READ) != FR_OK)
         return -1;
     if (f_read(&f, &h, sizeof h, &n) == FR_OK && n == sizeof h && h.magic == AWAY_MAGIC && h.set == sizeof proj &&
-        h.pat == sizeof pats && h.format == PROJ_FORMAT && count_max <= h.count) {
+        h.pat == sizeof pats && (h.format == PROJ_FORMAT || h.format == PROJ_FORMAT_STEINWAY) && count_max <= h.count) {
         ok = f_read(&f, &proj, sizeof proj, &n) == FR_OK && n == sizeof proj &&
              crc32_of((const uint8_t *)&proj, sizeof proj) == h.crc_set &&
              f_read(&f, &pats, sizeof pats, &n) == FR_OK && n == sizeof pats &&
              crc32_of((const uint8_t *)&pats, sizeof pats) == h.crc_pat && settings_valid(&proj);
         if (ok) {
+            if (h.format == PROJ_FORMAT_STEINWAY)  /* (kept by a firmware with Steinway B in the factory bank) */
+                project_samples(&proj, &pats, 0);   /* (settings_valid: the tracks' own) */
+            proj.format = PROJ_FORMAT;
             proj_slot = h.slot;
             count_max = h.count;
             lcard_project(NPROJ);

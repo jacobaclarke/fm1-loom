@@ -2,8 +2,8 @@
 # messages, undo, what OCT, HOME, SEL and PRESETS do there, two tracks, the lanes all used, and a save. The saved points
 # are checked (expect cuts, cut, cutsrc, cutlane), not only the screen. slicesedge.xy: samples missing or too short, zoom,
 # and when the page is there; tests/slices_keys.py: the slice a key selects, and held keys; tests/slices_picture.py: the
-# picture. The bank: customslice.xy's, "cut" (par 18, 16384 samples at 22050 Hz: slices at 0, 2048, 6144, 8192 and
-# 12288, root F3, key 0) and "plain" (par 19, the same audio, none)
+# picture. The bank: customslice.xy's, "cut" (par 17, 16384 samples at 22050 Hz: slices at 0, 2048, 6144, 8192 and
+# 12288, root F3, key 0) and "plain" (par 18, the same audio, none)
 wait 300
 samples build/gen/cuts_bank.bin
 projnew
@@ -70,7 +70,7 @@ expect sel 1
 expect voices 0
 expect slicenow 3 0
 expect midi_out 0
-expect par3.1 18
+expect par3.1 17
 expect lanes 0
 wait 500
 said slice 1 of 5, start 0.000 s

@@ -306,7 +306,8 @@ void app_usb_port(void);                         /* USB PORT or CARD changed (ap
 #define DEBUG_BUILD (APP_VERSION[0] == 'D' && APP_VERSION[1] == 'E' && APP_VERSION[2] == 'V' && \
                      (!APP_VERSION[3] || APP_VERSION[3] == 'T'))   /* DEV, or the load test's DEVTEST */
 #define PROJ_MAGIC 0x384D4F4Cu          /* "LOM8" (was "XXY1": XY-1's projects start fresh) */
-#define PROJ_FORMAT 168u                /* private: 0x80 | 40, per-lane timing AND trick conditions; not public 41 */
+#define PROJ_FORMAT 169u                /* private: 0x80 | 41, per-lane timing AND trick conditions; not public 41.
+                                         * 168: the same, with Steinway B at factory sample row 17 (project_samples.h) */
                                         /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
                                          * 40: the tricks' chances (patterns_t tcond, comp's top bits: pattern.h TC_OF;
                                          *     older: every trick always);

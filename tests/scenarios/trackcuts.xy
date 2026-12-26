@@ -1,7 +1,7 @@
 # a track's own slice points (2026-11-30), by the simulator's cuts command (as the page will edit them): which points are
 # in effect, every edit and what is refused, undo and redo, the lanes all used, PASTE SOUND, a save and a restart, a
-# backup and a restore, damaged lanes, and nothing else changing them. The bank: customslice.xy's, "cut" (user 1, par 18:
-# 16384 samples, five slices at 0, 2048, 6144, 8192 and 12288) and "plain" (user 2, par 19: the same audio, none)
+# backup and a restore, damaged lanes, and nothing else changing them. The bank: customslice.xy's, "cut" (user 1, par 17:
+# 16384 samples, five slices at 0, 2048, 6144, 8192 and 12288) and "plain" (user 2, par 18: the same audio, none)
 wait 300
 reboot
 wait 300
@@ -234,17 +234,17 @@ tap SEL
 row PASTE SOUND
 tap SEL
 wait 50
-expect par4.1 18
+expect par4.1 17
 expect cuts 4 6
 expect cutsrc 4 track
 expect cut 4 2 1224
 expect cutlane 3 6
 undo
-expect par4.1 19
+expect par4.1 18
 expect cutlane 4 4
 expect cutsrc 4 track
 redo
-expect par4.1 18
+expect par4.1 17
 expect cuts 4 6
 expect cut 4 2 1224
 # a knob right after the paste is in its step, as before (a new paste: after a redo a knob is its own)
@@ -257,7 +257,7 @@ spin K3 5
 expect par4.3 74
 expect cutlane 4 6
 undo
-expect par4.1 19
+expect par4.1 18
 expect par4.3 64
 expect cutlane 4 4
 # a paste without a lane left: nothing changes, and it says so; nor does its undo
@@ -267,26 +267,26 @@ tap SEL
 row PASTE SOUND
 tap SEL
 wait 50
-expect par4.1 18
+expect par4.1 17
 expect lanes 2
 undo
-expect par4.1 19
+expect par4.1 18
 expect lanes 1
 lanefill 96
 listen
 redo
 said NO LANE LEFT
-expect par4.1 19
+expect par4.1 18
 expect cutlane 4 0
 tap SEL
 row PASTE SOUND
 tap SEL
 wait 50
-expect par4.1 19
+expect par4.1 18
 expect cutlane 4 0
 lanefill 0
 redo
-expect par4.1 18
+expect par4.1 17
 expect cutlane 4 6
 # from a track without points: this one's go, and come back
 turn ALGO 1
@@ -416,7 +416,7 @@ expect cutlane 6 2
 expect cutlane 7 0
 expect cutlane 8 0
 expect lanes 2
-# ---- a sample number past the last one (50 here: 18 factory and 32 user): the last plays and is drawn, and its points
+# ---- a sample number past the last one (49 here: 17 factory and 32 user): the last plays and is drawn, and its points
 # are the ones edited and cleared
 samples build/gen/cuts_full.bin
 expect user 32

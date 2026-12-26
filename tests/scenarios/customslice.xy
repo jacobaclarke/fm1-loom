@@ -35,7 +35,7 @@ key w2 up
 wait 200
 # the sample without points: custom plays eight even slices
 knob 3 e1 u2
-expect par3.1 19
+expect par3.1 18
 expect par3.2 4
 wait 60
 shot custom_none.png
@@ -76,7 +76,7 @@ wait 100
 # after the restart and the load: custom and its sample, the lock of 90 as 3, the lock of 4 kept, the MOD lane's as 3
 expect trk 3
 expect par3.0 7
-expect par3.1 18
+expect par3.1 17
 expect par3.2 4
 expect lock 3 1 1 e2 3
 expect lock 3 1 2 e2 4

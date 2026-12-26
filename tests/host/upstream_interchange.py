@@ -68,7 +68,7 @@ def check_headers(work, name, private):
     backup, _, _ = export.read_backup(image)
     assert struct.unpack_from('<HH', image, 4) == ((4, 25) if private else (2, 24))
     for parts in (store, backup):
-        assert struct.unpack_from('<4sI', parts[9]) == (b'LOM8', 168 if private else 40)
+        assert struct.unpack_from('<4sI', parts[9]) == (b'LOM8', 169 if private else 40)
         assert struct.unpack_from('<II', parts[10]) == (2, 72140 if private else 71948)
         assert parts[11], 'test project should span multiple objects'
 
@@ -124,7 +124,7 @@ def legacy(public, work, helper):
     for path in (lanes.with_suffix('.bin'), work / 'mixed.loom8'):
         refused(path.read_bytes(), helper, 'different lane timings')
     # Immediately preceding private v40 is exactly the combined payload, without the new tag.
-    store = (work / 'private.bin').read_bytes().replace(b'LOM8\xa8\0\0\0', b'LOM8(\0\0\0', 1)
+    store = (work / 'private.bin').read_bytes().replace(b'LOM8\xa9\0\0\0', b'LOM8(\0\0\0', 1)
     (work / 'combined.bin').write_bytes(store)
     simulate(FORK, work, load('combined', 'bin') + CHECK)
     (work / 'old-export.bin').write_bytes(export.convert(store, helper))
@@ -145,8 +145,8 @@ def legacy(public, work, helper):
 
 
 def samples(public, work, helper):
-    # The fork adds Steinway B at 17. Exercise both ends of the user bank,
-    # including a drum, a lock, and an unrelated parameter at the same value.
+    # The fork's factory bank is upstream's: user samples at 17..48 both ways. Exercise both ends of the
+    # user bank, including a drum, a lock, and an unrelated parameter at the same value.
     simulate(public, work, '''projnew
 param 2 0 6
 param 2 1 17
@@ -163,15 +163,27 @@ expect par2.e2 17
 expect par1.d11.k1 {first+31}
 expect lock 2 1 5 e1 {first+31}
 '''
-    simulate(FORK, work, load('samples', 'loom8') + check(18) + save('mapped'))
+    simulate(FORK, work, load('samples', 'loom8') + check(17) + save('mapped'))
     (work / 'mapped-public.loom8').write_bytes(export.convert((work / 'mapped.loom8').read_bytes(), helper))
     simulate(public, work, load('mapped-public', 'loom8') + check(17))
-    print('PASS user samples, kit key and step lock round-trip')
+    # A private format 168 save had Steinway B at 17 and the user samples at 18..49 (fixture made by fee9d0b).
+    old = FIXTURES / 'store_v168_steinway'
+    moved = '''expect par2.e1 5
+expect par3.e1 17
+expect par3.e2 18
+expect par1.d11.k1 48
+expect lock 3 1 5 e1 48
+'''
+    simulate(FORK, work, load(old, 'bin', 1) + moved + save('steinway'))
+    assert struct.unpack_from('<4sI', export.read_store((work / 'steinway.bin').read_bytes())[9]) == (b'LOM8', 169)
+    simulate(FORK, work, load('steinway', 'loom8') + moved)
+    (work / 'steinway-public.bin').write_bytes(export.convert(old.with_suffix('.bin').read_bytes(), helper))
+    simulate(public, work, load('steinway-public', 'bin', 1) + moved)
+    print('PASS user samples, kit key and step lock round-trip; format 168 Steinway B saves moved to upstream rows')
 
 
 def guards(work, helper):
     for script, reason in [
-        ('param 2 0 6\nparam 2 1 17', 'Steinway B'),
         ('pat 2 1 16 15', 'private scale'),
         ('modpat 1 16 11', 'private scale'),
         ('track 1\ntap SEQ\nspin ALGO 8\nturn ALGO 1\nexpect page Clips\ntapkey w0', 'CLIPS'),
@@ -192,8 +204,8 @@ def guards(work, helper):
     store = bytearray((work / 'private.bin').read_bytes())
     store[store.index(export.read_store(store)[10]) + 8] ^= 1
     refused(bytes(store), helper, 'pattern CRC')
-    # A new public format must not pass as a private format just because it is < 168.
-    unknown = (work / 'private.bin').read_bytes().replace(b'LOM8\xa8\0\0\0', b'LOM8)\0\0\0', 1)
+    # A new public format must not pass as a private format just because it is < 169.
+    unknown = (work / 'private.bin').read_bytes().replace(b'LOM8\xa9\0\0\0', b'LOM8)\0\0\0', 1)
     (work / 'future.bin').write_bytes(unknown)
     simulate(FORK, work, load('future', 'bin') + 'expect projslot 0')
     refused(unknown, helper, 'unsupported format 41')

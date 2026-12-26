@@ -77,11 +77,11 @@ for _ in range(14):
     L.append("spin ALGO 1")
 # the Slices page: 11, 2, 8 and 32 slices, a long name and short ones, with the track's own points and without, the
 # first, a middle and the last selected, at each zoom, stopped and playing; its list, its messages, its cards; a missing
-# sample and one too short, plus the Steinway factory name (17)
+# sample and one too short, plus the last factory name (16, the bowl)
 L += ["reboot", "wait 300", "samples build/gen/cuts_sizes.bin", "projnew", "spin ALGO 2", "expect trk 3", "param 3 0 7", "param 3 2 4",
       "param 3 4 127"]
 for smp, edits in (("u4", ["", "cuts 3 add 1", "cuts 3 even 2", "cuts 3 even 32"]), ("u3", ["", "cuts 3 even 4"]),
-                   ("u2", [""]), ("u1", [""]), (17, [""]), (40, [""]), (13, [""])):
+                   ("u2", [""]), ("u1", [""]), (16, [""]), (40, [""]), (13, [""])):
     L += [f"knob 3 e1 {smp}", "tap EDIT", "wait 40", "turn SELECT 1", "expect page Slices", "wait 40"]
     for ed in edits:
         L += [x for x in (ed, "turn K4 -9", "turn K1 -40", "wait 60") if x]

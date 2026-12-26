@@ -2,8 +2,8 @@
 /* Part of engine.c. Private one-shots: no track, note-offs, preset changes or new samples.
  * Reuse the normal command queue and the two mix buffers after the master has finished. */
 enum { KIDS_TAP, KIDS_WIN, KIDS_READY, KIDS_CLEAR };
-/* Factory rows (tools/gen_samples.py): Steinway B, strings, flute, piano, brass, bowl. */
-static const uint8_t kids_rows[] = {SMP_TEXTURE + 1, 7, 9, 5, 8, SMP_TEXTURE};
+/* Factory rows (tools/gen_samples.py): piano, upright, strings, flute, brass, bowl. */
+static const uint8_t kids_rows[] = {5, 6, 7, 9, 8, SMP_TEXTURE};
 enum { KIDS_PRESETS = sizeof kids_rows / sizeof kids_rows[0] };
 typedef struct {
     int32_t pos;
@@ -26,9 +26,7 @@ static void kids_note(uint32_t sound, uint32_t note, uint32_t preset)
     v->row = sound == KIDS_TAP ? kids_rows[preset] : sound == KIDS_WIN ? SMP_TEXTURE : 5;
     const smp_t *s = smp_get(v->row);
     v->age = 0;
-    /* The factory Steinway recording starts at frame 7577 (344 ms). Skip the
-     * quiet lead-in here only; the project's sample and slice points stay intact. */
-    v->pos = v->row == SMP_TEXTURE + 1 && s && s->n == 66150 && s->rate == 22050 ? 7520 : 0;
+    v->pos = 0;
     v->fr = 0.0f;
     v->length = sound == KIDS_WIN ? 35280u : sound == KIDS_TAP ? 22050u : 13230u;
     /* Without the factory bank (or for streamed rows), vary a quiet overtone instead. */

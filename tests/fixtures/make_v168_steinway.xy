@@ -1,0 +1,16 @@
+# Generate with the private firmware before Steinway B left the factory bank (fee9d0b).
+# Format 168 had 18 factory rows: Steinway B at 17, the user samples at 18..49.
+wait 300
+projnew
+param 2 0 6
+param 2 1 17
+param 3 0 6
+param 3 1 18
+param 3 2 18
+param 1 0 8
+param 1 d11.model 10
+param 1 d11.k1 49
+lock 3 1 5 e1 49
+wait 300
+projsave 1 steinway
+storesave tests/fixtures/store_v168_steinway.bin

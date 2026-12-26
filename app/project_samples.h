@@ -1,18 +1,26 @@
-/* Upstream v40 has 17 factory rows. The fork inserts Steinway B before
- * the 32 user slots. Translate references, never sample data or empty locks.
- * Included by project.c and the offline exporter. */
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The factory bank has upstream's 17 rows. Private saves of format 168 (PROJ_FORMAT_STEINWAY)
+ * were written with an 18th factory row, Steinway B at 17, and the 32 user slots at 18..49.
+ * Move their references back: user slots down by one, Steinway B to the factory piano.
+ * Translate references only, never sample data or empty locks.
+ * Included by project.c and the offline exporter (tools/upstream_slot.c). */
 #include "dsp/drumline.h"
 #include "dsp/sample.h"
-_Static_assert(SMP_NFROWS == 18 && SMP_NUSER == 32, "review upstream sample mapping");
+_Static_assert(SMP_NFROWS == 17 && SMP_NUSER == 32, "review the format 168 sample mapping");
 
-static int sample_index(uint8_t *v, int delta)
+#define PROJ_FORMAT_STEINWAY 168u          /* private saves with Steinway B at factory row 17 */
+#define STEINWAY_ROW 17u
+#define STEINWAY_PIANO 5u                  /* the factory piano (tools/gen_samples.py) */
+
+static void sample_index(uint8_t *v)
 {
-    if (delta < 0 && *v == 17) return -1;  /* no Steinway B upstream */
-    if (*v >= 17 && *v < 17 + SMP_NUSER + (delta < 0)) *v += delta;
-    return 0;
+    if (*v == STEINWAY_ROW) *v = STEINWAY_PIANO;
+    else if (*v > STEINWAY_ROW && *v <= STEINWAY_ROW + SMP_NUSER) *v -= 1;
 }
 
-static int project_samples(settings_t *s, patterns_t *music, int delta)
+/* tracks: the tracks' own values too (settings_valid does them for format 168 before it clamps the knobs);
+ * music: the step locks and MOD pages (0: none) */
+static void project_samples(settings_t *s, patterns_t *music, int tracks)
 {
     for (int t = 0; t < NTRK; ++t) {
         uint8_t *p = s->trk[t].par;
@@ -22,14 +30,13 @@ static int project_samples(settings_t *s, patterns_t *music, int delta)
         for (int k = 0; k < (kit ? NDRUM : 1); ++k) {
             if (kit && p[TP_DRUM(k, DP_MODEL)] != DM_SAMPLE) continue;
             int param = kit ? TP_DRUM(k, DP_K1) : TP_E1;
-            if (sample_index(&p[param], delta)) return -1;
-            for (int i = 0; i < NLANE; ++i) {
+            if (tracks) sample_index(&p[param]);
+            for (int i = 0; music && i < NLANE; ++i) {
                 lane_t *l = &music->lane[i];
                 if (!l->used || l->param != param || (l->trk != t && l->trk != LANE_MOD + t)) continue;
                 for (int j = 0; j < PAGE_STEPS; ++j)
-                    if (sample_index(&l->val[j], delta)) return -1;
+                    sample_index(&l->val[j]);
             }
         }
     }
-    return 0;
 }

@@ -36,7 +36,8 @@ static uint8_t fact_ready;
 #if FM1B_SD
 #define SMP_NENT_RAM SMP_NUSER                /* (the card build: its slots only, no bank: 520 B of RAM) */
 #else
-#define SMP_NENT_RAM SMP_NENT
+#define SMP_NENT_RAM (SMP_NENT + 1)           /* a fork bank installed before Steinway B left the factory set may still
+                                               * hold its 14th factory entry: no row plays it, the user slots stay */
 #endif
 static smp_t user[SMP_NENT_RAM];          /* the bank's entries, in its order */
 static volatile uint8_t user_n;           /* how many */

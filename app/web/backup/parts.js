@@ -9,8 +9,8 @@
 // tools/make_pages.py inlines it into both builds' EXTRAS; tests/host/backup_parts.mjs tests it on the simulator's files.
 const PJ = { n: 3, first: 1, per: 7,                     // (app.h APP_BACKUP_OBJS: the presets, then 7 parts a slot)
   magicAt: 0, fmtAt: 4, tempo: 20, scenes: 40,           // (app.h settings_t; PROJ_FORMAT: the packed tracks below)
-  fmt: 168, hdr: 67, trk: 396, ntrk: 8, raw: 5172, engine: 0, e1: 1, drum0: 52, dpn: 20, keys: 11,
-  dmSample: 10, ndm: 30, sample: 6, slice: 7, tulle: 11, drum: 8, nfact: 18 };   // (private: PROJ_FORMAT 168, SMP_NFACT 18)
+  fmt: 169, hdr: 67, trk: 396, ntrk: 8, raw: 5172, engine: 0, e1: 1, drum0: 52, dpn: 20, keys: 11,
+  dmSample: 10, ndm: 30, sample: 6, slice: 7, tulle: 11, drum: 8, nfact: 17, fmtSteinway: 168 };   // (private: PROJ_FORMAT 169, SMP_NFACT 17; 168: Steinway B made 18)
 const pjU32 = (b, o) => (b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24) >>> 0;
 
 // app/lz.c's unpacking -> n bytes, or null
@@ -41,7 +41,8 @@ function pjHead(data) {
 // the user samples its tracks and kits play (from 0), or null: a project saved by another version, not read here. Not the
 // ones only a step's lock picks
 function pjSamples(data) {
-  if (!pjHead(data) || pjU32(data, PJ.fmtAt) !== PJ.fmt) return null;
+  const fmt = pjHead(data) && pjU32(data, PJ.fmtAt), nfact = PJ.nfact + (fmt === PJ.fmtSteinway);
+  if (fmt !== PJ.fmt && fmt !== PJ.fmtSteinway) return null;
   const raw = pjUnpack(data.subarray(PJ.hdr + 4), PJ.raw), used = new Set();
   if (!raw) return null;
   for (let t = 0; t < PJ.ntrk; t++) {
@@ -53,7 +54,7 @@ function pjSamples(data) {
         if (p[at] % PJ.ndm === PJ.dmSample) used.add(p[at + 1]);
       }
   }
-  return [...used].filter((v) => v >= PJ.nfact).map((v) => v - PJ.nfact).sort((a, b) => a - b);
+  return [...used].filter((v) => v >= nfact && v < nfact + 32).map((v) => v - nfact).sort((a, b) => a - b);
 }
 const pjList = (names) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 // the bank's user samples' names in slot order, from its header

@@ -13,7 +13,7 @@ expect par2.ap1 114
 expect lock 2 1 5 ap1 64
 expect par3.ap1 2
 expect par4.ap1 0
-expect par5.e1 19
+expect par5.e1 18
 expect cutsrc 5 track
 expect cut 5 1 750
 projsave 1 v37_test

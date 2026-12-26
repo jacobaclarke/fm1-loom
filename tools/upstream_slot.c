@@ -17,7 +17,7 @@
 static patterns_t music;
 static settings_t settings;
 _Static_assert(HEAD == 67 && PUBLIC == 71948 && LANES == 72132 && sizeof music == 72140 &&
-               PROJ_FORMAT == 168 && TS_16 == 8, "review 68b855f interchange layout");
+               PROJ_FORMAT == 169 && TS_16 == 8, "review 68b855f interchange layout");
 
 #define REQUIRE(ok, ...) do { if (!(ok)) { fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); exit(1); } } while (0)
 
@@ -77,7 +77,7 @@ static void to_public(uint32_t len)
         if (shared[p].scale) music.mod[p] = shared[p];
     if (len == PUBLIC) return; /* original upstream, conditions already in place */
     /* An empty CLIPS bank preference isn't music. No CLIPS rows survived the check above. */
-    music.song.clip_default = 0;
+    music.song.ends &= (uint8_t)~SONG_CLIP_LEGACY;
     if (len == sizeof music) memcpy(music.mod_time, music.tcond, sizeof music.tcond);
     else memset(music.mod_time, 0, sizeof music.tcond);
     settings.rsv[0] &= ~12u; /* CLIPS count-in shares the upstream count-in nibble */
@@ -92,7 +92,7 @@ int main(void)
     uint8_t tracks[PLAT_STORE_MAX], data[CAP];
     REQUIRE(fread(&settings, 1, HEAD, stdin) == HEAD && settings.magic == PROJ_MAGIC,
             "invalid settings (little-endian host required)");
-    REQUIRE(settings.format == PROJ_FORMAT || settings.format == 40 || settings.format == 39,
+    REQUIRE(settings.format == PROJ_FORMAT || settings.format == PROJ_FORMAT_STEINWAY || settings.format == 40 || settings.format == 39,
             "unsupported format %u; load and resave in the fork first", settings.format);
     REQUIRE(fread(&n, 4, 1, stdin) && n <= sizeof tracks - HEAD - 4 && fread(tracks, 1, n, stdin) == n,
             "invalid track length");
@@ -111,9 +111,11 @@ int main(void)
             (settings.format >= 40 && len == sizeof music), "inconsistent settings and pattern format");
     unpack(data, header[3], &music, len);
     REQUIRE(crc32(0, (uint8_t *)&music, len) == header[2], "pattern CRC mismatch");
+    /* Private saves with Steinway B in the factory bank: its user samples one row later. */
+    int steinway = settings.format == PROJ_FORMAT_STEINWAY || (settings.format <= 40 && len > PUBLIC);
+    if (steinway) project_samples(&settings, &music, 1);
     to_public(len);
-    if (len > PUBLIC) {
-        REQUIRE(!project_samples(&settings, &music, -1), "Steinway B requires private firmware");
+    if (len > PUBLIC || steinway) {
         lz_sink_t track_sink = {emit, NULL};
         REQUIRE(!lz_compress((uint8_t *)&settings + HEAD, sizeof settings.trk + sizeof settings.mixm + sizeof settings.mixk, &track_sink)
                 && used <= sizeof tracks - HEAD - 4, "converted settings too large");

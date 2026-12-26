@@ -41,7 +41,8 @@ extern const int8_t IMA_IDX[8];
 #define SMP_BLK_V2 64                     /* a version 2 bank's (still read) */
 #define SMP_WIN 32                        /* samples a cache window holds (and the next one's first) */
 #define SMP_NUSER 32                      /* the user bank's slots (user 1 is index SMP_NFACT, as before) */
-#define SMP_NFENT 14                      /* the bank's entries for the factory set (SMP_E_FACTORY) */
+#define SMP_NFENT 13                      /* the bank's entries for the factory set (since 0.8: SMP_E_FACTORY; 13 since 0.19:
+                                           * the texture after the breaks) */
 #define SMP_NENT (SMP_NUSER + SMP_NFENT)  /* the bank's entries: the user slots and the factory set's */
 #define SMP_NAME 12
 #define SMP_NREG 2                        /* the bank's windows, in the order it fills them */
@@ -60,7 +61,7 @@ extern const int8_t IMA_IDX[8];
 #define SMP_BANK_VER_OK(v) ((v) == 2u || (v) == 3u)
 #define SMP_ENT0 64u                      /* the header's first entry */
 #define SMP_ENT 40u                       /* bytes an entry */
-#define SMP_HDR_USED (SMP_ENT0 + SMP_NENT * SMP_ENT)    /* 1904: what an upload stages */
+#define SMP_HDR_USED (SMP_ENT0 + SMP_NENT * SMP_ENT)    /* 1824: what an upload stages */
 #define SMP_E_FACTORY 0x01u               /* an entry's flags (byte 33): one of the factory set, installed in the bank
                                            * (the installer, the samples page): its factory row plays it, and it is
                                            * no user slot */
@@ -73,7 +74,7 @@ extern const int8_t IMA_IDX[8];
 #define SMP_BREAK 12                      /* the factory break (tools/gen_samples.py): the slice engine's default */
 #define SMP_NBREAK 4                      /* the breaks (the pack's: rows SMP_BREAK ..) */
 #define SMP_TEXTURE 16                    /* tulle's texture (the bowl), after the breaks: the factory set's */
-#define SMP_NFROWS (SMP_TEXTURE + 2)      /* the factory rows (samples.h SMP_NFACT) */
+#define SMP_NFROWS (SMP_TEXTURE + 1)      /* the factory rows (samples.h SMP_NFACT) */
 #define SMP_BARS_MAX 16                   /* a user entry's bars above this: not stated */
 
 typedef struct {

@@ -117,7 +117,6 @@ static int sk_apply(void)
     project_device_put();
     in = patterns;
     (void)lz_decompress(&src, (uint8_t *)&pats, len);
-    if (len == RAW_40_TRICKS) project_samples(&proj, &pats, 1);
     pattern_extensions(len);
     load_format = PROJ_FORMAT;
     packed_len = plen;

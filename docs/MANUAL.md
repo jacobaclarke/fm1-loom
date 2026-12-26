@@ -203,9 +203,9 @@ shows how many targets are left. Connecting or disconnecting the pad doesn’t c
 Clear the last target to light every key and pad and hear a singing bowl. The next board appears after a
 short glow. Boards grow from three to eight targets. There’s no timer or penalty.
 
-Turn **PRESETS** to hear and select a sound for both players: Steinway B, strings, flute, piano, brass
+Turn **PRESETS** to hear and select a sound for both players: piano, upright piano, strings, flute, brass
 or singing bowl. The screen shows the selection. Turning the knob doesn’t clear a target or change the
-project. The game starts on Steinway B each time you enter or restart. If a sample is unavailable,
+project. The game starts on piano each time you enter or restart. If a sample is unavailable,
 you’ll hear a soft tone instead.
 
 Unlit keys, normal shortcuts, editing knobs and MIDI controls don’t operate LOOM while locked.
